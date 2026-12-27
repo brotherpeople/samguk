@@ -47,7 +47,24 @@ func screen_to_cell(pos: Vector2) -> Vector2i:
 
 # Scrolls only as far as needed to keep the cell in view.
 func follow(c: Vector2i) -> void:
-	scroll = scroll.clamp(c - VIEW + Vector2i.ONE, c).clamp(Vector2i.ZERO, map_size - VIEW)
+	_scroll_to(scroll.clamp(c - VIEW + Vector2i.ONE, c))
+
+func center(c: Vector2i) -> void:
+	_scroll_to(c - VIEW / 2)
+
+func scroll_by(cells: Vector2i) -> void:
+	_scroll_to(scroll + cells)
+
+# Which way a screen position on the window's outermost cells points; ZERO elsewhere.
+func edge_direction(pos: Vector2) -> Vector2i:
+	var c := screen_to_cell(pos)
+	if c.x < 0:
+		return Vector2i.ZERO
+	c -= scroll
+	return Vector2i(int(c.x == VIEW.x - 1) - int(c.x == 0), int(c.y == VIEW.y - 1) - int(c.y == 0))
+
+func _scroll_to(to: Vector2i) -> void:
+	scroll = to.clamp(Vector2i.ZERO, map_size - VIEW)
 	layer.position = -scroll * CELL
 
 func show_range(cells: Dictionary) -> void:

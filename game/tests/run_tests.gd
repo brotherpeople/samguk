@@ -1,13 +1,13 @@
 extends SceneTree
 
-# A GDScript runtime error only aborts the function it happens in, so without
-# this a broken test would be counted as passed.
+# A GDScript runtime error only aborts the function it happens in, and push_error
+# or an engine error aborts nothing, so without this such a test would pass.
 class ScriptErrors extends Logger:
 	var messages: Array[String] = []
 
 	func _log_error(_function: String, file: String, line: int, code: String, rationale: String,
 			_editor_notify: bool, error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
-		if error_type == ERROR_TYPE_SCRIPT:
+		if error_type == ERROR_TYPE_SCRIPT or error_type == ERROR_TYPE_ERROR:
 			messages.append("%s:%d %s %s" % [file, line, code, rationale])
 
 func _initialize() -> void:
@@ -40,4 +40,4 @@ func _initialize() -> void:
 					print("FAIL %s %s: %s" % [file, test_name, problem])
 	print("%d tests, %d failed" % [total, failed])
 	OS.remove_logger(errors)
-	quit(1 if failed > 0 else 0)
+	quit(1 if failed > 0 or total == 0 else 0)

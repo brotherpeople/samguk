@@ -7,11 +7,14 @@ signal moved(cell: Vector2i)
 signal stepped  # moved by the player's own input, not by jump()
 signal accepted(cell: Vector2i)
 signal cancelled
+signal scrolled  # the view moved under the mouse or back to the cursor
 
 const UI := preload("res://assets/ui.png")
 const CELL := 32
 const REPEAT_FIRST := 0.25
 const REPEAT_NEXT := 0.07
+const SCROLL_FRAMES := 8  # physics frames the mouse rests on an edge per scrolled cell
+const NO_MOUSE := Vector2(-1, -1)
 const ARROWS := {"ui_left": Vector2i.LEFT, "ui_right": Vector2i.RIGHT,
 	"ui_up": Vector2i.UP, "ui_down": Vector2i.DOWN}
 
@@ -23,6 +26,8 @@ var _map_view: MapView
 var _frames: Array[Rect2] = []
 var _held := ""
 var _wait := 0.0
+var _mouse := NO_MOUSE  # last position of the mouse, until a key is used
+var _edge_frames := 0
 
 func setup(map_view: MapView) -> void:
 	_map_view = map_view
@@ -54,6 +59,10 @@ func _hover(to: Vector2i) -> bool:
 	return true
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_mouse = event.position
+	elif event is InputEventKey:
+		_mouse = NO_MOUSE
 	if not active:
 		return
 	if event is InputEventMouseMotion:
@@ -76,10 +85,32 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	if event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
+		_map_view.follow(cell)  # the minimap may have moved the view off the cursor
+		scrolled.emit()
 		accepted.emit(cell)
 	elif event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		cancelled.emit()
+
+# The mouse leaving the game window stops the edge scrolling.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_EXIT:
+		_mouse = NO_MOUSE
+
+func _physics_process(_delta: float) -> void:
+	var direction := _map_view.edge_direction(_mouse) if active else Vector2i.ZERO
+	if direction == Vector2i.ZERO:
+		_edge_frames = 0
+		return
+	_edge_frames += 1
+	if _edge_frames < SCROLL_FRAMES:
+		return
+	_edge_frames = 0
+	var before := _map_view.scroll
+	_map_view.scroll_by(direction)
+	if _map_view.scroll != before:
+		_hover(_map_view.screen_to_cell(_mouse))
+		scrolled.emit()
 
 func _process(delta: float) -> void:
 	queue_redraw()

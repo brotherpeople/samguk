@@ -36,7 +36,7 @@ static func load_battle(map_txt: String, battle_json: String, rules_data: RulesD
 		u.is_flag = u.cls == "flag"
 		u.hit_and_run = entry.get("hit_and_run", false)
 		u.hidden = entry.get("hidden", false)
-		u.appear_turn = int(entry.get("appear_turn", -1))
+		u.appear_turn = int(entry.get("appear_turn", rules_data.flag.ambush_turn if u.hidden else -1))
 		s.units.append(u)
 	return s
 

@@ -5,6 +5,7 @@ extends Node2D
 
 signal end_turn_pressed
 signal menu_accepted
+signal minimap_clicked(cell: Vector2i)
 signal _menu_closed(option: String)
 
 const FONT := preload("res://assets/fonts/Galmuri11.ttf")
@@ -37,6 +38,10 @@ const TOP_BAR := Rect2(4, 4, 456, 30)
 const END_TURN := Rect2(384, 9, 68, 20)
 const PANEL := Rect2(464, 4, 172, 392)
 const PORTRAIT := Rect2(470, 12, 68, 84)
+const NAME_AT := Vector2(470, 98)  # under the portrait, across the panel
+const NAME_WIDTH := 160
+const TROOPS_Y := 116
+const MORALE_Y := 146
 const TERRAIN_BOX := Rect2(472, 240, 156, 64)
 const MINIMAP_BOX := Rect2(472, 312, 156, 76)
 const MENU_POSITION := Vector2(502, 316)  # over the minimap, so unit and terrain stay readable
@@ -86,6 +91,17 @@ static func terrain_text(rules: RulesData, t: String, cls: String) -> String:
 
 static func minimap_size(map_size: Vector2i) -> Vector2i:
 	return map_size * MINIMAP_CELL
+
+# Top left of the map drawn inside the minimap box.
+static func minimap_origin(map_size: Vector2i) -> Vector2:
+	return (MINIMAP_BOX.position + (MINIMAP_BOX.size - Vector2(minimap_size(map_size))) / 2).floor()
+
+# The map cell drawn at a screen position, or (-1, -1) off the drawn map.
+static func minimap_cell(pos: Vector2, map_size: Vector2i) -> Vector2i:
+	var origin := minimap_origin(map_size)
+	if not Rect2(origin, minimap_size(map_size)).has_point(pos):
+		return Vector2i(-1, -1)
+	return Vector2i(pos - origin) / MINIMAP_CELL
 
 # The 9-slice window frame.
 static func window_style() -> StyleBoxTexture:
@@ -163,10 +179,18 @@ func set_end_turn_enabled(on: bool) -> void:
 	queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
-			and END_TURN.has_point(event.position):
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if END_TURN.has_point(event.position):
 		get_viewport().set_input_as_handled()
 		end_turn_pressed.emit()
+		return
+	if _state == null:
+		return
+	var cell := minimap_cell(event.position, _state.map.size)
+	if cell.x >= 0:
+		get_viewport().set_input_as_handled()
+		minimap_clicked.emit(cell)
 
 func _draw() -> void:
 	_draw_background()
@@ -222,11 +246,11 @@ func _draw_unit() -> void:
 	_box(PORTRAIT, B)  # portraits come later
 	if _unit == null:
 		return
-	text(self, Vector2(542, 16), _unit.name, Y)
+	text(self, NAME_AT, _unit.name, Y)
 	text(self, Vector2(542, 36), CLASS_NAMES[_unit.cls], W)
 	text(self, Vector2(542, 56), "Lv %d" % _unit.level, W)
-	_draw_bar(104, "병력", shown_troops.get(_unit, _unit.troops), _unit.max_troops, RED)
-	_draw_bar(140, "사기", shown_morale.get(_unit, _unit.morale), _rules.morale.max, Y)
+	_draw_bar(TROOPS_Y, "병력", shown_troops.get(_unit, _unit.troops), _unit.max_troops, RED)
+	_draw_bar(MORALE_Y, "사기", shown_morale.get(_unit, _unit.morale), _rules.morale.max, Y)
 	text(self, Vector2(474, 180), "무력", C)
 	text(self, Vector2(506, 180), str(_unit.might), W)
 	text(self, Vector2(556, 180), "통솔", C)
@@ -259,8 +283,7 @@ func _draw_minimap() -> void:
 	_box(MINIMAP_BOX, N)
 	if _state == null:
 		return
-	var size := minimap_size(_state.map.size)
-	var origin := (MINIMAP_BOX.position + (MINIMAP_BOX.size - Vector2(size)) / 2).floor()
+	var origin := minimap_origin(_state.map.size)
 	var dot := Vector2(MINIMAP_CELL, MINIMAP_CELL)
 	for y in _state.map.size.y:
 		for x in _state.map.size.x:

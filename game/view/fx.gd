@@ -47,14 +47,14 @@ class Result extends Node2D:
 			return
 		var title := "승리" if result > 0 else "패배"
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(2, 2))  # twice the font's size
-		_centred(title, 80, Hud.Y if result > 0 else Hud.RED)
+		_centred(title, 80, Hud.Y if result > 0 else Hud.RED, 2)
 		draw_set_transform(Vector2.ZERO)
-		_centred("결정 키로 다시 시작", 220, Hud.W, 2)
+		_centred("결정 키로 다시 시작", 220, Hud.W, 1)
 
 	# Centred on the screen, in the coordinates of the current scale.
-	func _centred(line: String, y: int, color: Color, divide := 4) -> void:
+	func _centred(line: String, y: int, color: Color, text_scale: int) -> void:
 		var width := Hud.FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.FONT_SIZE).x
-		var middle := 640 / divide
+		var middle := 320 / text_scale
 		Hud.text(self, Vector2(floorf(middle - width / 2), y), line, color)
 
 var level := 0  # index into LEVELS
@@ -122,6 +122,18 @@ func wait(frames: int) -> void:
 	for i in frames:
 		await get_tree().physics_frame
 
+# Turns the striking unit to its target; only a unit countering means its target turns back.
+static func face_off(from: UnitSprite, to: UnitSprite, counter: bool) -> void:
+	var side := int(signf(to.position.x - from.position.x))
+	from.face(side)
+	if counter:
+		to.face(-side)
+
+# Goes straight to the darkest level, to fade in from.
+func black_out() -> void:
+	level = LEVELS.size() - 1
+	_apply_level()
+
 # Shows the events in order; the returned signal fires when the last one is done.
 func play(events: Array) -> Signal:
 	_play(events)
@@ -161,7 +173,7 @@ func _play(events: Array) -> void:
 			"move":
 				await _move(event.unit, event.path, event.to)
 			"attack", "counter":
-				await _strike(event.unit, event.target, event.damage, event.troops)
+				await _strike(event.unit, event.target, event.damage, event.troops, event.type == "counter")
 			"down":
 				_follow(Vector2i(_sprites[event.unit].position) / MapView.CELL)
 				await _sprites[event.unit].blink(4)
@@ -211,15 +223,14 @@ func _move(u: Unit, path: Array[Vector2i], to: Vector2i) -> void:
 	_cursor.jump(to)
 
 # Lunge, blink, damage number, then the bar going down in steps.
-func _strike(att: Unit, def: Unit, damage: int, troops: int) -> void:
+func _strike(att: Unit, def: Unit, damage: int, troops: int, counter: bool) -> void:
 	var from: UnitSprite = _sprites[att]
 	var to: UnitSprite = _sprites[def]
 	_follow(Vector2i(from.position) / MapView.CELL)
 	_follow(Vector2i(to.position) / MapView.CELL)
 	var apart := to.position - from.position
 	var toward := Vector2(signf(apart.x), 0) if absf(apart.x) >= absf(apart.y) else Vector2(0, signf(apart.y))
-	from.face(int(signf(apart.x)))
-	to.face(int(-signf(apart.x)))
+	face_off(from, to, counter)
 	sound("attack")
 	for way in [1, -1]:
 		for i in LUNGE_FRAMES:
@@ -257,10 +268,13 @@ func _fade(steps: int, to_dark: bool) -> void:
 		if next == level:
 			break
 		level = next
-		_shade.material.set_shader_parameter("level", LEVELS[level])
-		_shade.visible = level > 0
+		_apply_level()
 		await wait(FADE_FRAMES)
 	faded.emit()
+
+func _apply_level() -> void:
+	_shade.material.set_shader_parameter("level", LEVELS[level])
+	_shade.visible = level > 0
 
 func _follow(c: Vector2i) -> void:
 	_map_view.follow(c)

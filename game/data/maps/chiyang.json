@@ -18,7 +18,7 @@
     {"id": "goguryeo_foot", "name": "고구려 보병", "side": 1, "nation": "goguryeo", "cls": "foot", "cell": [15, 4], "might": 58, "lead": 58, "level": 5, "troops": 500},
     {"id": "goguryeo_tiger", "name": "고구려 범 부대", "side": 1, "nation": "goguryeo", "cls": "tiger", "cell": [18, 6], "might": 72, "lead": 48, "level": 6, "troops": 400},
     {"id": "goguryeo_flag", "name": "고구려 깃발 부대", "side": 1, "nation": "goguryeo", "cls": "flag", "cell": [21, 4], "might": 52, "lead": 58, "level": 5, "troops": 400},
-    {"id": "goguryeo_ambush_1", "name": "고구려 매복 기병", "side": 1, "nation": "goguryeo", "cls": "cavalry", "cell": [1, 5], "might": 62, "lead": 54, "level": 5, "troops": 400, "hit_and_run": true, "hidden": true, "appear_turn": 5},
-    {"id": "goguryeo_ambush_2", "name": "고구려 매복 기병", "side": 1, "nation": "goguryeo", "cls": "cavalry", "cell": [1, 7], "might": 62, "lead": 54, "level": 5, "troops": 400, "hit_and_run": true, "hidden": true, "appear_turn": 5}
+    {"id": "goguryeo_ambush_1", "name": "고구려 매복 기병", "side": 1, "nation": "goguryeo", "cls": "cavalry", "cell": [1, 5], "might": 62, "lead": 54, "level": 5, "troops": 400, "hit_and_run": true, "hidden": true},
+    {"id": "goguryeo_ambush_2", "name": "고구려 매복 기병", "side": 1, "nation": "goguryeo", "cls": "cavalry", "cell": [1, 7], "might": 62, "lead": 54, "level": 5, "troops": 400, "hit_and_run": true, "hidden": true}
   ]
 }

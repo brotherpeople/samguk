@@ -44,10 +44,23 @@ func _ready() -> void:
 	cursor.cancelled.connect(_on_cancel)
 	cursor.moved.connect(func(_cell: Vector2i): _refresh_hud())
 	hud.end_turn_pressed.connect(_on_end_turn_pressed)
+	hud.minimap_clicked.connect(_on_minimap_clicked)
+	cursor.scrolled.connect(func(): hud.scroll_minimap(map_view.scroll))
 	for u in battle.units:
 		if u.is_leader and u.side == 0:
 			cursor.jump(u.cell)
 	cursor.stepped.connect(fx.sound.bind("cursor"))
+	_fade_in()
+
+# From black to the map; input stays locked until it is light.
+func _fade_in() -> void:
+	state = State.ANIM
+	cursor.active = false
+	fx.black_out()
+	await fx.fade(Fx.LEVELS.size() - 1, false)
+	cursor.active = true
+	state = State.IDLE
+	_refresh_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("end_turn"):
@@ -58,6 +71,11 @@ func _on_end_turn_pressed() -> void:
 	if state == State.IDLE:
 		fx.sound("accept")
 		_end_turn()
+
+func _on_minimap_clicked(cell: Vector2i) -> void:
+	if cursor.active:
+		map_view.center(cell)
+		hud.scroll_minimap(map_view.scroll)
 
 func _on_accept(cell: Vector2i) -> void:
 	match state:
