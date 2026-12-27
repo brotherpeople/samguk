@@ -31,7 +31,7 @@ func _initialize() -> void:
 			var t = script.new()
 			if t.has_method("before_each"):
 				t.before_each()
-			t.call(test_name)
+			await t.call(test_name)  # tests that play effects are coroutines
 			total += 1
 			var problems: Array = t.failures + errors.messages
 			if not problems.is_empty():

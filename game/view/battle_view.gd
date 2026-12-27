@@ -44,7 +44,7 @@ func _ready() -> void:
 	add_child(hud)
 	add_child(fx)
 	add_child(notice)
-	fx.setup(battle, map_view, cursor, hud, sprites)
+	fx.setup(battle, map_view, cursor, hud, sprites, notice)
 	hud.menu_accepted.connect(fx.sound.bind("accept"))
 	cursor.accepted.connect(_on_accept)
 	cursor.cancelled.connect(_on_cancel)
@@ -64,6 +64,7 @@ func _fade_in() -> void:
 	cursor.active = false
 	fx.black_out()
 	await fx.fade(Fx.LEVELS.size() - 1, false)
+	await _announce_turn()
 	cursor.active = true
 	state = State.IDLE
 	_refresh_hud()
@@ -285,7 +286,7 @@ func _end_turn() -> void:
 	_begin_animation()
 	state = State.ENEMY_PHASE
 	battle.end_phase()
-	_show_top()  # "적군 차례"; the rest follows the effects
+	await _announce_turn()  # the top bar and banner first; the rest follows the effects
 	await _play_new()
 	_sync()
 	if battle.result == 0:
@@ -305,6 +306,7 @@ func _end_turn() -> void:
 	if battle.result == 0:
 		fx.hold()
 		battle.end_phase()
+		await _announce_turn()
 		await _play_new()
 	cursor.active = true
 	state = State.IDLE
@@ -320,6 +322,12 @@ func _cursor_to(to: Vector2i) -> void:
 			step.y = signi(to.y - cursor.cell.y)
 		cursor.jump(cursor.cell + step)
 		await fx.wait(2)
+
+func _announce_turn() -> void:
+	if battle.result != 0:
+		return
+	_show_top()
+	await fx.notice(Fx.turn_line(battle.phase, battle.turn), Fx.MESSAGE_FRAMES)
 
 func _show_result() -> void:
 	state = State.RESULT

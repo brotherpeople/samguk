@@ -192,11 +192,14 @@ func _down(dead: Unit, killer: Unit, out: Dictionary) -> void:
 func _collapse(side: int) -> void:
 	flag_fallen[side] = true
 	var ratio: float = rules.flag.collapse_ratio
+	var on_field: Array[Unit] = []
 	for u in units:
 		if u.side == side and u.alive():
 			u.troops = maxi(1, int(u.troops * ratio))
 			u.morale = maxi(1, int(u.morale * ratio))
-	log.append({"type": "flag", "side": side})
+			if not u.hidden:
+				on_field.append(u)
+	log.append({"type": "flag", "side": side, "units": on_field})
 
 func _reveal_ambush() -> void:
 	for u in units:

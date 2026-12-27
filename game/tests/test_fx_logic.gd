@@ -41,3 +41,116 @@ func test_minimap_keeps_drawn_state_until_refreshed():
 	hud.draw_minimap(s, Vector2i.ZERO)
 	eq(hud._dots, [[Vector2i(2, 1), 0]])
 	hud.free()
+
+static func _unit(cls: String, cell: Vector2i) -> Unit:
+	var u := Unit.new()
+	u.nation = "baekje"
+	u.cls = cls
+	u.cell = cell
+	u.troops = 100
+	u.max_troops = 100
+	return u
+
+static func _named(unit_name: String, cls := "foot", cell := Vector2i.ZERO) -> Unit:
+	var u := _unit(cls, cell)
+	u.name = unit_name
+	return u
+
+func test_retreat_line_takes_the_particle_from_the_last_syllable():
+	eq(Fx.notice_lines({"type": "down", "unit": _named("백제 보병")}), ["백제 보병이 퇴각하였습니다"])
+	eq(Fx.notice_lines({"type": "down", "unit": _named("고구려 기마 궁수")}), ["고구려 기마 궁수가 퇴각하였습니다"])
+	eq(Fx.notice_lines({"type": "down", "unit": _named("R2")}), ["R2이(가) 퇴각하였습니다"])
+
+func test_notice_lines_of_the_other_events():
+	var a := _named("근초고왕")
+	var b := _named("백제 궁병")
+	eq(Fx.notice_lines({"type": "ambush", "unit": a}), ["매복이다!"])
+	eq(Fx.notice_lines({"type": "buff", "targets": [a, b]}),
+		["근초고왕의 사기가 올라갑니다", "백제 궁병의 사기가 올라갑니다"])
+	eq(Fx.notice_lines({"type": "flag", "side": 0, "units": [a, b]}),
+		["깃발이 꺾였다!", "근초고왕의 사기가 꺾였다", "백제 궁병의 사기가 꺾였다"])
+	for type in ["attack", "counter"]:
+		eq(Fx.notice_lines({"type": type, "phalanx": 0.2}), ["방진! 피해 20% 감소"])
+		eq(Fx.notice_lines({"type": type, "phalanx": 0.0}), [])
+	eq(Fx.notice_lines({"type": "move"}), [])
+
+func test_turn_line():
+	eq(Fx.turn_line(0, 1), "아군 차례 1턴")
+	eq(Fx.turn_line(1, 12), "적군 차례 12턴")
+
+# Effects on a small map with real nodes; `seen` collects the lines of the notices as they close.
+func _stage(units: Array) -> Dictionary:
+	var tree: SceneTree = Engine.get_main_loop()
+	var st := {"seen": [], "map_view": MapView.new(), "cursor": Cursor.new(), "hud": Hud.new(),
+		"fx": Fx.new(), "notice": Notice.new(), "sprites": {}}
+	st.battle = BattleState.load_battle("ggg\nggg\nggg", '{"units": []}', RulesData.load_default(), 1)
+	st.battle.units.assign(units)
+	st.cursor.setup(st.map_view)
+	st.hud.setup(st.battle.rules)
+	for u: Unit in st.battle.units:
+		var sprite := UnitSprite.new()
+		sprite.set_unit(u)
+		st.map_view.layer.add_child(sprite)
+		st.sprites[u] = sprite
+	for key in ["map_view", "hud", "fx", "notice"]:
+		tree.root.add_child(st[key])
+	await tree.physics_frame
+	st.notice.closed.connect(func(): st.seen.append(st.hud._message))
+	st.fx.setup(st.battle, st.map_view, st.cursor, st.hud, st.sprites, st.notice)
+	st.fx.hold()
+	return st
+
+func _clear_stage(st: Dictionary) -> void:
+	for key in ["map_view", "cursor", "hud", "fx", "notice"]:
+		st[key].queue_free()
+
+# The scholar buffs the archer above and the foot unit below; the foot unit comes first in the
+# units list, the archer last, as 근구수 and the archer do in the battle.
+func test_buff_leaves_every_target_visible():
+	var scholar := _named("박", "scholar", Vector2i(1, 1))
+	var st: Dictionary = await _stage([_named("보", "foot", Vector2i(1, 2)), scholar,
+		_named("궁", "archer", Vector2i(1, 0))])
+	st.battle.scholar_buff(scholar)
+	await st.fx.play(st.battle.log)
+	for u: Unit in st.sprites:  # as battle_view._sync does the moment the effects end
+		st.sprites[u].refresh()
+	await st.fx.wait(20)
+	for u: Unit in st.sprites:
+		ok(st.sprites[u].visible, u.cls + " is visible after the buff")
+	eq(st.seen, ["궁의 사기가 올라갑니다", "보의 사기가 올라갑니다"])
+	eq(st.hud._message, "", "the window is gone")
+	_clear_stage(st)
+
+func test_flag_collapse_names_each_unit_and_leaves_the_screen_light():
+	var flag := _named("깃", "flag", Vector2i(0, 0))
+	var other := _named("궁", "archer", Vector2i(2, 2))
+	var hidden := _named("매", "cavalry", Vector2i(2, 0))
+	hidden.hidden = true
+	var st: Dictionary = await _stage([flag, other, hidden])
+	st.battle._collapse(0)
+	await st.fx.play(st.battle.log)
+	eq(st.seen, ["깃발이 꺾였다!", "깃의 사기가 꺾였다", "궁의 사기가 꺾였다"])
+	eq(st.fx.level, 0, "no darkening")
+	ok(st.sprites[other].visible and not st.sprites[hidden].visible)
+	_clear_stage(st)
+
+func test_flag_collapse_stops_once_the_battle_is_over():
+	var st: Dictionary = await _stage([_named("깃", "flag")])
+	st.battle._collapse(0)
+	st.battle.result = -1
+	await st.fx.play(st.battle.log)
+	eq(st.seen, ["깃발이 꺾였다!"])
+	_clear_stage(st)
+
+func test_one_notice_for_a_batch_of_ambushers():
+	var a := _named("매", "cavalry", Vector2i(0, 0))
+	var b := _named("복", "cavalry", Vector2i(2, 2))
+	a.hidden = true
+	b.hidden = true
+	var st: Dictionary = await _stage([a, b])
+	a.hidden = false
+	b.hidden = false
+	await st.fx.play([{"type": "ambush", "unit": a, "cell": a.cell}, {"type": "ambush", "unit": b, "cell": b.cell}])
+	eq(st.seen, ["매복이다!"])
+	ok(st.sprites[a].visible and st.sprites[b].visible)
+	_clear_stage(st)

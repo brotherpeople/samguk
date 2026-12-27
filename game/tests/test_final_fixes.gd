@@ -128,13 +128,14 @@ func test_black_out_is_the_darkest_level():
 	var c := Cursor.new()
 	var hud := Hud.new()
 	var fx := Fx.new()
+	var notice := Notice.new()
 	var s := BattleState.load_battle("gggg\ngggg", '{"units": []}', RulesData.load_default(), 1)
-	fx.setup(s, m, c, hud, {})
+	fx.setup(s, m, c, hud, {}, notice)
 	fx.black_out()
 	eq(fx.level, Fx.LEVELS.size() - 1)
 	ok(fx._shade.visible)
 	eq(fx._shade.material.get_shader_parameter("level"), 0.0)
-	fx.free(); hud.free(); c.free(); m.free()
+	fx.free(); notice.free(); hud.free(); c.free(); m.free()
 
 func test_ui_arrows():
 	var arrows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui.json")).get("arrow", {})

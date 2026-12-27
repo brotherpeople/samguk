@@ -10,7 +10,8 @@ signal faded
 const LEVELS: Array[float] = [1.0, 0.7, 0.4, 0.0]
 const FADE_FRAMES := 6  # per level
 const STEP_PAUSE := 15
-const MESSAGE_FRAMES := 60
+const MESSAGE_FRAMES := 60  # turn, retreat, ambush, buff and flag title
+const MORALE_LOST_FRAMES := 45  # one unit's line after a flag collapse
 const LUNGE_STEP := 4
 const LUNGE_FRAMES := 4  # out, then as many back: 16 pixels
 const BAR_STEPS := 8
@@ -64,6 +65,7 @@ var _map_view: MapView
 var _cursor: Cursor
 var _hud: Hud
 var _sprites: Dictionary  # Unit -> UnitSprite
+var _notice: Notice
 var _troops := {}  # Unit -> troops on screen; the rules are ahead of it while events play
 var _morale := {}  # the same for morale
 var _shade := ColorRect.new()
@@ -78,12 +80,45 @@ static func bar_steps(from: int, to: int, most: int) -> Array[int]:
 		steps.append(clampi(roundi(lerpf(from, to, float(i) / BAR_STEPS)), 0, most))
 	return steps
 
-func setup(battle: BattleState, map_view: MapView, cursor: Cursor, hud: Hud, sprites: Dictionary) -> void:
+# 이 or 가 after a name, by the final consonant of its last syllable.
+static func subject(word: String) -> String:
+	var code := word.unicode_at(word.length() - 1) - 0xAC00
+	if code < 0 or code > 0xD7A3 - 0xAC00:
+		return word + "이(가)"
+	return word + ("이" if code % 28 != 0 else "가")
+
+static func turn_line(phase: int, turn: int) -> String:
+	return "%s 차례 %d턴" % ["아군" if phase == 0 else "적군", turn]
+
+# The notices one event calls for, in order. Ambushers revealed together share one.
+static func notice_lines(event: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	match event.type:
+		"down":
+			lines.append(subject(event.unit.name) + " 퇴각하였습니다")
+		"ambush":
+			lines.append("매복이다!")
+		"buff":
+			for u: Unit in event.targets:
+				lines.append(u.name + "의 사기가 올라갑니다")
+		"flag":
+			lines.append("깃발이 꺾였다!")
+			for u: Unit in event.units:
+				lines.append(u.name + "의 사기가 꺾였다")
+		"attack", "counter":
+			if event.phalanx > 0.0:
+				lines.append("방진! 피해 %d%% 감소" % roundi(event.phalanx * 100))
+	return lines
+
+func setup(battle: BattleState, map_view: MapView, cursor: Cursor, hud: Hud, sprites: Dictionary,
+		notice_holder: Notice) -> void:
 	_battle = battle
 	_map_view = map_view
 	_cursor = cursor
 	_hud = hud
 	_sprites = sprites
+	_notice = notice_holder
+	_notice.closed.connect(hud.show_message.bind(""))
 	_sync_shown()
 	hud.shown_troops = _troops
 	hud.shown_morale = _morale
@@ -121,6 +156,16 @@ func hold() -> void:
 func wait(frames: int) -> void:
 	for i in frames:
 		await get_tree().physics_frame
+
+# A window over the map that keeps the unit `at` uncovered; it closes after `frames`, or sooner on
+# accept, cancel or a click.
+func notice(line: String, frames: int, at: Unit = null) -> Signal:
+	var avoid := Rect2()
+	if at != null:
+		var cell := Vector2i((_sprites[at].position / MapView.CELL).round())
+		avoid = Rect2(_map_view.cell_to_screen(cell), Vector2.ONE * MapView.CELL)
+	_hud.show_message(line, avoid)
+	return _notice.wait(frames)
 
 # Turns the striking unit to its target; only a unit countering means its target turns back.
 static func face_off(from: UnitSprite, to: UnitSprite, counter: bool) -> void:
@@ -165,33 +210,39 @@ func _add_layer(order: int, child: Node) -> void:
 
 func _play(events: Array) -> void:
 	await wait(1)  # never emit before the caller is waiting
+	var ambushed := false
 	for i in events.size():
 		if i > 0:
 			await wait(STEP_PAUSE)
 		var event: Dictionary = events[i]
+		var lines := notice_lines(event)
 		match event.type:
 			"move":
 				await _move(event.unit, event.path, event.to)
 			"attack", "counter":
-				await _strike(event.unit, event.target, event.damage, event.troops, event.type == "counter")
+				await _strike(event.unit, event.target, event.damage, event.troops, event.type == "counter",
+						event.phalanx > 0.0)
+				for line in lines:
+					await notice(line, MESSAGE_FRAMES, event.target)
 			"down":
 				_follow(Vector2i(_sprites[event.unit].position) / MapView.CELL)
 				await _sprites[event.unit].blink(4)
 				_sprites[event.unit].visible = false
+				await notice(lines[0], MESSAGE_FRAMES, event.unit)
 			"flag":
-				_hud.show_message("깃발이 꺾였다!")
-				# One level darker for the rest of the battle, however many flags fall.
-				if level == 0:
-					await fade(1, true)
-				await wait(MESSAGE_FRAMES)
-				_hud.show_message("")
-				_sync_shown()
+				await _collapse(event.units, lines)
 			"ambush":
 				var sprite: UnitSprite = _sprites[event.unit]
 				sprite.position = event.cell * MapView.CELL
-				_cursor.jump(event.cell)
+				if not ambushed:
+					_cursor.jump(event.cell)
+					_follow(event.cell)
 				await sprite.blink(3)
 				sprite.visible = true
+				# One notice, after the last ambusher of the batch.
+				if i + 1 == events.size() or events[i + 1].type != "ambush":
+					await notice(lines[0], MESSAGE_FRAMES, event.unit)
+				ambushed = true
 			"heal":
 				_follow(event.unit.cell)
 				_troops[event.unit] = event.troops
@@ -201,10 +252,14 @@ func _play(events: Array) -> void:
 				await wait(STEP_PAUSE)
 				number.queue_free()
 			"buff":
-				for target: Unit in event.targets:
-					_sprites[target].blink(1)
-				if not event.targets.is_empty():
-					await _sprites[event.targets[-1]].blinked
+				# One at a time: a sprite still blinking when play() ends would be left hidden.
+				for k in event.targets.size():
+					var target: Unit = event.targets[k]
+					_follow(target.cell)
+					_hud.show_unit(target)
+					await _sprites[target].blink(1)
+					await _step_morale(target)
+					await notice(lines[k], MESSAGE_FRAMES, target)
 	_sync_shown()
 	_hud.queue_redraw()
 	for u: Unit in _sprites:
@@ -222,8 +277,30 @@ func _move(u: Unit, path: Array[Vector2i], to: Vector2i) -> void:
 		_follow(Vector2i((sprite.position / MapView.CELL).round()))
 	_cursor.jump(to)
 
+# The title, then each unit of the side in turn, until the battle is over.
+func _collapse(units: Array, lines: Array[String]) -> void:
+	await notice(lines[0], MESSAGE_FRAMES)
+	for k in units.size():
+		if _battle.result != 0:
+			return
+		var u: Unit = units[k]
+		_map_view.center(u.cell)
+		_hud.scroll_minimap(_map_view.scroll)
+		_hud.show_unit(u)
+		await _sprites[u].blink(1)
+		_troops[u] = u.troops
+		await _step_morale(u)
+		await notice(lines[k + 1], MORALE_LOST_FRAMES, u)
+
+# The morale bar from the value on screen to the rules'.
+func _step_morale(u: Unit) -> void:
+	for value in bar_steps(_morale[u], u.morale, _battle.rules.morale.max):
+		await wait(BAR_FRAMES)
+		_morale[u] = value
+		_hud.queue_redraw()
+
 # Lunge, blink, damage number, then the bar going down in steps.
-func _strike(att: Unit, def: Unit, damage: int, troops: int, counter: bool) -> void:
+func _strike(att: Unit, def: Unit, damage: int, troops: int, counter: bool, phalanx: bool) -> void:
 	var from: UnitSprite = _sprites[att]
 	var to: UnitSprite = _sprites[def]
 	_follow(Vector2i(from.position) / MapView.CELL)
@@ -239,13 +316,20 @@ func _strike(att: Unit, def: Unit, damage: int, troops: int, counter: bool) -> v
 	_hud.show_unit(def)
 	sound("hit")
 	await to.blink(3)
-	var number := _number(def, str(damage))
-	_rise(number)
+	var numbers: Array[Number] = [_number(def, str(damage))]
+	if phalanx:
+		# Beside the damage: on its right, or on its left in the window's last column.
+		numbers.append(_number(def, "방진"))
+		var last := int(to.position.x) / MapView.CELL == _map_view.scroll.x + MapView.VIEW.x - 1
+		numbers[1].position.x += -MapView.CELL if last else MapView.CELL
+	for number in numbers:
+		_rise(number)
 	for value in bar_steps(_troops[def], troops, def.max_troops):
 		await wait(BAR_FRAMES)
 		_troops[def] = value
 		_hud.queue_redraw()
-	number.queue_free()
+	for number in numbers:
+		number.queue_free()
 
 func _number(u: Unit, line: String) -> Number:
 	var number := Number.new()
