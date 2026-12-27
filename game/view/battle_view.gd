@@ -4,22 +4,22 @@ extends Node2D
 
 enum State {IDLE, SELECTED, MOVED, TARGET, ANIM, HIT_AND_RUN, ENEMY_PHASE, RESULT}
 
-const MENU_POSITION := Vector2(476, 48)
-
 var battle: BattleState
 var state := State.IDLE
 var selected: Unit
 
 var map_view := MapView.new()
 var cursor := Cursor.new()
-var menu := ActionMenu.new()
+var hud := Hud.new()
+var battle_name := ""
 var sprites := {}  # Unit -> UnitSprite
 
 func _ready() -> void:
+	var battle_json := FileAccess.get_file_as_string("res://data/maps/chiyang.json")
+	battle_name = JSON.parse_string(battle_json).name
 	battle = BattleState.load_battle(
 		FileAccess.get_file_as_string("res://data/maps/chiyang.txt"),
-		FileAccess.get_file_as_string("res://data/maps/chiyang.json"),
-		RulesData.load_default(), randi())
+		battle_json, RulesData.load_default(), randi())
 	add_child(map_view)
 	map_view.map_size = battle.map.size
 	for u in battle.units:
@@ -29,19 +29,23 @@ func _ready() -> void:
 		sprites[u] = sprite
 	cursor.setup(map_view)
 	map_view.layer.add_child(cursor)
-	menu.position = MENU_POSITION
-	add_child(menu)
+	hud.setup(battle.rules)
+	add_child(hud)
 	cursor.accepted.connect(_on_accept)
 	cursor.cancelled.connect(_on_cancel)
-	menu.chosen.connect(_on_menu)
-	menu.cancelled.connect(_on_menu.bind("취소"))
+	cursor.moved.connect(func(_cell: Vector2i): _refresh_hud())
+	hud.end_turn_pressed.connect(_on_end_turn_pressed)
 	for u in battle.units:
 		if u.is_leader and u.side == 0:
 			cursor.jump(u.cell)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if state == State.IDLE and event.is_action_pressed("end_turn"):
+	if event.is_action_pressed("end_turn"):
 		get_viewport().set_input_as_handled()
+		_on_end_turn_pressed()
+
+func _on_end_turn_pressed() -> void:
+	if state == State.IDLE:
 		_end_turn()
 
 func _on_accept(cell: Vector2i) -> void:
@@ -74,6 +78,7 @@ func _on_cancel() -> void:
 		State.SELECTED:
 			map_view.clear_range()
 			state = State.IDLE
+			_refresh_hud()
 		State.TARGET:
 			cursor.targets = []
 			cursor.jump(selected.cell)
@@ -86,6 +91,7 @@ func _select(u: Unit) -> void:
 	selected = u
 	state = State.SELECTED
 	map_view.show_range(battle.move_range(u))
+	_refresh_hud()
 
 # Moves the selected unit in the rules, then walks its sprite there.
 func _move_selected(to: Vector2i) -> void:
@@ -111,14 +117,8 @@ func _attackable() -> Array[Vector2i]:
 func _open_menu() -> void:
 	state = State.MOVED
 	cursor.active = false
-	var options := ["대기", "취소"]
-	if selected.cls == "scholar":
-		options.push_front("격려")
-	elif not _attackable().is_empty():
-		options.push_front("공격")
-	menu.open(options)
-
-func _on_menu(option: String) -> void:
+	_refresh_hud()
+	var option: String = await hud.open_menu(Hud.menu_options(selected.cls, not _attackable().is_empty()))
 	cursor.active = true
 	match option:
 		"공격":
@@ -161,3 +161,16 @@ func _sync() -> void:
 	for u: Unit in sprites:
 		sprites[u].refresh()
 		sprites[u].set_dim(u.acted and u.side == battle.phase)
+	_refresh_hud()
+
+# The panel follows the cursor; terrain values are for the unit being ordered, else the one under it.
+func _refresh_hud() -> void:
+	var u := battle.unit_at(cursor.cell)
+	var ordering := state != State.IDLE and state != State.RESULT and selected != null
+	var actor := selected if ordering else u
+	hud.show_unit(u)
+	hud.show_terrain(battle.map.terrain_at(cursor.cell), "" if actor == null else actor.cls)
+	var targeting := state == State.TARGET and cursor.cell in cursor.targets
+	hud.show_preview(battle.combat.preview(selected, u, battle.units, battle.turn) if targeting else {})
+	hud.show_top(battle_name, battle.turn, battle.rules.misc.max_turns, battle.phase)
+	hud.draw_minimap(battle, map_view.scroll)

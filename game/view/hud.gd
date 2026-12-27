@@ -1,0 +1,232 @@
+class_name Hud
+extends Node2D
+
+# Top bar, right panel (unit, terrain or attack preview, minimap), end turn button and menu.
+
+signal end_turn_pressed
+signal _menu_closed(option: String)
+
+const FONT := preload("res://assets/fonts/Galmuri11.ttf")
+const FONT_SIZE := 12
+const UI := preload("res://assets/ui.png")
+
+# MIX palette
+const K := Color("111100")
+const B := Color("442211")
+const BROWN := Color("aa6633")  # b
+const S := Color("ddaa77")
+const W := Color("ffeecc")
+const DARK_GREEN := Color("223322")  # G
+const GREEN := Color("556622")  # g
+const N := Color("112244")
+const BLUE := Color("335588")  # n
+const C := Color("88bbcc")
+const RED := Color("cc3311")  # r
+const DARK_RED := Color("661111")  # R
+const Y := Color("eebb33")
+
+const CLASS_NAMES := {"foot": "보병", "cavalry": "기병", "archer": "궁병", "horse_archer": "기마 궁수",
+	"scholar": "박사", "tiger": "범 부대", "flag": "깃발 부대"}
+const TERRAIN_COLORS := {"g": GREEN, "f": DARK_GREEN, "m": BROWN, "w": BLUE, "b": S, "r": S, "v": W}
+const SIDE_COLORS: Array[Color] = [Y, RED]  # Baekje, Goguryeo
+
+const TOP_BAR := Rect2(4, 4, 456, 30)
+const END_TURN := Rect2(384, 9, 68, 20)
+const PANEL := Rect2(464, 4, 172, 392)
+const PORTRAIT := Rect2(470, 12, 68, 84)
+const TERRAIN_BOX := Rect2(472, 240, 156, 64)
+const MINIMAP_BOX := Rect2(472, 312, 156, 76)
+const MENU_POSITION := Vector2(502, 316)  # over the minimap, so unit and terrain stay readable
+const MINIMAP_CELL := 2
+const BAR_WIDTH := 112
+
+var _rules: RulesData
+var _menu := ActionMenu.new()
+var _unit: Unit
+var _terrain := ""
+var _class := ""
+var _preview := {}
+var _battle_name := ""
+var _turn := 1
+var _max_turns := 1
+var _phase := 0
+var _state: BattleState
+var _scroll := Vector2i.ZERO
+
+static func menu_options(cls: String, can_attack: bool) -> Array[String]:
+	var options: Array[String] = ["대기", "취소"]
+	if cls == "scholar":
+		options.push_front("격려")
+	elif can_attack:
+		options.push_front("공격")
+	return options
+
+# cls is the class the values are for; "" leaves out the class's attack modifier.
+static func terrain_text(rules: RulesData, t: String, cls: String) -> String:
+	var cost: int = rules.terrain[t].cost
+	if cls != "":
+		cost = rules.classes[cls].move_cost.get(t, cost)
+	if cost < 0:
+		return "이동 불가"
+	var text := "이동 %d, 받는 피해 %d%%" % [cost, roundi(rules.terrain[t].def * 100)]
+	if cls == "":
+		return text
+	var attack: Dictionary = rules.classes[cls].attack_terrain
+	return text + (", 공격 없음" if attack.is_empty() else ", 공격 %d%%" % roundi(attack.get(t, 1.0) * 100))
+
+static func minimap_size(map_size: Vector2i) -> Vector2i:
+	return map_size * MINIMAP_CELL
+
+# The 9-slice window frame.
+static func window_style() -> StyleBoxTexture:
+	var window: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui.json")).window
+	var style := StyleBoxTexture.new()
+	style.texture = UI
+	style.region_rect = Rect2(window.rect[0], window.rect[1], window.rect[2], window.rect[3])
+	style.set_texture_margin_all(window.slice)
+	return style
+
+# Draws a line of text whose top is at `at`; with a width, right aligned inside it.
+static func text(item: CanvasItem, at: Vector2, line: String, color: Color, width := -1.0) -> void:
+	item.draw_string(FONT, at + Vector2(0, FONT.get_ascent(FONT_SIZE)), line,
+		HORIZONTAL_ALIGNMENT_LEFT if width < 0 else HORIZONTAL_ALIGNMENT_RIGHT, width, FONT_SIZE, color)
+
+var _window := window_style()
+
+func _init() -> void:
+	_menu.position = MENU_POSITION
+	add_child(_menu)
+	_menu.chosen.connect(_menu_closed.emit)
+	_menu.cancelled.connect(_menu_closed.emit.bind("취소"))
+
+func setup(rules: RulesData) -> void:
+	_rules = rules
+
+func show_unit(u: Unit) -> void:
+	_unit = u
+	queue_redraw()
+
+func show_terrain(t: String, cls: String) -> void:
+	_terrain = t
+	_class = cls
+	queue_redraw()
+
+func show_top(battle_name: String, turn: int, max_turns: int, phase: int) -> void:
+	_battle_name = battle_name
+	_turn = turn
+	_max_turns = max_turns
+	_phase = phase
+	queue_redraw()
+
+# A coroutine: await it for the chosen option. Cancelling the menu gives "취소".
+func open_menu(options: Array[String]) -> String:
+	_menu.open(options)
+	return await _menu_closed
+
+# Takes Combat.preview's result and shows it in place of the terrain box; {} goes back.
+func show_preview(p: Dictionary) -> void:
+	_preview = p
+	queue_redraw()
+
+func draw_minimap(s: BattleState, scroll: Vector2i) -> void:
+	_state = s
+	_scroll = scroll
+	queue_redraw()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
+			and END_TURN.has_point(event.position):
+		get_viewport().set_input_as_handled()
+		end_turn_pressed.emit()
+
+func _draw() -> void:
+	_draw_background()
+	_draw_top_bar()
+	draw_style_box(_window, PANEL)
+	_draw_unit()
+	_draw_terrain()
+	_draw_minimap()
+
+# Fills everything around the map window and frames it.
+func _draw_background() -> void:
+	var map := Rect2(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
+	var frame := map.grow(2)
+	draw_rect(Rect2(0, 0, 640, frame.position.y), DARK_RED)
+	draw_rect(Rect2(0, frame.end.y, 640, 400 - frame.end.y), DARK_RED)
+	draw_rect(Rect2(0, frame.position.y, frame.position.x, frame.size.y), DARK_RED)
+	draw_rect(Rect2(frame.end.x, frame.position.y, 640 - frame.end.x, frame.size.y), DARK_RED)
+	_outline(frame, K)
+	_outline(map.grow(1), Y)
+
+# One pixel border drawn inside the rect.
+func _outline(rect: Rect2, color: Color) -> void:
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x, 1)), color)
+	draw_rect(Rect2(rect.position.x, rect.end.y - 1, rect.size.x, 1), color)
+	draw_rect(Rect2(rect.position, Vector2(1, rect.size.y)), color)
+	draw_rect(Rect2(rect.end.x - 1, rect.position.y, 1, rect.size.y), color)
+
+func _box(rect: Rect2, fill: Color) -> void:
+	draw_rect(rect, fill)
+	_outline(rect, BROWN)
+	_outline(rect.grow(-1), Y)
+
+func _draw_top_bar() -> void:
+	draw_style_box(_window, TOP_BAR)
+	text(self, Vector2(14, 13), _battle_name, Y)
+	text(self, Vector2(184, 13), "제 %d / %d 턴" % [_turn, _max_turns], W)
+	text(self, Vector2(300, 13), "아군 차례" if _phase == 0 else "적군 차례", C)
+	_box(END_TURN, B)
+	text(self, END_TURN.position + Vector2(10, 3), "차례 끝", W)
+
+func _draw_unit() -> void:
+	_box(PORTRAIT, B)  # portraits come later
+	if _unit == null:
+		return
+	text(self, Vector2(542, 16), _unit.name, Y)
+	text(self, Vector2(542, 36), CLASS_NAMES[_unit.cls], W)
+	text(self, Vector2(542, 56), "Lv %d" % _unit.level, W)
+	_draw_bar(104, "병력", _unit.troops, _unit.max_troops, RED)
+	_draw_bar(140, "사기", _unit.morale, _rules.morale.max, Y)
+	text(self, Vector2(474, 180), "무력", C)
+	text(self, Vector2(506, 180), str(_unit.might), W)
+	text(self, Vector2(556, 180), "통솔", C)
+	text(self, Vector2(588, 180), str(_unit.lead), W)
+
+# Flat bar that grows in 2 pixel steps.
+func _draw_bar(y: int, label: String, value: int, most: int, color: Color) -> void:
+	text(self, Vector2(474, y), label, C)
+	draw_rect(Rect2(510, y + 1, BAR_WIDTH + 4, 10), K)
+	var width := ceili(float(value) * BAR_WIDTH / most / 2) * 2
+	draw_rect(Rect2(512, y + 3, width, 6), color)
+	text(self, Vector2(510, y + 14), "%d/%d" % [value, most], W, BAR_WIDTH + 4)
+
+func _draw_terrain() -> void:
+	_box(TERRAIN_BOX, B)
+	var at := TERRAIN_BOX.position + Vector2(8, 4)
+	var title := ""
+	var lines := PackedStringArray()
+	if not _preview.is_empty():
+		title = "공격 예상"
+		lines = ["예상 피해 %d" % _preview.damage, "예상 반격 %d" % _preview.counter]
+	elif _terrain != "":
+		title = _rules.terrain[_terrain].name
+		lines = terrain_text(_rules, _terrain, _class).split(", ")
+	text(self, at, title, Y)
+	for i in lines.size():
+		text(self, at + Vector2(0, 14 * (i + 1)), lines[i], W)
+
+func _draw_minimap() -> void:
+	_box(MINIMAP_BOX, N)
+	if _state == null:
+		return
+	var size := minimap_size(_state.map.size)
+	var origin := (MINIMAP_BOX.position + (MINIMAP_BOX.size - Vector2(size)) / 2).floor()
+	var dot := Vector2(MINIMAP_CELL, MINIMAP_CELL)
+	for y in _state.map.size.y:
+		for x in _state.map.size.x:
+			var c := Vector2i(x, y)
+			draw_rect(Rect2(origin + Vector2(c * MINIMAP_CELL), dot), TERRAIN_COLORS[_state.map.terrain_at(c)])
+	for u in _state.units:
+		if u.alive() and not u.hidden:
+			draw_rect(Rect2(origin + Vector2(u.cell * MINIMAP_CELL), dot), SIDE_COLORS[u.side])
+	_outline(Rect2(origin + Vector2(_scroll * MINIMAP_CELL), minimap_size(MapView.VIEW)), W)
