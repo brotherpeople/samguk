@@ -4,7 +4,7 @@ extends Node2D
 # The map cursor and its keyboard and mouse input.
 
 signal moved(cell: Vector2i)
-signal stepped  # moved by the player's own input, not by jump()
+signal stepped  # moved by the direction keys; not by the mouse or jump()
 signal accepted(cell: Vector2i)
 signal cancelled
 signal scrolled  # the view moved under the mouse or back to the cursor
@@ -15,15 +15,18 @@ const REPEAT_FIRST := 0.25
 const REPEAT_NEXT := 0.07
 const SCROLL_FRAMES := 8  # physics frames the mouse rests on an edge per scrolled cell
 const NO_MOUSE := Vector2(-1, -1)
+const ARROW_HOTSPOTS := {"left": Vector2(0, 7), "right": Vector2(15, 7), "up": Vector2(7, 0), "down": Vector2(7, 15)}
 const ARROWS := {"ui_left": Vector2i.LEFT, "ui_right": Vector2i.RIGHT,
 	"ui_up": Vector2i.UP, "ui_down": Vector2i.DOWN}
 
 var cell := Vector2i.ZERO
 var active := true  # takes input
 var targets: Array[Vector2i] = []  # when not empty, the only cells the cursor can be on
+var arrow := ""  # the mouse cursor shown, "" for the system's own
 
 var _map_view: MapView
 var _frames: Array[Rect2] = []
+var _arrows := {}  # name -> Image
 var _held := ""
 var _wait := 0.0
 var _mouse := NO_MOUSE  # last position of the mouse, until a key is used
@@ -31,8 +34,12 @@ var _edge_frames := 0
 
 func setup(map_view: MapView) -> void:
 	_map_view = map_view
-	for r: Array in JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui.json")).cursor:
+	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui.json"))
+	for r: Array in layout.cursor:
 		_frames.append(Rect2(r[0], r[1], r[2], r[3]))
+	for key: String in layout.arrow:
+		var r: Array = layout.arrow[key]
+		_arrows[key] = UI.get_image().get_region(Rect2i(r[0], r[1], r[2], r[3]))
 
 func jump(to: Vector2i) -> void:
 	cell = to
@@ -55,7 +62,6 @@ func _hover(to: Vector2i) -> bool:
 		return false
 	if to != cell:
 		jump(to)
-		stepped.emit()
 	return true
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -99,6 +105,7 @@ func _notification(what: int) -> void:
 
 func _physics_process(_delta: float) -> void:
 	var direction := _map_view.edge_direction(_mouse) if active else Vector2i.ZERO
+	_show_arrow(direction)
 	if direction == Vector2i.ZERO:
 		_edge_frames = 0
 		return
@@ -111,6 +118,21 @@ func _physics_process(_delta: float) -> void:
 	if _map_view.scroll != before:
 		_hover(_map_view.screen_to_cell(_mouse))
 		scrolled.emit()
+
+# The mouse cursor points the way the edge scrolls; a corner shows left or right.
+func _show_arrow(direction: Vector2i) -> void:
+	var shape := ""
+	if direction.x != 0:
+		shape = "left" if direction.x < 0 else "right"
+	elif direction.y != 0:
+		shape = "up" if direction.y < 0 else "down"
+	if shape == arrow:
+		return
+	arrow = shape
+	if shape == "":
+		Input.set_custom_mouse_cursor(null)
+	else:
+		Input.set_custom_mouse_cursor(_arrows[shape], Input.CURSOR_ARROW, ARROW_HOTSPOTS[shape])
 
 func _process(delta: float) -> void:
 	queue_redraw()

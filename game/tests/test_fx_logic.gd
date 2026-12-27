@@ -23,7 +23,8 @@ func test_cursor_stepped_only_for_player_input():
 	c._step(Vector2i.RIGHT)
 	c._hover(Vector2i(5, 5))
 	c._hover(Vector2i(5, 5))
-	eq(count[0], 2, "one per cell change")
+	eq(count[0], 1, "keys only, not the mouse")
+	eq(c.cell, Vector2i(5, 5), "the mouse still moves the cursor")
 	c.free()
 	m.free()
 

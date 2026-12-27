@@ -15,11 +15,22 @@ func test_palette_is_the_same_everywhere():
 	for key in hud:
 		eq(hud[key], _color(PALETTE[key]), key)
 
-func test_unit_names_fit_the_panel():
+func test_font_is_hbios():
+	eq(Hud.FONT.resource_path, "res://assets/fonts/HBIOS-SYS.ttf")
+	eq(Hud.FONT_SIZE, 16)
+	eq(Hud.FONT.antialiasing, TextServer.FONT_ANTIALIASING_NONE)
+	eq(Hud.FONT.hinting, TextServer.HINTING_NONE)
+	eq(Hud.FONT.subpixel_positioning, TextServer.SUBPIXEL_POSITIONING_DISABLED)
+
+func test_names_fit_16px():
 	var json: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/chiyang.json"))
 	for entry: Dictionary in json.units:
 		var width := Hud.FONT.get_string_size(entry.name, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.FONT_SIZE).x
 		ok(width <= Hud.NAME_WIDTH, "%s %f" % [entry.name, width])
+	for cls_name: String in Hud.CLASS_NAMES.values():
+		var width := Hud.FONT.get_string_size(cls_name, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.FONT_SIZE).x
+		ok(width <= Hud.NAME_WIDTH, "%s %f" % [cls_name, width])
+		ok(542 + width <= Hud.PANEL.end.x - 6, "beside the portrait: " + cls_name)
 	ok(Hud.NAME_AT.x >= Hud.PANEL.position.x + 6 and Hud.NAME_AT.x + Hud.NAME_WIDTH <= Hud.PANEL.end.x - 6, "frame")
 	ok(Hud.NAME_AT.y >= Hud.PORTRAIT.end.y, "below the portrait")
 	ok(Hud.NAME_AT.y + Hud.FONT.get_height(Hud.FONT_SIZE) <= Hud.TROOPS_Y, "above the troop bar")
@@ -124,3 +135,40 @@ func test_black_out_is_the_darkest_level():
 	ok(fx._shade.visible)
 	eq(fx._shade.material.get_shader_parameter("level"), 0.0)
 	fx.free(); hud.free(); c.free(); m.free()
+
+func test_ui_arrows():
+	var arrows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui.json")).get("arrow", {})
+	eq(arrows.keys(), ["left", "right", "up", "down"])
+	var image := Image.load_from_file("res://assets/ui.png") if arrows.is_empty() else Hud.UI.get_image()
+	var mix := Fx.MIX.map(func(hex): return Color(hex))
+	for key: String in arrows:
+		var r: Array = arrows[key]
+		eq(Vector2i(r[2], r[3]), Vector2i(16, 16), key)
+		var drawn := 0
+		for y in range(r[1], r[1] + r[3]):
+			for x in range(r[0], r[0] + r[2]):
+				var p := image.get_pixel(x, y)
+				if p.a == 0.0:
+					continue
+				drawn += 1
+				ok(p in mix, "%s %d,%d %s" % [key, x, y, p])
+		ok(drawn > 0, key)
+		var tip: Vector2 = Vector2(r[0], r[1]) + Cursor.ARROW_HOTSPOTS[key]
+		ok(image.get_pixelv(Vector2i(tip)).a == 1.0, key + " hotspot on the tip")
+
+func test_mouse_arrow_follows_the_edge():
+	var m := MapView.new()
+	var c := Cursor.new()
+	c.setup(m)
+	for edge: Array in [["left", Vector2i(0, 5)], ["right", Vector2i(13, 5)], ["up", Vector2i(5, 0)],
+			["down", Vector2i(5, 10)], ["", Vector2i(5, 5)]]:
+		c._mouse = Vector2(m.cell_to_screen(edge[1]))
+		c._physics_process(0.0)
+		eq(c.arrow, edge[0])
+	c._mouse = Vector2(m.cell_to_screen(Vector2i(13, 5)))
+	c._physics_process(0.0)
+	c.active = false
+	c._physics_process(0.0)
+	eq(c.arrow, "", "locked input")
+	c.free()
+	m.free()

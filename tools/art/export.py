@@ -56,8 +56,8 @@ def dimmed(im):
 
 
 def ui_sheet():
-    """커서 2프레임, 이동 범위 칸, 창 테두리 9조각"""
-    sheet = Image.new("RGBA", (120, 32))
+    """커서 2프레임, 이동 범위 칸, 창 테두리 9조각, 화살표 마우스 커서 4개"""
+    sheet = Image.new("RGBA", (184, 32))
     d = ImageDraw.Draw(sheet)
     white, cyan = MIX["w"] + (255,), MIX["c"] + (255,)
     for f in (0, 1):  # 네 귀퉁이 꺾쇠. 둘째 프레임은 2픽셀 안으로 좁아진다
@@ -75,8 +75,29 @@ def ui_sheet():
         d.rectangle((96 + i, i, 119 - i, 23 - i), outline=MIX[c] + (255,))
     d.rectangle((100, 4, 115, 19), fill=MIX["N"] + (255,))
     layout = {"cursor": [[0, 0, 32, 32], [32, 0, 32, 32]], "range": [64, 0, 32, 32],
-              "window": {"rect": [96, 0, 24, 24], "slice": 8}}
+              "window": {"rect": [96, 0, 24, 24], "slice": 8}, "arrow": {}}
+    right = arrow()
+    turns = {"left": Image.Transpose.FLIP_LEFT_RIGHT, "right": None,
+             "up": Image.Transpose.ROTATE_90, "down": Image.Transpose.ROTATE_270}
+    for i, (name, turn) in enumerate(turns.items()):
+        sheet.paste(right if turn is None else right.transpose(turn), (120 + 16 * i, 0))
+        layout["arrow"][name] = [120 + 16 * i, 0, 16, 16]
     return sheet, layout
+
+
+def arrow():
+    """오른쪽을 보는 16×16 화살표 마우스 커서. 팁은 (15, 7)"""
+    def inside(x, y):
+        half = abs(y - 7.5)
+        return 0 <= x < 16 and 0 <= y < 16 and (half <= 15.5 - x if x >= 8 else x >= 1 and half <= 3.5)
+
+    im = Image.new("RGBA", (16, 16))
+    for y in range(16):
+        for x in range(16):
+            if inside(x, y):
+                edge = not all(inside(x + a, y + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+                im.putpixel((x, y), MIX["K" if edge else "w"] + (255,))
+    return im
 
 
 def preview(sheet):

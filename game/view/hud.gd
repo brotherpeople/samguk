@@ -8,8 +8,8 @@ signal menu_accepted
 signal minimap_clicked(cell: Vector2i)
 signal _menu_closed(option: String)
 
-const FONT := preload("res://assets/fonts/Galmuri11.ttf")
-const FONT_SIZE := 12
+const FONT := preload("res://assets/fonts/HBIOS-SYS.ttf")
+const FONT_SIZE := 16
 const UI := preload("res://assets/ui.png")
 
 # MIX palette
@@ -42,7 +42,7 @@ const NAME_AT := Vector2(470, 98)  # under the portrait, across the panel
 const NAME_WIDTH := 160
 const TROOPS_Y := 116
 const MORALE_Y := 146
-const TERRAIN_BOX := Rect2(472, 240, 156, 64)
+const TERRAIN_BOX := Rect2(472, 232, 156, 76)
 const MINIMAP_BOX := Rect2(472, 312, 156, 76)
 const MENU_POSITION := Vector2(502, 316)  # over the minimap, so unit and terrain stay readable
 const MINIMAP_CELL := 2
@@ -206,7 +206,7 @@ func _draw_message() -> void:
 		return
 	draw_style_box(_window, MESSAGE_BOX)
 	var width := FONT.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	text(self, Vector2(floorf(MESSAGE_BOX.get_center().x - width / 2), MESSAGE_BOX.position.y + 13), _message, Y)
+	text(self, Vector2(floorf(MESSAGE_BOX.get_center().x - width / 2), MESSAGE_BOX.position.y + 12), _message, Y)
 
 # Fills everything around the map window and frames it.
 func _draw_background() -> void:
@@ -233,14 +233,14 @@ func _box(rect: Rect2, fill: Color) -> void:
 
 func _draw_top_bar() -> void:
 	draw_style_box(_window, TOP_BAR)
-	text(self, Vector2(14, 13), _battle_name, Y)
-	text(self, Vector2(184, 13), "제 %d / %d 턴" % [_turn, _max_turns], W)
-	text(self, Vector2(300, 13), "아군 차례" if _phase == 0 else "적군 차례", C)
+	text(self, Vector2(14, 11), _battle_name, Y)
+	text(self, Vector2(184, 11), "제 %d / %d 턴" % [_turn, _max_turns], W)
+	text(self, Vector2(300, 11), "아군 차례" if _phase == 0 else "적군 차례", C)
 	_box(END_TURN, B)
 	if not _end_turn_enabled:
 		_outline(END_TURN, GREY)
 		_outline(END_TURN.grow(-1), GREY)
-	text(self, END_TURN.position + Vector2(10, 3), "차례 끝", W if _end_turn_enabled else LIGHT_GREEN)
+	text(self, END_TURN.position + Vector2(6, 2), "차례 끝", W if _end_turn_enabled else LIGHT_GREEN)
 
 func _draw_unit() -> void:
 	_box(PORTRAIT, B)  # portraits come later
@@ -252,21 +252,21 @@ func _draw_unit() -> void:
 	_draw_bar(TROOPS_Y, "병력", shown_troops.get(_unit, _unit.troops), _unit.max_troops, RED)
 	_draw_bar(MORALE_Y, "사기", shown_morale.get(_unit, _unit.morale), _rules.morale.max, Y)
 	text(self, Vector2(474, 180), "무력", C)
-	text(self, Vector2(506, 180), str(_unit.might), W)
+	text(self, Vector2(510, 180), str(_unit.might), W)
 	text(self, Vector2(556, 180), "통솔", C)
-	text(self, Vector2(588, 180), str(_unit.lead), W)
+	text(self, Vector2(592, 180), str(_unit.lead), W)
 
 # Flat bar that grows in 2 pixel steps.
 func _draw_bar(y: int, label: String, value: int, most: int, color: Color) -> void:
 	text(self, Vector2(474, y), label, C)
-	draw_rect(Rect2(510, y + 1, BAR_WIDTH + 4, 10), K)
+	draw_rect(Rect2(510, y + 3, BAR_WIDTH + 4, 10), K)
 	var width := ceili(float(value) * BAR_WIDTH / most / 2) * 2
-	draw_rect(Rect2(512, y + 3, width, 6), color)
+	draw_rect(Rect2(512, y + 5, width, 6), color)
 	text(self, Vector2(510, y + 14), "%d/%d" % [value, most], W, BAR_WIDTH + 4)
 
 func _draw_terrain() -> void:
 	_box(TERRAIN_BOX, B)
-	var at := TERRAIN_BOX.position + Vector2(8, 4)
+	var at := TERRAIN_BOX.position + Vector2(8, 6)
 	var title := ""
 	var lines := PackedStringArray()
 	if not _preview.is_empty():
@@ -277,7 +277,7 @@ func _draw_terrain() -> void:
 		lines = terrain_text(_rules, _terrain, _class).split(", ")
 	text(self, at, title, Y)
 	for i in lines.size():
-		text(self, at + Vector2(0, 14 * (i + 1)), lines[i], W)
+		text(self, at + Vector2(0, FONT_SIZE * (i + 1)), lines[i], W)
 
 func _draw_minimap() -> void:
 	_box(MINIMAP_BOX, N)

@@ -33,7 +33,7 @@ func _draw() -> void:
 		return
 	draw_style_box(_window, Rect2(0, 0, WIDTH, _options.size() * LINE).grow(8))
 	for i in _options.size():
-		var at := Vector2(8, i * LINE + 6)
+		var at := Vector2(8, i * LINE + 4)
 		if i == _index:
 			Hud.text(self, at, "▶", Hud.Y)
 		Hud.text(self, at + Vector2(16, 0), _options[i], Hud.Y if i == _index else Hud.W)

@@ -80,3 +80,15 @@ def test_ui_layout():
         assert sheet.crop((x, y, x + w, y + h)).getbbox()
     assert len(ui["cursor"]) == 2
     assert ui["window"]["rect"][2:] == [24, 24] and ui["window"]["slice"] == 8
+
+
+def test_arrows_in_ui():
+    ui = json.loads((ASSETS / "ui.json").read_text(encoding="utf-8"))
+    sheet = load("ui.png")
+    assert list(ui["arrow"]) == ["left", "right", "up", "down"]
+    allowed = {c + (255,) for c in MIX.values()}
+    for x, y, w, h in ui["arrow"].values():
+        assert (w, h) == (16, 16)
+        cut = sheet.crop((x, y, x + w, y + h))
+        assert cut.getbbox()
+        assert all(p[3] == 0 or p in allowed for p in cut.get_flattened_data())
