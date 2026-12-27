@@ -52,7 +52,7 @@ func test_attack_morale_changes():
 	def.facing = 1
 	var expected_damage = s.combat.expected(att, def, s.units, 1)
 	var res = s.attack(att, def)
-	eq(def.morale, 65); eq(att.morale, 70, "counter costs no morale")
+	eq(def.morale, 65); eq(att.morale, 65, "counter is a hit")
 	eq(att.facing, 1); eq(def.facing, -1)
 	eq(def.troops, 500 - res.damage); eq(att.troops, 500 - res.counter)
 	ok(res.damage >= floori(expected_damage * 0.9) and res.damage <= ceili(expected_damage * 1.1), str(res.damage))
@@ -138,6 +138,28 @@ func test_hit_and_run_finish_and_death():
 	var dying = mk("cavalry", Vector2i(3, 0), 1, 1); dying.hit_and_run = true
 	s.attack(dying, def)
 	ok(not s.hit_and_run_pending(dying))
+
+func test_counter_waver_keeps_hit_and_run_budget():
+	var cav = mk("cavalry", Vector2i(7, 0), 1); cav.hit_and_run = true; cav.morale = 25
+	var def = mk("foot", Vector2i(4, 0))
+	s.move(cav, Vector2i(5, 0))
+	s.attack(cav, def)
+	eq(cav.morale, 20)
+	eq(s.move_range(cav)[cav.cell], 4, "budget fixed before the counter")
+
+func test_pending_runner_is_finished_and_cannot_attack_again():
+	var a = mk("cavalry", Vector2i(5, 0), 1); a.hit_and_run = true
+	var b = mk("cavalry", Vector2i(3, 0), 1); b.hit_and_run = true
+	var def = mk("foot", Vector2i(4, 0))
+	s.attack(a, def)
+	var troops = def.troops
+	var events = s.log.size()
+	eq(s.attack(a, def), {"damage": 0, "counter": 0, "killed": [], "flag_fell": -1})
+	eq(def.troops, troops); eq(s.log.size(), events); ok(s.hit_and_run_pending(a))
+	s.attack(b, def)
+	ok(a.acted); ok(not s.hit_and_run_pending(a)); ok(s.hit_and_run_pending(b))
+	troops = def.troops
+	eq(s.attack(a, def).damage, 0); eq(def.troops, troops); ok(s.hit_and_run_pending(b))
 
 func test_tiger_and_flag_have_no_hit_and_run():
 	var def = mk("foot", Vector2i(4, 0))

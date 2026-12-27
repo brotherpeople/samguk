@@ -1,8 +1,6 @@
 class_name BattleState
 extends RefCounted
 
-const MORALE_MAX := 100
-
 var rules: RulesData
 var map: BattleMap
 var combat: Combat
@@ -16,6 +14,7 @@ var log: Array = []  # events for the view, in order
 
 var _moves := {}  # Unit -> {cell, facing, cost} of a move not yet acted on
 var _runner: Unit  # unit that attacked and may still move
+var _runner_budget := 0  # movement it has left, fixed when it attacked
 
 static func load_battle(map_txt: String, battle_json: String, rules_data: RulesData, seed_value: int) -> BattleState:
 	var s := BattleState.new()
@@ -48,12 +47,7 @@ func unit_at(c: Vector2i) -> Unit:
 	return null
 
 func move_range(u: Unit) -> Dictionary:
-	var budget: int = rules.classes[u.cls].move
-	if u.morale <= rules.morale.waver_at:
-		budget -= rules.morale.waver_move
-	if hit_and_run_pending(u):
-		budget = maxi(0, budget - _moves.get(u, {}).get("cost", 0))
-	return map.reachable(u, units, budget)
+	return map.reachable(u, units, _runner_budget if hit_and_run_pending(u) else _budget(u))
 
 func move(u: Unit, to: Vector2i) -> void:
 	var running := hit_and_run_pending(u)
@@ -84,6 +78,11 @@ func cancel_move(u: Unit) -> bool:
 
 func attack(att: Unit, def: Unit) -> Dictionary:
 	var out := {"damage": 0, "counter": 0, "killed": [] as Array[Unit], "flag_fell": -1}
+	if att.acted or hit_and_run_pending(att):
+		return out
+	if _runner != null:
+		finish(_runner)
+	var run_budget := maxi(0, _budget(att) - _moves.get(att, {}).get("cost", 0))
 	_face(att, def.cell)
 	# Both counter inputs are read before the hit changes morale, so they match the preview.
 	var ratio := combat.counter_ratio(def, att)
@@ -98,11 +97,13 @@ func attack(att: Unit, def: Unit) -> Dictionary:
 		_face(def, att.cell)
 		out.counter = roundi(combat.roll(counter_base, rng) * ratio)
 		att.troops = maxi(0, att.troops - out.counter)
+		_shift_morale(att, rules.morale.hit)
 		log.append({"type": "counter", "unit": def, "target": att, "damage": out.counter, "troops": att.troops})
 		if not att.alive():
 			_down(att, def, out)
 	if att.alive() and att.hit_and_run:
 		_runner = att
+		_runner_budget = run_budget
 	else:
 		finish(att)
 	_check_result()
@@ -148,12 +149,18 @@ func end_phase() -> void:
 			log.append({"type": "heal", "unit": u, "amount": heal, "troops": u.troops})
 	_check_result()
 
+func _budget(u: Unit) -> int:
+	var budget: int = rules.classes[u.cls].move
+	if u.morale <= rules.morale.waver_at:
+		budget -= rules.morale.waver_move
+	return budget
+
 func _face(u: Unit, toward: Vector2i) -> void:
 	if toward.x != u.cell.x:
 		u.facing = signi(toward.x - u.cell.x)
 
 func _shift_morale(u: Unit, delta: int) -> void:
-	u.morale = clampi(u.morale + delta, 0, MORALE_MAX)
+	u.morale = clampi(u.morale + delta, 0, rules.morale.max)
 
 func _adjacent_allies(u: Unit) -> Array[Unit]:
 	var found: Array[Unit] = []
