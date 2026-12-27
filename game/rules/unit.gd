@@ -20,6 +20,7 @@ var is_flag := false
 var hit_and_run := false
 var buff_turn := -1
 var hidden := false  # waiting in ambush
+var appear_turn := -1  # turn whose enemy phase reveals a hidden unit
 
 func alive() -> bool:
 	return troops > 0

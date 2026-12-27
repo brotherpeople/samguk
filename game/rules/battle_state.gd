@@ -1,0 +1,216 @@
+class_name BattleState
+extends RefCounted
+
+const MORALE_MAX := 100
+
+var rules: RulesData
+var map: BattleMap
+var combat: Combat
+var units: Array[Unit] = []
+var turn := 1
+var phase := 0  # side to act
+var result := 0  # 0 ongoing, 1 victory, -1 defeat
+var rng := RandomNumberGenerator.new()
+var flag_fallen: Array[bool] = [false, false]
+var log: Array = []  # events for the view, in order
+
+var _moves := {}  # Unit -> {cell, facing, cost} of a move not yet acted on
+var _runner: Unit  # unit that attacked and may still move
+
+static func load_battle(map_txt: String, battle_json: String, rules_data: RulesData, seed_value: int) -> BattleState:
+	var s := BattleState.new()
+	s.rules = rules_data
+	s.map = BattleMap.from_text(map_txt, rules_data)
+	s.combat = Combat.new(rules_data, s.map)
+	s.rng.seed = seed_value
+	for entry: Dictionary in JSON.parse_string(battle_json).units:
+		var u := Unit.new()
+		for key in ["id", "name", "nation", "cls"]:
+			u.set(key, entry[key])
+		for key in ["side", "might", "lead", "level", "troops"]:
+			u.set(key, int(entry[key]))
+		u.max_troops = u.troops
+		u.morale = rules_data.morale.start
+		u.cell = Vector2i(int(entry.cell[0]), int(entry.cell[1]))
+		u.facing = 1 if u.side == 0 else -1
+		u.is_leader = entry.get("is_leader", false)
+		u.is_flag = u.cls == "flag"
+		u.hit_and_run = entry.get("hit_and_run", false)
+		u.hidden = entry.get("hidden", false)
+		u.appear_turn = int(entry.get("appear_turn", -1))
+		s.units.append(u)
+	return s
+
+func unit_at(c: Vector2i) -> Unit:
+	for u in units:
+		if u.cell == c and u.alive() and not u.hidden:
+			return u
+	return null
+
+func move_range(u: Unit) -> Dictionary:
+	var budget: int = rules.classes[u.cls].move
+	if u.morale <= rules.morale.waver_at:
+		budget -= rules.morale.waver_move
+	if hit_and_run_pending(u):
+		budget = maxi(0, budget - _moves.get(u, {}).get("cost", 0))
+	return map.reachable(u, units, budget)
+
+func move(u: Unit, to: Vector2i) -> void:
+	var running := hit_and_run_pending(u)
+	if u.acted or (_moves.has(u) and not running):
+		return
+	var reach := move_range(u)
+	if not reach.has(to):
+		return
+	if not running:
+		_moves[u] = {"cell": u.cell, "facing": u.facing, "cost": reach[u.cell] - reach[to]}
+	log.append({"type": "move", "unit": u, "from": u.cell, "to": to})
+	_face(u, to)
+	u.cell = to
+	if running:
+		finish(u)
+
+func cancel_move(u: Unit) -> bool:
+	if u.acted or hit_and_run_pending(u) or not _moves.has(u):
+		return false
+	var origin: Vector2i = _moves[u].cell
+	var other := unit_at(origin)
+	if other != null and other != u:
+		return false
+	u.cell = origin
+	u.facing = _moves[u].facing
+	_moves.erase(u)
+	return true
+
+func attack(att: Unit, def: Unit) -> Dictionary:
+	var out := {"damage": 0, "counter": 0, "killed": [] as Array[Unit], "flag_fell": -1}
+	_face(att, def.cell)
+	# Both counter inputs are read before the hit changes morale, so they match the preview.
+	var ratio := combat.counter_ratio(def, att)
+	var counter_base := combat.expected(def, att, units, turn)
+	out.damage = combat.roll(combat.expected(att, def, units, turn), rng)
+	def.troops = maxi(0, def.troops - out.damage)
+	_shift_morale(def, rules.morale.hit)
+	log.append({"type": "attack", "unit": att, "target": def, "damage": out.damage, "troops": def.troops})
+	if not def.alive():
+		_down(def, att, out)
+	elif ratio > 0.0:
+		_face(def, att.cell)
+		out.counter = roundi(combat.roll(counter_base, rng) * ratio)
+		att.troops = maxi(0, att.troops - out.counter)
+		log.append({"type": "counter", "unit": def, "target": att, "damage": out.counter, "troops": att.troops})
+		if not att.alive():
+			_down(att, def, out)
+	if att.alive() and att.hit_and_run:
+		_runner = att
+	else:
+		finish(att)
+	_check_result()
+	return out
+
+func scholar_buff(u: Unit) -> void:
+	var targets: Array[Unit] = _adjacent_allies(u)
+	for other in targets:
+		other.buff_turn = turn + 1
+	log.append({"type": "buff", "unit": u, "targets": targets})
+	finish(u)
+
+func finish(u: Unit) -> void:
+	u.acted = true
+	_moves.erase(u)
+	if _runner == u:
+		_runner = null
+
+func hit_and_run_pending(u: Unit) -> bool:
+	return _runner == u
+
+func end_phase() -> void:
+	_check_result()
+	if result != 0:
+		return
+	if phase == 1:
+		if turn >= rules.misc.max_turns:
+			result = -1
+			return
+		turn += 1
+	phase = 1 - phase
+	_moves.clear()
+	_runner = null
+	if phase == 1:
+		_reveal_ambush()
+	for u in units:
+		if u.side != phase or not u.alive() or u.hidden:
+			continue
+		u.acted = false
+		var heal := mini(int(u.max_troops * rules.terrain[map.terrain_at(u.cell)].heal), u.max_troops - u.troops)
+		if heal > 0:
+			u.troops += heal
+			log.append({"type": "heal", "unit": u, "amount": heal, "troops": u.troops})
+	_check_result()
+
+func _face(u: Unit, toward: Vector2i) -> void:
+	if toward.x != u.cell.x:
+		u.facing = signi(toward.x - u.cell.x)
+
+func _shift_morale(u: Unit, delta: int) -> void:
+	u.morale = clampi(u.morale + delta, 0, MORALE_MAX)
+
+func _adjacent_allies(u: Unit) -> Array[Unit]:
+	var found: Array[Unit] = []
+	for d in BattleMap.DIRS:
+		var other := unit_at(u.cell + d)
+		if other != null and other.side == u.side:
+			found.append(other)
+	return found
+
+func _down(dead: Unit, killer: Unit, out: Dictionary) -> void:
+	out.killed.append(dead)
+	log.append({"type": "down", "unit": dead})
+	_shift_morale(killer, rules.morale.kill)
+	for other in _adjacent_allies(dead):
+		_shift_morale(other, rules.morale.ally_down)
+	if dead.is_flag and not flag_fallen[dead.side]:
+		_collapse(dead.side)
+		out.flag_fell = dead.side
+
+func _collapse(side: int) -> void:
+	flag_fallen[side] = true
+	var ratio: float = rules.flag.collapse_ratio
+	for u in units:
+		if u.side == side and u.alive():
+			u.troops = maxi(1, int(u.troops * ratio))
+			u.morale = maxi(1, int(u.morale * ratio))
+	log.append({"type": "flag", "side": side})
+
+func _reveal_ambush() -> void:
+	for u in units:
+		if u.hidden and u.appear_turn == turn and u.alive():
+			u.cell = _nearest_free(u.cls, u.cell)
+			u.hidden = false
+			log.append({"type": "ambush", "unit": u, "cell": u.cell})
+
+# Closest cell by Manhattan distance that the class can stand on; ties go to the upper, then left one.
+func _nearest_free(cls: String, from: Vector2i) -> Vector2i:
+	var best := from
+	var best_distance := -1
+	for y in map.size.y:
+		for x in map.size.x:
+			var c := Vector2i(x, y)
+			var distance := absi(x - from.x) + absi(y - from.y)
+			if (best_distance < 0 or distance < best_distance) and map.move_cost(cls, c) >= 0 and unit_at(c) == null:
+				best = c
+				best_distance = distance
+	return best
+
+func _check_result() -> void:
+	if result != 0:
+		return
+	var enemies_left := false
+	for u in units:
+		if u.is_leader and not u.alive():
+			result = 1 if u.side == 1 else -1
+			return
+		if u.side == 1 and u.alive() and not u.hidden:
+			enemies_left = true
+	if not enemies_left:
+		result = 1
