@@ -1,0 +1,13 @@
+{
+  "baekje_lord": 0,
+  "baekje_cavalry": 1,
+  "baekje_foot": 2,
+  "baekje_archer": 3,
+  "baekje_scholar": 4,
+  "baekje_flag": 5,
+  "goguryeo_cavalry": 6,
+  "goguryeo_horse_archer": 7,
+  "goguryeo_foot": 8,
+  "goguryeo_tiger": 9,
+  "goguryeo_flag": 10
+}

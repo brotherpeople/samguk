@@ -1,0 +1,110 @@
+# game/assets 의 그림을 모두 다시 만든다: python tools/art/export.py
+import json
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+import nations
+import special
+import units
+from palette import DIM, MIX
+from terrain import terrain
+
+ART = Path(__file__).resolve().parent
+GAME = ART.parents[1] / "game"
+ASSETS = GAME / "assets"
+
+
+def nation(line, nat):
+    return lambda f, mirror: nations.unit32(line, nat, 0, f, mirror)
+
+
+def u13(kind, foe):
+    return lambda f, mirror: units.unit32(kind, MIX, foe, f, mirror)
+
+
+# 순서가 units.png의 행 순서다
+SPRITES = {
+    "baekje_lord": u13("lord", False),
+    "baekje_cavalry": nation("horse", 0),
+    "baekje_foot": nation("foot", 0),
+    "baekje_archer": nation("bow", 0),
+    "baekje_scholar": special.scholar,
+    "baekje_flag": u13("flag", False),
+    "goguryeo_cavalry": nation("horse", 1),
+    "goguryeo_horse_archer": nation("bow", 1),
+    "goguryeo_foot": nation("foot", 1),
+    "goguryeo_tiger": special.tiger,
+    "goguryeo_flag": u13("flag", True),
+}
+
+
+def unit_sheet():
+    """열: 오른쪽 f0, 오른쪽 f1, 왼쪽 f0, 왼쪽 f1"""
+    sheet = Image.new("RGBA", (128, 32 * len(SPRITES)))
+    for row, draw in enumerate(SPRITES.values()):
+        for col, (mirror, f) in enumerate(((False, 0), (False, 1), (True, 0), (True, 1))):
+            sheet.paste(draw(f, mirror), (col * 32, row * 32))
+    return sheet
+
+
+def dimmed(im):
+    table = {MIX[a] + (255,): MIX[b] + (255,) for a, b in DIM.items()}
+    out = im.copy()
+    out.putdata([table.get(p, p) for p in im.get_flattened_data()])
+    return out
+
+
+def ui_sheet():
+    """커서 2프레임, 이동 범위 칸, 창 테두리 9조각"""
+    sheet = Image.new("RGBA", (120, 32))
+    d = ImageDraw.Draw(sheet)
+    white, cyan = MIX["w"] + (255,), MIX["c"] + (255,)
+    for f in (0, 1):  # 네 귀퉁이 꺾쇠. 둘째 프레임은 2픽셀 안으로 좁아진다
+        lo, hi = 2 * f, 31 - 2 * f
+        for x, m in ((lo, 1), (hi, -1)):
+            for y, n in ((lo, 1), (hi, -1)):
+                for q in (0, 1):
+                    d.line((32 * f + x, y + n * q, 32 * f + x + m * 8, y + n * q), fill=white)
+                    d.line((32 * f + x + m * q, y, 32 * f + x + m * q, y + n * 8), fill=white)
+    for y in range(1, 31):  # 바둑무늬. 칸 사이 1픽셀은 비운다
+        for x in range(1, 31):
+            if (x + y) % 2 == 0:
+                sheet.putpixel((64 + x, y), cyan)
+    for i, c in enumerate("KybK"):
+        d.rectangle((96 + i, i, 119 - i, 23 - i), outline=MIX[c] + (255,))
+    d.rectangle((100, 4, 115, 19), fill=MIX["N"] + (255,))
+    layout = {"cursor": [[0, 0, 32, 32], [32, 0, 32, 32]], "range": [64, 0, 32, 32],
+              "window": {"rect": [96, 0, 24, 24], "slice": 8}}
+    return sheet, layout
+
+
+def preview(sheet):
+    """확인용 4배 그림: 행마다 왼쪽 반은 오른쪽 보기, 오른쪽 반은 왼쪽 보기"""
+    out = Image.new("RGBA", (136, sheet.height), MIX["l"] + (255,))
+    out.alpha_composite(sheet.crop((0, 0, 64, sheet.height)), (0, 0))
+    out.alpha_composite(sheet.crop((64, 0, 128, sheet.height)), (72, 0))
+    return out.resize((out.width * 4, out.height * 4), Image.Resampling.NEAREST)
+
+
+def write_json(path, data):
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def main():
+    (ASSETS / "maps").mkdir(parents=True, exist_ok=True)
+    sheet = unit_sheet()
+    sheet.save(ASSETS / "units.png")
+    dimmed(sheet).save(ASSETS / "units_dim.png")
+    write_json(ASSETS / "units.json", {name: i for i, name in enumerate(SPRITES)})
+    rows = (GAME / "data" / "maps" / "chiyang.txt").read_text(encoding="utf-8").split()
+    for f in (0, 1):
+        terrain(rows, f).save(ASSETS / "maps" / f"chiyang_{f}.png")
+    ui, layout = ui_sheet()
+    ui.save(ASSETS / "ui.png")
+    write_json(ASSETS / "ui.json", layout)
+    preview(sheet).save(ART / "preview_left.png")
+
+
+if __name__ == "__main__":
+    main()

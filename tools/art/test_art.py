@@ -1,0 +1,82 @@
+# 그림 산출물 검사. 먼저 python tools/art/export.py 를 돌린다.
+import json
+from pathlib import Path
+
+from PIL import Image
+
+import check_palette
+from palette import DIM, MIX
+
+ASSETS = Path(__file__).resolve().parents[2] / "game" / "assets"
+ROWS = ["baekje_lord", "baekje_cavalry", "baekje_foot", "baekje_archer", "baekje_scholar", "baekje_flag",
+        "goguryeo_cavalry", "goguryeo_horse_archer", "goguryeo_foot", "goguryeo_tiger", "goguryeo_flag"]
+
+
+def load(name):
+    return Image.open(ASSETS / name).convert("RGBA")
+
+
+def cell(sheet, row, col):
+    return sheet.crop((col * 32, row * 32, col * 32 + 32, row * 32 + 32))
+
+
+def test_all_assets_in_palette():
+    assert len(list(ASSETS.rglob("*.png"))) == 5
+    assert check_palette.check(ASSETS) == []
+
+
+def test_check_palette_reports_file_and_position(tmp_path, capsys):
+    im = Image.new("RGBA", (4, 4))
+    im.putpixel((2, 1), (1, 2, 3, 255))
+    im.save(tmp_path / "bad.png")
+    assert check_palette.main(tmp_path) == 1
+    assert "bad.png:2,1" in capsys.readouterr().out
+
+
+def test_units_sheet_layout():
+    index = json.loads((ASSETS / "units.json").read_text(encoding="utf-8"))
+    assert index == {name: i for i, name in enumerate(ROWS)}
+    sheet = load("units.png")
+    assert sheet.size == (128, 32 * len(ROWS))
+    for row in range(len(ROWS)):
+        for col in range(4):
+            assert cell(sheet, row, col).getbbox(), (ROWS[row], col)
+
+
+def test_left_is_redrawn_not_flipped():
+    sheet = load("units.png")
+    row = ROWS.index("baekje_foot")
+    right, left = cell(sheet, row, 0), cell(sheet, row, 2)
+    assert left.tobytes() != right.transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes()
+    # w는 옷과 투구의 밝은 면에도 쓰이므로, 창날이 있는 위쪽 바깥 8칸만 센다
+    white = MIX["w"] + (255,)
+
+    def blade(im, x0):
+        return sum(im.getpixel((x, y)) == white for y in range(16) for x in range(x0, x0 + 8))
+
+    assert blade(left, 0) > blade(left, 24)
+    assert blade(right, 24) > blade(right, 0)
+
+
+def test_dim_sheet_uses_dim_map():
+    sheet, dim = load("units.png"), load("units_dim.png")
+    assert dim.size == sheet.size
+    table = {MIX[a] + (255,): MIX[b] + (255,) for a, b in DIM.items()}
+    for y in range(sheet.height):
+        for x in range(sheet.width):
+            p = sheet.getpixel((x, y))
+            assert dim.getpixel((x, y)) == (table[p] if p[3] else p), (x, y)
+
+
+def test_map_size():
+    for f in (0, 1):
+        assert load(f"maps/chiyang_{f}.png").size == (768, 512)
+
+
+def test_ui_layout():
+    ui = json.loads((ASSETS / "ui.json").read_text(encoding="utf-8"))
+    sheet = load("ui.png")
+    for x, y, w, h in ui["cursor"] + [ui["range"], ui["window"]["rect"]]:
+        assert sheet.crop((x, y, x + w, y + h)).getbbox()
+    assert len(ui["cursor"]) == 2
+    assert ui["window"]["rect"][2:] == [24, 24] and ui["window"]["slice"] == 8
