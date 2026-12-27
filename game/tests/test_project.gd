@@ -10,5 +10,3 @@ func test_display_settings():
 	eq(ProjectSettings.get_setting("rendering/2d/snap/snap_2d_transforms_to_pixel"), true)
 	eq(ProjectSettings.get_setting("rendering/2d/snap/snap_2d_vertices_to_pixel"), true)
 	eq(ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color"), Color(0, 0, 0))
-func test_runner_reports_failure_marker():
-	ok(true)
