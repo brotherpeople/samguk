@@ -116,15 +116,32 @@ func test_blocked_cells():
 func test_menu_position_flips():
 	var size := Vector2i(112, 88)
 	var window := Rect2i(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
-	eq(Hud.menu_position(Vector2i(104, 136), size), Vector2i(140, 136), "오른쪽")
-	var edge := Vector2i(window.end.x - 32, 136)
-	eq(Hud.menu_position(edge, size), Vector2i(edge.x - 4 - size.x, 136), "왼쪽")
-	for x in MapView.VIEW.x:
-		for y in MapView.VIEW.y:
-			var unit_at := MapView.ORIGIN + Vector2i(x, y) * MapView.CELL
-			var box := Rect2i(Hud.menu_position(unit_at, size), size)
-			ok(window.encloses(box), "창 안 " + str(unit_at))
-			ok(not box.intersects(Rect2i(unit_at, Vector2i(32, 32))), "부대를 안 가림 " + str(unit_at))
+	eq(Hud.menu_position(Vector2i(200, 136), size), Vector2i(200 - 4 - size.x, 136), "왼쪽")
+	var first_column := Vector2i(window.position.x, 136)
+	eq(Hud.menu_position(first_column, size), Vector2i(first_column.x + 36, 136), "첫 열은 오른쪽")
+	eq(Hud.menu_position(Vector2i(104, 136), size, false), Vector2i(140, 136), "지형 창은 오른쪽 먼저")
+	for left_first in [true, false]:
+		for x in MapView.VIEW.x:
+			for y in MapView.VIEW.y:
+				var unit_at := MapView.ORIGIN + Vector2i(x, y) * MapView.CELL
+				var box := Rect2i(Hud.menu_position(unit_at, size, left_first), size)
+				ok(window.encloses(box), "창 안 " + str(unit_at))
+				ok(not box.intersects(Rect2i(unit_at, Vector2i(32, 32))), "부대를 안 가림 " + str(unit_at))
+
+func test_message_avoids_the_cell():
+	var window := Rect2(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
+	var size := Hud.message_box(load("res://view/battle_view.gd").NOT_MOVABLE).size
+	for at in [MapView.VIEW / 2, Vector2i(7, 0), Vector2i(7, MapView.VIEW.y - 1)]:
+		var cell := Rect2(MapView.ORIGIN + at * MapView.CELL, Vector2(32, 32))
+		var box := Hud.message_rect(size, cell)
+		eq(box.size, size)
+		ok(not box.intersects(cell), "칸을 안 가림 " + str(at))
+		ok(window.encloses(box), "창 안 " + str(at))
+	var middle := Rect2(MapView.ORIGIN + MapView.VIEW / 2 * MapView.CELL, Vector2(32, 32))
+	eq(Hud.message_rect(size, middle).position.y, middle.end.y + 8, "아래")
+	var low := Rect2(MapView.ORIGIN + Vector2i(7, 10) * MapView.CELL, Vector2(32, 32))
+	eq(Hud.message_rect(size, low).end.y, low.position.y - 8, "위")
+	eq(Hud.message_rect(size, Rect2()), Hud.message_box(load("res://view/battle_view.gd").NOT_MOVABLE), "피할 칸 없음")
 
 func test_range_darkens_the_rest():
 	var m := MapView.new()
@@ -165,3 +182,35 @@ func test_notice_times_out():
 		n._physics_process(0.0)
 	eq(done[0], 1)
 	n.free()
+
+# [times closed, times consumed] after feeding one event to an open notice.
+func _feed(event: InputEvent) -> Array:
+	var n := Notice.new()
+	var done := [0, 0]
+	n.consume = func(): done[1] += 1
+	n.wait(0).connect(func(): done[0] += 1)
+	n._input(event)
+	n.free()
+	return done
+
+func _key(code: Key) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.pressed = true
+	return e
+
+func _click(button: MouseButton) -> InputEventMouseButton:
+	var e := InputEventMouseButton.new()
+	e.button_index = button
+	e.pressed = true
+	return e
+
+func test_notice_closes_on_accept_cancel_and_click():
+	for event: InputEvent in [_key(KEY_Z), _key(KEY_ENTER), _key(KEY_X),
+			_click(MOUSE_BUTTON_LEFT), _click(MOUSE_BUTTON_RIGHT)]:
+		eq(_feed(event), [1, 1], event.as_text())
+
+func test_notice_swallows_other_input_and_stays():
+	for event: InputEvent in [_key(KEY_E), _key(KEY_RIGHT), _click(MOUSE_BUTTON_WHEEL_UP)]:
+		eq(_feed(event), [0, 1], event.as_text())
+	eq(_feed(InputEventMouseMotion.new()), [0, 0], "motion passes")

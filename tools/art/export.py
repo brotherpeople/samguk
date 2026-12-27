@@ -63,20 +63,24 @@ def darkened(im):
 
 
 def blocked_mark():
-    """멈출 수 없는 칸의 빨간 X. 검은 테두리를 두른다"""
+    """멈출 수 없는 칸 표시: 오른쪽 위 구석의 12×12 빨간 X. 검은 테두리를 두른다"""
     im = Image.new("RGBA", (32, 32))
-    d = ImageDraw.Draw(im)
-    for width, c in ((5, "K"), (3, "r")):
-        d.line((7, 7, 24, 24), fill=MIX[c] + (255,), width=width)
-        d.line((24, 7, 7, 24), fill=MIX[c] + (255,), width=width)
+    red = {(x, y) for x in range(21, 31) for y in range(1, 11)
+           if abs((x - 21) - (y - 1)) <= 1 or abs((30 - x) - (y - 1)) <= 1}
+    for x, y in red:
+        for a in (-1, 0, 1):
+            for b in (-1, 0, 1):
+                im.putpixel((x + a, y + b), MIX["K"] + (255,))
+    for p in red:
+        im.putpixel(p, MIX["r"] + (255,))
     return im
 
 
 def ui_sheet():
-    """커서 2프레임, 이동 범위 칸, 창 테두리 9조각, 화살표 마우스 커서 4개, 막힌 칸 X"""
-    sheet = Image.new("RGBA", (216, 32))
+    """커서 2프레임, 창 테두리 9조각, 화살표 마우스 커서 4개, 막힌 칸 X"""
+    sheet = Image.new("RGBA", (184, 32))
     d = ImageDraw.Draw(sheet)
-    white, cyan = MIX["w"] + (255,), MIX["c"] + (255,)
+    white = MIX["w"] + (255,)
     for f in (0, 1):  # 네 귀퉁이 꺾쇠. 둘째 프레임은 2픽셀 안으로 좁아진다
         lo, hi = 2 * f, 31 - 2 * f
         for x, m in ((lo, 1), (hi, -1)):
@@ -84,23 +88,18 @@ def ui_sheet():
                 for q in (0, 1):
                     d.line((32 * f + x, y + n * q, 32 * f + x + m * 8, y + n * q), fill=white)
                     d.line((32 * f + x + m * q, y, 32 * f + x + m * q, y + n * 8), fill=white)
-    for y in range(1, 31):  # 바둑무늬. 칸 사이 1픽셀은 비운다
-        for x in range(1, 31):
-            if (x + y) % 2 == 0:
-                sheet.putpixel((64 + x, y), cyan)
     for i, c in enumerate("KybK"):
-        d.rectangle((96 + i, i, 119 - i, 23 - i), outline=MIX[c] + (255,))
-    d.rectangle((100, 4, 115, 19), fill=MIX["N"] + (255,))
-    layout = {"cursor": [[0, 0, 32, 32], [32, 0, 32, 32]], "range": [64, 0, 32, 32],
-              "window": {"rect": [96, 0, 24, 24], "slice": 8}, "arrow": {}}
+        d.rectangle((64 + i, i, 87 - i, 23 - i), outline=MIX[c] + (255,))
+    d.rectangle((68, 4, 83, 19), fill=MIX["N"] + (255,))
+    layout = {"cursor": [[0, 0, 32, 32], [32, 0, 32, 32]], "window": {"rect": [64, 0, 24, 24], "slice": 8}, "arrow": {}}
     right = arrow()
     turns = {"left": Image.Transpose.FLIP_LEFT_RIGHT, "right": None,
              "up": Image.Transpose.ROTATE_90, "down": Image.Transpose.ROTATE_270}
     for i, (name, turn) in enumerate(turns.items()):
-        sheet.paste(right if turn is None else right.transpose(turn), (120 + 16 * i, 0))
-        layout["arrow"][name] = [120 + 16 * i, 0, 16, 16]
-    sheet.paste(blocked_mark(), (184, 0))
-    layout["blocked"] = [184, 0, 32, 32]
+        sheet.paste(right if turn is None else right.transpose(turn), (88 + 16 * i, 0))
+        layout["arrow"][name] = [88 + 16 * i, 0, 16, 16]
+    sheet.paste(blocked_mark(), (152, 0))
+    layout["blocked"] = [152, 0, 32, 32]
     return sheet, layout
 
 

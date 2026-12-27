@@ -95,16 +95,18 @@ def test_blocked_mark_in_ui():
     x, y, w, h = ui["blocked"]
     assert (w, h) == (32, 32)
     mark = load("ui.png").crop((x, y, x + w, y + h))
-    assert mark.getbbox()
+    assert mark.getbbox() == (20, 0, 32, 12)  # 오른쪽 위 12×12
+    assert MIX["K"] + (255,) in mark.get_flattened_data()
     assert MIX["r"] + (255,) in mark.get_flattened_data()
 
 
 def test_ui_layout():
     ui = json.loads((ASSETS / "ui.json").read_text(encoding="utf-8"))
     sheet = load("ui.png")
-    for x, y, w, h in ui["cursor"] + [ui["range"], ui["window"]["rect"]]:
+    for x, y, w, h in ui["cursor"] + [ui["window"]["rect"]]:
         assert sheet.crop((x, y, x + w, y + h)).getbbox()
     assert len(ui["cursor"]) == 2
+    assert "range" not in ui and sheet.size == (184, 32)
     assert ui["window"]["rect"][2:] == [24, 24] and ui["window"]["slice"] == 8
 
 

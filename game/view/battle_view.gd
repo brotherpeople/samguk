@@ -177,7 +177,7 @@ func _show_enemy(u: Unit) -> void:
 	selected = null
 	await _focus(u)
 	map_view.show_range(battle.move_range(u), blocked_cells(u))
-	hud.show_message(NOT_MOVABLE)
+	hud.show_message(NOT_MOVABLE, Rect2(map_view.cell_to_screen(u.cell), Vector2.ONE * MapView.CELL))
 	await _hold_input(NOTICE_FRAMES)
 	hud.show_message("")
 	map_view.clear_range()

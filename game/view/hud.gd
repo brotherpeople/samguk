@@ -48,6 +48,7 @@ const MINIMAP_CELL := 4
 const BAR_WIDTH := 112
 const MESSAGE_BOX := Rect2(152, 196, 160, 40)  # middle of the map; grows for longer lines
 const MENU_GAP := 4  # between a cell and the window beside it
+const MESSAGE_GAP := 8  # between a message box and the cell it must not cover
 
 var shown_troops := {}  # Unit -> troops to draw, while an effect lags behind the rules
 var shown_morale := {}  # the same for morale
@@ -66,6 +67,7 @@ var _state: BattleState
 var _scroll := Vector2i.ZERO
 var _dots: Array = []  # [cell, side] of the units on the minimap, as of the last draw_minimap
 var _message := ""
+var _message_avoid := Rect2()
 var _end_turn_enabled := true
 
 static func menu_options(cls: String, can_attack: bool) -> Array[String]:
@@ -112,19 +114,35 @@ static func window_style() -> StyleBoxTexture:
 	style.set_texture_margin_all(window.slice)
 	return style
 
-# Top left of a window of `size` beside the cell at unit_screen: on its right, or on its left
-# where that would leave the map window, and never above or below that window.
-static func menu_position(unit_screen: Vector2i, size: Vector2i) -> Vector2i:
+# Top left of a window of `size` beside the cell at unit_screen: on its left, or on its right where
+# that would leave the map window (the other way round without left_first). It stays inside the
+# window vertically.
+static func menu_position(unit_screen: Vector2i, size: Vector2i, left_first := true) -> Vector2i:
 	var map := Rect2i(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
-	var x := unit_screen.x + MapView.CELL + MENU_GAP
-	if x + size.x > map.end.x:
-		x = unit_screen.x - MENU_GAP - size.x
+	var left := unit_screen.x - MENU_GAP - size.x
+	var right := unit_screen.x + MapView.CELL + MENU_GAP
+	var x := left if left_first else right
+	if x < map.position.x:
+		x = right
+	elif x + size.x > map.end.x:
+		x = left
 	return Vector2i(x, clampi(unit_screen.y, map.position.y, map.end.y - size.y))
 
 static func message_box(line: String) -> Rect2:
 	var width := FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 	var wider := maxf(0, ceilf((width + 32 - MESSAGE_BOX.size.x) / 2))
 	return MESSAGE_BOX.grow_individual(wider, 0, wider, 0)
+
+# Where a message window of `size` goes: the middle of the map, or, to keep the cell rect `avoid`
+# visible, under that cell, or above it where there is no room under.
+static func message_rect(size: Vector2, avoid: Rect2) -> Rect2:
+	var map := Rect2(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
+	var at := Vector2(floorf(map.get_center().x - size.x / 2), MESSAGE_BOX.position.y)
+	if avoid.has_area():
+		at.y = avoid.end.y + MESSAGE_GAP
+		if at.y + size.y > map.end.y:
+			at.y = avoid.position.y - MESSAGE_GAP - size.y
+	return Rect2(at, size)
 
 # Draws a line of text whose top is at `at`; with a width, right aligned inside it.
 static func text(item: CanvasItem, at: Vector2, line: String, color: Color, width := -1.0) -> void:
@@ -155,7 +173,7 @@ func show_terrain_popup(cell_screen: Vector2i, t: String, cls: String) -> void:
 	for line in _popup:
 		width = maxf(width, FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
 	var size := Vector2i(ceili(width) + 16, _popup.size() * FONT_SIZE + 16)
-	_popup_rect = Rect2(menu_position(cell_screen, size), size)
+	_popup_rect = Rect2(menu_position(cell_screen, size, false), size)
 	queue_redraw()
 
 func close_popup() -> void:
@@ -196,9 +214,10 @@ func scroll_minimap(scroll: Vector2i) -> void:
 	_scroll = scroll
 	queue_redraw()
 
-# A line in a window over the map; "" removes it.
-func show_message(line: String) -> void:
+# A line in a window over the map; "" removes it. `avoid` is a screen rect to leave uncovered.
+func show_message(line: String, avoid := Rect2()) -> void:
 	_message = line
+	_message_avoid = avoid
 	queue_redraw()
 
 func set_end_turn_enabled(on: bool) -> void:
@@ -232,7 +251,7 @@ func _draw() -> void:
 func _draw_message() -> void:
 	if _message == "":
 		return
-	var box := message_box(_message)
+	var box := message_rect(message_box(_message).size, _message_avoid)
 	draw_style_box(_window, box)
 	var width := FONT.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 	text(self, Vector2(floorf(box.get_center().x - width / 2), box.position.y + 12), _message, Y)
