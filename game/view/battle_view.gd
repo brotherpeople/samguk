@@ -5,14 +5,19 @@ extends Node2D
 enum State {IDLE, SELECTED, MOVED, TARGET, ANIM, HIT_AND_RUN, ENEMY_PHASE, RESULT}
 
 var battle: BattleState
-var state := State.IDLE
+var state := State.IDLE:
+	set(value):
+		state = value
+		hud.set_end_turn_enabled(value == State.IDLE)
 var selected: Unit
 
 var map_view := MapView.new()
 var cursor := Cursor.new()
 var hud := Hud.new()
+var fx := Fx.new()
 var battle_name := ""
 var sprites := {}  # Unit -> UnitSprite
+var _played := 0  # log events already shown
 
 func _ready() -> void:
 	var battle_json := FileAccess.get_file_as_string("res://data/maps/chiyang.json")
@@ -31,6 +36,9 @@ func _ready() -> void:
 	map_view.layer.add_child(cursor)
 	hud.setup(battle.rules)
 	add_child(hud)
+	add_child(fx)
+	fx.setup(battle, map_view, cursor, hud, sprites)
+	hud.menu_accepted.connect(fx.sound.bind("accept"))
 	cursor.accepted.connect(_on_accept)
 	cursor.cancelled.connect(_on_cancel)
 	cursor.moved.connect(func(_cell: Vector2i): _refresh_hud())
@@ -38,6 +46,7 @@ func _ready() -> void:
 	for u in battle.units:
 		if u.is_leader and u.side == 0:
 			cursor.jump(u.cell)
+	cursor.moved.connect(func(_cell: Vector2i): fx.sound("cursor"))
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("end_turn"):
@@ -59,8 +68,12 @@ func _on_accept(cell: Vector2i) -> void:
 				await _move_selected(cell)
 				_open_menu()
 		State.TARGET:
+			var target := battle.unit_at(cell)
 			cursor.targets = []
-			battle.attack(selected, battle.unit_at(cell))
+			_begin_animation()
+			battle.attack(selected, target)
+			await _play_new()
+			cursor.active = true
 			_sync()
 			if battle.result == 0 and battle.hit_and_run_pending(selected):
 				state = State.HIT_AND_RUN
@@ -95,14 +108,24 @@ func _select(u: Unit) -> void:
 
 # Moves the selected unit in the rules, then walks its sprite there.
 func _move_selected(to: Vector2i) -> void:
-	var path := battle.map.path_to(selected, battle.units, to)
+	_begin_animation()
 	battle.move(selected, to)
 	map_view.clear_range()
+	await _play_new()
+	cursor.active = true
+
+# Call before changing the rules: locks input and keeps the sprites as they are.
+func _begin_animation() -> void:
 	state = State.ANIM
 	cursor.active = false
-	if not path.is_empty():
-		await sprites[selected].walk(path)
-	cursor.active = true
+	fx.hold()
+	_refresh_hud()
+
+# Shows the log events that have not been shown yet.
+func _play_new() -> void:
+	var events := battle.log.slice(_played)
+	_played = battle.log.size()
+	await fx.play(events)
 
 func _attackable() -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
@@ -126,7 +149,10 @@ func _open_menu() -> void:
 			cursor.targets = _attackable()
 			cursor.jump(cursor.targets[0])
 		"격려":
+			_begin_animation()
 			battle.scholar_buff(selected)
+			await _play_new()
+			cursor.active = true
 			_after_action()
 		"대기":
 			battle.finish(selected)
@@ -144,18 +170,57 @@ func _after_action() -> void:
 	state = State.IDLE
 	_sync()
 	if battle.result != 0:
-		state = State.RESULT
+		_show_result()
 	elif not battle.units.any(func(u: Unit): return u.side == 0 and u.alive() and not u.hidden and not u.acted):
 		_end_turn()
 
+# The enemy phase, one unit at a time, then back to the player.
 func _end_turn() -> void:
+	selected = null
+	_begin_animation()
 	state = State.ENEMY_PHASE
 	battle.end_phase()
-	if battle.result == 0:
-		EnemyAI.new().run_phase(battle)
-		battle.end_phase()
-	state = State.IDLE if battle.result == 0 else State.RESULT
+	_refresh_hud()
+	await _play_new()
 	_sync()
+	if battle.result == 0:
+		var ai := EnemyAI.new()
+		for u in battle.units:
+			if battle.result != 0:
+				break
+			if u.side != battle.phase or not u.alive() or u.hidden or u.acted:
+				continue
+			await _cursor_to(u.cell)
+			await fx.wait(Fx.STEP_PAUSE)
+			fx.hold()
+			ai.act(battle, u)
+			await _play_new()
+			_sync()
+			await fx.wait(Fx.STEP_PAUSE)
+	if battle.result == 0:
+		fx.hold()
+		battle.end_phase()
+		await _play_new()
+	cursor.active = true
+	state = State.IDLE
+	_sync()
+	if battle.result != 0:
+		_show_result()
+
+# Jumps cell by cell, across first, 2 frames a cell.
+func _cursor_to(to: Vector2i) -> void:
+	while cursor.cell != to:
+		var step := Vector2i(signi(to.x - cursor.cell.x), 0)
+		if step.x == 0:
+			step.y = signi(to.y - cursor.cell.y)
+		cursor.jump(cursor.cell + step)
+		await fx.wait(2)
+
+func _show_result() -> void:
+	state = State.RESULT
+	cursor.active = false
+	_refresh_hud()
+	fx.show_result(battle.result)
 
 func _sync() -> void:
 	for u: Unit in sprites:

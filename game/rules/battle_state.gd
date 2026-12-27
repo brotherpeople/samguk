@@ -58,7 +58,7 @@ func move(u: Unit, to: Vector2i) -> void:
 		return
 	if not running:
 		_moves[u] = {"cell": u.cell, "facing": u.facing, "cost": reach[u.cell] - reach[to]}
-	log.append({"type": "move", "unit": u, "from": u.cell, "to": to})
+	log.append({"type": "move", "unit": u, "from": u.cell, "to": to, "path": map.path_to(u, units, to)})
 	_face(u, to)
 	u.cell = to
 	if running:

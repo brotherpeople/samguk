@@ -4,6 +4,7 @@ extends Node2D
 # Top bar, right panel (unit, terrain or attack preview, minimap), end turn button and menu.
 
 signal end_turn_pressed
+signal menu_accepted
 signal _menu_closed(option: String)
 
 const FONT := preload("res://assets/fonts/Galmuri11.ttf")
@@ -14,6 +15,8 @@ const UI := preload("res://assets/ui.png")
 const K := Color("111100")
 const B := Color("442211")
 const BROWN := Color("aa6633")  # b
+const GREY := Color("444433")  # H
+const LIGHT_GREEN := Color("999944")  # l
 const S := Color("ddaa77")
 const W := Color("ffeecc")
 const DARK_GREEN := Color("223322")  # G
@@ -39,6 +42,9 @@ const MINIMAP_BOX := Rect2(472, 312, 156, 76)
 const MENU_POSITION := Vector2(502, 316)  # over the minimap, so unit and terrain stay readable
 const MINIMAP_CELL := 2
 const BAR_WIDTH := 112
+const MESSAGE_BOX := Rect2(152, 196, 160, 40)  # middle of the map
+
+var shown_troops := {}  # Unit -> troops to draw, while an effect lags behind the rules
 
 var _rules: RulesData
 var _menu := ActionMenu.new()
@@ -52,6 +58,8 @@ var _max_turns := 1
 var _phase := 0
 var _state: BattleState
 var _scroll := Vector2i.ZERO
+var _message := ""
+var _end_turn_enabled := true
 
 static func menu_options(cls: String, can_attack: bool) -> Array[String]:
 	var options: Array[String] = ["대기", "취소"]
@@ -96,7 +104,9 @@ var _window := window_style()
 func _init() -> void:
 	_menu.position = MENU_POSITION
 	add_child(_menu)
-	_menu.chosen.connect(_menu_closed.emit)
+	_menu.chosen.connect(func(option: String):
+		menu_accepted.emit()
+		_menu_closed.emit(option))
 	_menu.cancelled.connect(_menu_closed.emit.bind("취소"))
 
 func setup(rules: RulesData) -> void:
@@ -133,6 +143,15 @@ func draw_minimap(s: BattleState, scroll: Vector2i) -> void:
 	_scroll = scroll
 	queue_redraw()
 
+# A line in a window over the map; "" removes it.
+func show_message(line: String) -> void:
+	_message = line
+	queue_redraw()
+
+func set_end_turn_enabled(on: bool) -> void:
+	_end_turn_enabled = on
+	queue_redraw()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
 			and END_TURN.has_point(event.position):
@@ -146,6 +165,14 @@ func _draw() -> void:
 	_draw_unit()
 	_draw_terrain()
 	_draw_minimap()
+	_draw_message()
+
+func _draw_message() -> void:
+	if _message == "":
+		return
+	draw_style_box(_window, MESSAGE_BOX)
+	var width := FONT.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+	text(self, Vector2(floorf(MESSAGE_BOX.get_center().x - width / 2), MESSAGE_BOX.position.y + 13), _message, Y)
 
 # Fills everything around the map window and frames it.
 func _draw_background() -> void:
@@ -176,7 +203,10 @@ func _draw_top_bar() -> void:
 	text(self, Vector2(184, 13), "제 %d / %d 턴" % [_turn, _max_turns], W)
 	text(self, Vector2(300, 13), "아군 차례" if _phase == 0 else "적군 차례", C)
 	_box(END_TURN, B)
-	text(self, END_TURN.position + Vector2(10, 3), "차례 끝", W)
+	if not _end_turn_enabled:
+		_outline(END_TURN, GREY)
+		_outline(END_TURN.grow(-1), GREY)
+	text(self, END_TURN.position + Vector2(10, 3), "차례 끝", W if _end_turn_enabled else LIGHT_GREEN)
 
 func _draw_unit() -> void:
 	_box(PORTRAIT, B)  # portraits come later
@@ -185,7 +215,7 @@ func _draw_unit() -> void:
 	text(self, Vector2(542, 16), _unit.name, Y)
 	text(self, Vector2(542, 36), CLASS_NAMES[_unit.cls], W)
 	text(self, Vector2(542, 56), "Lv %d" % _unit.level, W)
-	_draw_bar(104, "병력", _unit.troops, _unit.max_troops, RED)
+	_draw_bar(104, "병력", shown_troops.get(_unit, _unit.troops), _unit.max_troops, RED)
 	_draw_bar(140, "사기", _unit.morale, _rules.morale.max, Y)
 	text(self, Vector2(474, 180), "무력", C)
 	text(self, Vector2(506, 180), str(_unit.might), W)

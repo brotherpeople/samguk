@@ -25,6 +25,7 @@ func test_move_sets_facing_and_cancel_restores():
 	var foe = mk("foot", Vector2i(6, 0), 1)
 	s.move(u, Vector2i(5, 0))
 	eq(u.cell, Vector2i(5, 0)); eq(u.facing, 1)
+	eq(s.log[-1].path, [Vector2i(4, 0), Vector2i(5, 0)] as Array[Vector2i], "path from before the move")
 	eq(s.unit_at(Vector2i(5, 0)), u); eq(s.unit_at(Vector2i(3, 0)), null)
 	s.move(u, Vector2i(4, 0))
 	eq(u.cell, Vector2i(5, 0), "no second move before attacking")

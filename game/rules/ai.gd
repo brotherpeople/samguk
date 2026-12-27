@@ -32,20 +32,24 @@ func run_phase(s: BattleState) -> void:
 			return
 		if u.side != s.phase or not u.alive() or u.hidden or u.acted:
 			continue
-		var p := plan(s, u)
-		if p.move_to != u.cell:
-			s.move(u, p.move_to)
-		if u.cls == "scholar" and not _allies_beside(s, u, u.cell).is_empty():
-			s.scholar_buff(u)
-		elif p.target == null:
-			s.finish(u)
-		else:
-			s.attack(u, p.target)
-			if s.hit_and_run_pending(u):
-				if p.retreat_to != u.cell:
-					s.move(u, p.retreat_to)
-				else:
-					s.finish(u)
+		act(s, u)
+
+# Plans and carries out one unit's turn.
+func act(s: BattleState, u: Unit) -> void:
+	var p := plan(s, u)
+	if p.move_to != u.cell:
+		s.move(u, p.move_to)
+	if u.cls == "scholar" and not _allies_beside(s, u, u.cell).is_empty():
+		s.scholar_buff(u)
+	elif p.target == null:
+		s.finish(u)
+	else:
+		s.attack(u, p.target)
+		if s.hit_and_run_pending(u):
+			if p.retreat_to != u.cell:
+				s.move(u, p.retreat_to)
+			else:
+				s.finish(u)
 
 # Highest expected damage, then fewest target troops, then units order, then cell.
 func _pick_attack(s: BattleState, u: Unit, foes: Array[Unit], cells: Array, out: Dictionary) -> void:

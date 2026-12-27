@@ -14,6 +14,7 @@ const IDLE_MS := 450
 const BLINK_FRAMES := 4
 
 var unit: Unit
+var held := false  # keeps the drawn facing while the rules run ahead of the animation
 
 var _row := 0
 var _path: Array[Vector2i] = []
@@ -50,6 +51,12 @@ func walk(path: Array[Vector2i]) -> Signal:
 	_path = path.duplicate()
 	_empty_walk = _path.is_empty()
 	return walked
+
+# Turns left (-1) or right (1); 0 keeps the facing.
+func face(direction: int) -> void:
+	if direction != 0:
+		_facing = direction
+		_update_region()
 
 func walking() -> bool:
 	return not _path.is_empty()
@@ -95,7 +102,7 @@ func _process(_delta: float) -> void:
 
 # Columns: right f0, right f1, left f0, left f1.
 func _update_region() -> void:
-	if not walking():
+	if not walking() and not held:
 		_facing = unit.facing
 	var column := (0 if _facing > 0 else 2) + (_walk_frame if walking() else idle_frame())
 	region_rect = Rect2(column * CELL, _row * CELL, CELL, CELL)
