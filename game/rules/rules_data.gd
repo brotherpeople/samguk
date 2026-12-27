@@ -7,19 +7,28 @@ var morale: Dictionary
 var flag: Dictionary
 var nation: Dictionary
 var misc: Dictionary
+var ai: Dictionary
+
+# Counts, costs and stats. Everything else stays float, so ratios never divide as integers.
+const INT_KEYS := ["move", "range_min", "range_max", "atk", "cost", "start", "hit",
+		"ally_down", "kill", "waver_at", "waver_move", "max_turns", "min_damage", "level_mult",
+		"atk_mult", "ambush_turn", "silla_archer_range", "hold_range"]
 
 static func load_default() -> RulesData:
 	var data: Dictionary = _to_ints(JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json")))
+	# "def" is a stat for classes but a damage multiplier for terrain, so it is not in INT_KEYS.
+	for entry in data.classes.values():
+		entry.def = int(entry.def)
 	var rules := RulesData.new()
 	for key in data:
 		rules.set(key, data[key])
 	return rules
 
-# JSON numbers parse as float; whole ones become int so counts and costs stay integers.
-static func _to_ints(value: Variant) -> Variant:
-	if value is Dictionary:
-		for key in value:
-			value[key] = _to_ints(value[key])
-	elif value is float and value == floorf(value):
-		return int(value)
-	return value
+# JSON numbers parse as float.
+static func _to_ints(data: Dictionary, all_int := false) -> Dictionary:
+	for key in data:
+		if data[key] is Dictionary:
+			_to_ints(data[key], key == "move_cost")
+		elif all_int or key in INT_KEYS:
+			data[key] = int(data[key])
+	return data

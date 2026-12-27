@@ -20,3 +20,13 @@ func test_morale_flag_nation():
 	near(R.nation.phalanx_per, 0.1); near(R.nation.phalanx_max, 0.3); near(R.nation.baekje_foot_counter, 0.75)
 	eq(R.nation.silla_archer_range, 3); near(R.misc.rand, 0.1); eq(R.misc.min_damage, 10); eq(R.misc.max_turns, 20)
 	near(R.classes.scholar.buff, 0.2)
+func test_formula_constants():
+	eq(R.misc.level_mult, 2); eq(R.misc.atk_mult, 2); near(R.morale.factor_base, 0.6); eq(R.morale.factor_div, 250.0)
+	eq(R.morale.waver_move, 1); eq(R.ai.hold_range, 4)
+	near(R.flag.collapse_ratio, 0.5); eq(R.flag.ambush_turn, 5)
+func test_number_types():
+	near(R.terrain.g.def, 1.0)
+	eq(typeof(R.terrain.g.def), TYPE_FLOAT); eq(typeof(R.morale.factor_div), TYPE_FLOAT)
+	eq(typeof(R.terrain.g.heal), TYPE_FLOAT); eq(typeof(R.classes.foot.attack_terrain.g), TYPE_FLOAT)
+	eq(typeof(R.classes.archer.counter), TYPE_FLOAT)
+	eq(typeof(R.classes.foot.def), TYPE_INT); eq(typeof(R.classes.cavalry.move_cost.f), TYPE_INT); eq(typeof(R.terrain.g.cost), TYPE_INT)
