@@ -181,12 +181,23 @@ func test_scholar_buff_lasts_until_next_player_phase():
 	ok(scholar.acted); eq(a.buff_turn, 2); eq(diagonal.buff_turn, -1); eq(foe.buff_turn, -1)
 	var buffed = s.combat.expected(a, target, s.units, s.turn)
 	# (80×1.2×2 − 84) × 0.88 = 95.04, (80×2 − 84) × 0.88 = 66.88
-	eq(plain, 67); eq(buffed, 95)
+	# the morale the buff adds (70 → 85) lifts the factor from 0.88 to 0.94: 101.5, and 71.4 without it
+	eq(plain, 67); eq(buffed, 102)
 	s.end_phase(); s.end_phase()
 	eq(s.turn, 2); eq(s.phase, 0)
-	eq(s.combat.expected(a, target, s.units, s.turn), 95)
+	eq(s.combat.expected(a, target, s.units, s.turn), 102)
 	s.end_phase(); s.end_phase()
-	eq(s.combat.expected(a, target, s.units, s.turn), 67)
+	eq(s.combat.expected(a, target, s.units, s.turn), 71)
+
+func test_scholar_buff_raises_morale_up_to_the_max():
+	var scholar = mk("scholar", Vector2i(3, 1)); var a = mk("foot", Vector2i(4, 1))
+	var high = mk("foot", Vector2i(2, 1)); var diagonal = mk("foot", Vector2i(4, 2))
+	high.morale = 95
+	s.scholar_buff(scholar)
+	eq(a.morale, 85); eq(high.morale, 100, "capped"); eq(diagonal.morale, 70); eq(scholar.morale, 70)
+	eq(a.buff_turn, 2, "the attack buff is as before")
+	eq(s.log[-1].targets, [high, a])
+	eq(s.log[-1].morale, [100, 85])
 
 func test_village_heal_on_phase_start():
 	var u = mk("foot", Vector2i(4, 3), 0, 400)

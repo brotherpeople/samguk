@@ -9,7 +9,7 @@
     "horse_archer": {"move": 5, "range_min": 2, "range_max": 2, "atk": 12, "def": 8, "counter": 0.0, "mounted": true,
       "move_cost": {"f": 4, "m": 6}, "attack_terrain": {"g": 1.1, "f": 0.8, "m": 0.7, "v": 0.9, "b": 1.1, "r": 1.1}},
     "scholar": {"move": 4, "range_min": 0, "range_max": 0, "atk": 0, "def": 8, "counter": 0.0, "mounted": false,
-      "move_cost": {}, "attack_terrain": {}, "buff": 0.2},
+      "move_cost": {}, "attack_terrain": {}, "buff": 0.2, "buff_morale": 15},
     "tiger": {"move": 5, "range_min": 1, "range_max": 1, "atk": 18, "def": 6, "counter": 0.5, "mounted": false,
       "move_cost": {"f": 1, "m": 1}, "attack_terrain": {"g": 0.9, "f": 1.1, "m": 1.2, "v": 0.8, "b": 0.9, "r": 0.9}},
     "flag": {"move": 6, "range_min": 1, "range_max": 1, "atk": 10, "def": 12, "counter": 0.0, "mounted": true,

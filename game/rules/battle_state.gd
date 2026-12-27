@@ -117,9 +117,12 @@ func attack(att: Unit, def: Unit) -> Dictionary:
 
 func scholar_buff(u: Unit) -> void:
 	var targets: Array[Unit] = _adjacent_allies(u)
+	var morale: Array[int] = []  # of each target, after the buff
 	for other in targets:
 		other.buff_turn = turn + 1
-	log.append({"type": "buff", "unit": u, "targets": targets})
+		_shift_morale(other, int(rules.classes.scholar.buff_morale))
+		morale.append(other.morale)
+	log.append({"type": "buff", "unit": u, "targets": targets, "morale": morale})
 	finish(u)
 
 func finish(u: Unit) -> void:

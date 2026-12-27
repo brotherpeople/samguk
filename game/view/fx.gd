@@ -258,7 +258,7 @@ func _play(events: Array) -> void:
 					_follow(target.cell)
 					_hud.show_unit(target)
 					await _sprites[target].blink(1)
-					await _step_morale(target)
+					await _step(_morale, target, event.morale[k], _battle.rules.morale.max)
 					await notice(lines[k], MESSAGE_FRAMES, target)
 	_sync_shown()
 	_hud.queue_redraw()
@@ -282,21 +282,22 @@ func _collapse(units: Array, lines: Array[String]) -> void:
 	await notice(lines[0], MESSAGE_FRAMES)
 	for k in units.size():
 		if _battle.result != 0:
-			return
+			break
 		var u: Unit = units[k]
 		_map_view.center(u.cell)
 		_hud.scroll_minimap(_map_view.scroll)
 		_hud.show_unit(u)
 		await _sprites[u].blink(1)
-		_troops[u] = u.troops
-		await _step_morale(u)
+		await _step(_troops, u, u.troops, u.max_troops)
+		await _step(_morale, u, u.morale, _battle.rules.morale.max)
 		await notice(lines[k + 1], MORALE_LOST_FRAMES, u)
+	_follow(_cursor.cell)  # back from the last unit shown
 
-# The morale bar from the value on screen to the rules'.
-func _step_morale(u: Unit) -> void:
-	for value in bar_steps(_morale[u], u.morale, _battle.rules.morale.max):
+# A bar (shown is _troops or _morale) from the value on screen to `to`.
+func _step(shown: Dictionary, u: Unit, to: int, most: int) -> void:
+	for value in bar_steps(shown[u], to, most):
 		await wait(BAR_FRAMES)
-		_morale[u] = value
+		shown[u] = value
 		_hud.queue_redraw()
 
 # Lunge, blink, damage number, then the bar going down in steps.

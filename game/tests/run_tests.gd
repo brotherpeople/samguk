@@ -10,6 +10,13 @@ class ScriptErrors extends Logger:
 		if error_type == ERROR_TYPE_SCRIPT or error_type == ERROR_TYPE_ERROR:
 			messages.append("%s:%d %s %s" % [file, line, code, rationale])
 
+# A test still waiting after this many physics frames (20 s) fails, instead of hanging the run.
+const TIMEOUT_FRAMES := 1200
+
+func _run(t: Object, test_name: String, done: Array) -> void:
+	await t.call(test_name)  # tests that play effects are coroutines
+	done.append(true)
+
 func _initialize() -> void:
 	var errors := ScriptErrors.new()
 	OS.add_logger(errors)
@@ -31,7 +38,14 @@ func _initialize() -> void:
 			var t = script.new()
 			if t.has_method("before_each"):
 				t.before_each()
-			await t.call(test_name)  # tests that play effects are coroutines
+			var done := []
+			_run(t, test_name, done)
+			var frames := 0
+			while done.is_empty() and frames < TIMEOUT_FRAMES:
+				await physics_frame
+				frames += 1
+			if done.is_empty():
+				t.failures.append("timed out after %d frames" % TIMEOUT_FRAMES)
 			total += 1
 			var problems: Array = t.failures + errors.messages
 			if not problems.is_empty():

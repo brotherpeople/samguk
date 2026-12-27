@@ -49,6 +49,7 @@ static func _unit(cls: String, cell: Vector2i) -> Unit:
 	u.cell = cell
 	u.troops = 100
 	u.max_troops = 100
+	u.morale = 70
 	return u
 
 static func _named(unit_name: String, cls := "foot", cell := Vector2i.ZERO) -> Unit:
@@ -111,7 +112,13 @@ func test_buff_leaves_every_target_visible():
 	var st: Dictionary = await _stage([_named("보", "foot", Vector2i(1, 2)), scholar,
 		_named("궁", "archer", Vector2i(1, 0))])
 	st.battle.scholar_buff(scholar)
+	var archer: Unit = st.battle.units[2]
+	var shown := {}
+	var record := func(): shown[st.fx._morale[archer]] = true
+	Engine.get_main_loop().physics_frame.connect(record)
 	await st.fx.play(st.battle.log)
+	Engine.get_main_loop().physics_frame.disconnect(record)
+	ok(shown.size() > 2 and shown.has(70) and shown.has(85), "morale goes up in steps: %s" % [shown.keys()])
 	for u: Unit in st.sprites:  # as battle_view._sync does the moment the effects end
 		st.sprites[u].refresh()
 	await st.fx.wait(20)
@@ -123,12 +130,18 @@ func test_buff_leaves_every_target_visible():
 
 func test_flag_collapse_names_each_unit_and_leaves_the_screen_light():
 	var flag := _named("깃", "flag", Vector2i(0, 0))
-	var other := _named("궁", "archer", Vector2i(2, 2))
+	var other := _named("궁", "archer", Vector2i(20, 12))  # off the first screen
 	var hidden := _named("매", "cavalry", Vector2i(2, 0))
 	hidden.hidden = true
 	var st: Dictionary = await _stage([flag, other, hidden])
 	st.battle._collapse(0)
+	var shown := {}  # troops the bar passes through
+	var record := func(): shown[st.fx._troops[other]] = true
+	Engine.get_main_loop().physics_frame.connect(record)
 	await st.fx.play(st.battle.log)
+	Engine.get_main_loop().physics_frame.disconnect(record)
+	ok(shown.size() > 2, "troops go down in steps: %s" % [shown.keys()])
+	eq(st.map_view.scroll, Vector2i.ZERO, "back to the cursor")
 	eq(st.seen, ["깃발이 꺾였다!", "깃의 사기가 꺾였다", "궁의 사기가 꺾였다"])
 	eq(st.fx.level, 0, "no darkening")
 	ok(st.sprites[other].visible and not st.sprites[hidden].visible)
