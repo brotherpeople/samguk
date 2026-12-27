@@ -26,7 +26,9 @@ var arrow := ""  # the mouse cursor shown, "" for the system's own
 
 var _map_view: MapView
 var _frames: Array[Rect2] = []
-var _arrows := {}  # name -> Image
+var _arrows := {}  # name -> 16×16 Image
+var _scaled := {}  # [name, scale] -> [Image, hotspot]
+var _scale := 1  # the window's integer scale; the system draws the mouse cursor unscaled
 var _held := ""
 var _wait := 0.0
 var _mouse := NO_MOUSE  # last position of the mouse, until a key is used
@@ -40,6 +42,23 @@ func setup(map_view: MapView) -> void:
 	for key: String in layout.arrow:
 		var r: Array = layout.arrow[key]
 		_arrows[key] = UI.get_image().get_region(Rect2i(r[0], r[1], r[2], r[3]))
+
+# Polled: with the viewport stretch mode the window's size_changed signal does not fire.
+func _check_window_scale() -> void:
+	var k := arrow_scale(get_window().size)
+	if k == _scale:
+		return
+	_scale = k
+	_apply_arrow()
+
+static func arrow_scale(window: Vector2i) -> int:
+	return maxi(1, mini(window.x / 640, window.y / 400))
+
+# [image, hotspot] of a cursor enlarged k times, pixels kept square.
+static func scaled_arrow(source: Image, hotspot: Vector2, k: int) -> Array:
+	var image: Image = source.duplicate()
+	image.resize(source.get_width() * k, source.get_height() * k, Image.INTERPOLATE_NEAREST)
+	return [image, hotspot * k]
 
 func jump(to: Vector2i) -> void:
 	cell = to
@@ -105,6 +124,8 @@ func _notification(what: int) -> void:
 
 func _physics_process(_delta: float) -> void:
 	var direction := _map_view.edge_direction(_mouse) if active else Vector2i.ZERO
+	if is_inside_tree():
+		_check_window_scale()
 	_show_arrow(direction)
 	if direction == Vector2i.ZERO:
 		_edge_frames = 0
@@ -129,10 +150,16 @@ func _show_arrow(direction: Vector2i) -> void:
 	if shape == arrow:
 		return
 	arrow = shape
-	if shape == "":
+	_apply_arrow()
+
+func _apply_arrow() -> void:
+	if arrow == "":
 		Input.set_custom_mouse_cursor(null)
-	else:
-		Input.set_custom_mouse_cursor(_arrows[shape], Input.CURSOR_ARROW, ARROW_HOTSPOTS[shape])
+		return
+	var key := [arrow, _scale]
+	if not _scaled.has(key):
+		_scaled[key] = scaled_arrow(_arrows[arrow], ARROW_HOTSPOTS[arrow], _scale)
+	Input.set_custom_mouse_cursor(_scaled[key][0], Input.CURSOR_ARROW, _scaled[key][1])
 
 func _process(delta: float) -> void:
 	queue_redraw()

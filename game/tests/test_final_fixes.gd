@@ -139,7 +139,7 @@ func test_black_out_is_the_darkest_level():
 func test_ui_arrows():
 	var arrows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui.json")).get("arrow", {})
 	eq(arrows.keys(), ["left", "right", "up", "down"])
-	var image := Image.load_from_file("res://assets/ui.png") if arrows.is_empty() else Hud.UI.get_image()
+	var image := Hud.UI.get_image()
 	var mix := Fx.MIX.map(func(hex): return Color(hex))
 	for key: String in arrows:
 		var r: Array = arrows[key]
@@ -172,3 +172,17 @@ func test_mouse_arrow_follows_the_edge():
 	eq(c.arrow, "", "locked input")
 	c.free()
 	m.free()
+
+func test_arrow_scales_with_the_window():
+	for window: Array in [[Vector2i(640, 400), 1], [Vector2i(1280, 800), 2], [Vector2i(1920, 1080), 2],
+			[Vector2i(2560, 1600), 4], [Vector2i(1280, 500), 1], [Vector2i(320, 200), 1]]:
+		eq(Cursor.arrow_scale(window[0]), window[1], str(window[0]))
+	var source := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	source.set_pixel(15, 7, Color.WHITE)
+	var scaled := Cursor.scaled_arrow(source, Cursor.ARROW_HOTSPOTS.right, 3)
+	var image: Image = scaled[0]
+	eq(image.get_size(), Vector2i(48, 48))
+	eq(scaled[1], Vector2(45, 21))
+	eq(image.get_pixel(47, 23), Color.WHITE, "nearest: a 3x3 block")
+	eq(image.get_pixel(44, 21).a, 0.0)
+	eq(source.get_size(), Vector2i(16, 16), "source kept")
