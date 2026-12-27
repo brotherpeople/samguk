@@ -4,6 +4,7 @@ extends Node2D
 # The map cursor and its keyboard and mouse input.
 
 signal moved(cell: Vector2i)
+signal stepped  # moved by the player's own input, not by jump()
 signal accepted(cell: Vector2i)
 signal cancelled
 
@@ -34,18 +35,22 @@ func jump(to: Vector2i) -> void:
 	moved.emit(cell)
 
 func _step(direction: Vector2i) -> void:
+	var from := cell
 	if targets.is_empty():
 		var to := (cell + direction).clamp(Vector2i.ZERO, _map_view.map_size - Vector2i.ONE)
 		if to != cell:
 			jump(to)
 	else:
 		jump(targets[posmod(targets.find(cell) + direction.x + direction.y, targets.size())])
+	if cell != from:
+		stepped.emit()
 
 func _hover(to: Vector2i) -> bool:
 	if to.x < 0 or not (targets.is_empty() or to in targets):
 		return false
 	if to != cell:
 		jump(to)
+		stepped.emit()
 	return true
 
 func _unhandled_input(event: InputEvent) -> void:

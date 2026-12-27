@@ -45,6 +45,7 @@ const BAR_WIDTH := 112
 const MESSAGE_BOX := Rect2(152, 196, 160, 40)  # middle of the map
 
 var shown_troops := {}  # Unit -> troops to draw, while an effect lags behind the rules
+var shown_morale := {}  # the same for morale
 
 var _rules: RulesData
 var _menu := ActionMenu.new()
@@ -58,6 +59,7 @@ var _max_turns := 1
 var _phase := 0
 var _state: BattleState
 var _scroll := Vector2i.ZERO
+var _dots: Array = []  # [cell, side] of the units on the minimap, as of the last draw_minimap
 var _message := ""
 var _end_turn_enabled := true
 
@@ -140,6 +142,14 @@ func show_preview(p: Dictionary) -> void:
 
 func draw_minimap(s: BattleState, scroll: Vector2i) -> void:
 	_state = s
+	_dots = []
+	for u in s.units:
+		if u.alive() and not u.hidden:
+			_dots.append([u.cell, u.side])
+	scroll_minimap(scroll)
+
+# Moves only the view frame, leaving the units where they were.
+func scroll_minimap(scroll: Vector2i) -> void:
 	_scroll = scroll
 	queue_redraw()
 
@@ -216,7 +226,7 @@ func _draw_unit() -> void:
 	text(self, Vector2(542, 36), CLASS_NAMES[_unit.cls], W)
 	text(self, Vector2(542, 56), "Lv %d" % _unit.level, W)
 	_draw_bar(104, "병력", shown_troops.get(_unit, _unit.troops), _unit.max_troops, RED)
-	_draw_bar(140, "사기", _unit.morale, _rules.morale.max, Y)
+	_draw_bar(140, "사기", shown_morale.get(_unit, _unit.morale), _rules.morale.max, Y)
 	text(self, Vector2(474, 180), "무력", C)
 	text(self, Vector2(506, 180), str(_unit.might), W)
 	text(self, Vector2(556, 180), "통솔", C)
@@ -256,7 +266,6 @@ func _draw_minimap() -> void:
 		for x in _state.map.size.x:
 			var c := Vector2i(x, y)
 			draw_rect(Rect2(origin + Vector2(c * MINIMAP_CELL), dot), TERRAIN_COLORS[_state.map.terrain_at(c)])
-	for u in _state.units:
-		if u.alive() and not u.hidden:
-			draw_rect(Rect2(origin + Vector2(u.cell * MINIMAP_CELL), dot), SIDE_COLORS[u.side])
+	for d: Array in _dots:
+		draw_rect(Rect2(origin + Vector2(d[0] * MINIMAP_CELL), dot), SIDE_COLORS[d[1]])
 	_outline(Rect2(origin + Vector2(_scroll * MINIMAP_CELL), minimap_size(MapView.VIEW)), W)

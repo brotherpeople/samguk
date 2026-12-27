@@ -65,6 +65,7 @@ var _cursor: Cursor
 var _hud: Hud
 var _sprites: Dictionary  # Unit -> UnitSprite
 var _troops := {}  # Unit -> troops on screen; the rules are ahead of it while events play
+var _morale := {}  # the same for morale
 var _shade := ColorRect.new()
 var _result := Result.new()
 var _players: Array[AudioStreamPlayer] = []
@@ -83,8 +84,9 @@ func setup(battle: BattleState, map_view: MapView, cursor: Cursor, hud: Hud, spr
 	_cursor = cursor
 	_hud = hud
 	_sprites = sprites
-	_sync_troops()
+	_sync_shown()
 	hud.shown_troops = _troops
+	hud.shown_morale = _morale
 
 	var material := ShaderMaterial.new()
 	material.shader = SHADER
@@ -171,7 +173,7 @@ func _play(events: Array) -> void:
 					await fade(1, true)
 				await wait(MESSAGE_FRAMES)
 				_hud.show_message("")
-				_sync_troops()
+				_sync_shown()
 			"ambush":
 				var sprite: UnitSprite = _sprites[event.unit]
 				sprite.position = event.cell * MapView.CELL
@@ -191,7 +193,7 @@ func _play(events: Array) -> void:
 					_sprites[target].blink(1)
 				if not event.targets.is_empty():
 					await _sprites[event.targets[-1]].blinked
-	_sync_troops()
+	_sync_shown()
 	_hud.queue_redraw()
 	for u: Unit in _sprites:
 		_sprites[u].held = false
@@ -262,8 +264,9 @@ func _fade(steps: int, to_dark: bool) -> void:
 
 func _follow(c: Vector2i) -> void:
 	_map_view.follow(c)
-	_hud.draw_minimap(_battle, _map_view.scroll)
+	_hud.scroll_minimap(_map_view.scroll)
 
-func _sync_troops() -> void:
+func _sync_shown() -> void:
 	for u in _battle.units:
 		_troops[u] = u.troops
+		_morale[u] = u.morale

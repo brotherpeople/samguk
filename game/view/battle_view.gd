@@ -18,6 +18,7 @@ var fx := Fx.new()
 var battle_name := ""
 var sprites := {}  # Unit -> UnitSprite
 var _played := 0  # log events already shown
+var _playing := false  # the panel and minimap wait for the effects
 
 func _ready() -> void:
 	var battle_json := FileAccess.get_file_as_string("res://data/maps/chiyang.json")
@@ -46,7 +47,7 @@ func _ready() -> void:
 	for u in battle.units:
 		if u.is_leader and u.side == 0:
 			cursor.jump(u.cell)
-	cursor.moved.connect(func(_cell: Vector2i): fx.sound("cursor"))
+	cursor.stepped.connect(fx.sound.bind("cursor"))
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("end_turn"):
@@ -55,6 +56,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_end_turn_pressed() -> void:
 	if state == State.IDLE:
+		fx.sound("accept")
 		_end_turn()
 
 func _on_accept(cell: Vector2i) -> void:
@@ -62,13 +64,16 @@ func _on_accept(cell: Vector2i) -> void:
 		State.IDLE:
 			var u := battle.unit_at(cell)
 			if u != null and u.side == 0 and battle.phase == 0 and not u.acted:
+				fx.sound("accept")
 				_select(u)
 		State.SELECTED:
 			if battle.move_range(selected).has(cell):
+				fx.sound("accept")
 				await _move_selected(cell)
 				_open_menu()
 		State.TARGET:
 			var target := battle.unit_at(cell)
+			fx.sound("accept")
 			cursor.targets = []
 			_begin_animation()
 			battle.attack(selected, target)
@@ -83,6 +88,7 @@ func _on_accept(cell: Vector2i) -> void:
 				_after_action()
 		State.HIT_AND_RUN:
 			if battle.move_range(selected).has(cell):
+				fx.sound("accept")
 				await _move_selected(cell)
 				_after_action()
 
@@ -125,7 +131,9 @@ func _begin_animation() -> void:
 func _play_new() -> void:
 	var events := battle.log.slice(_played)
 	_played = battle.log.size()
+	_playing = true
 	await fx.play(events)
+	_playing = false
 
 func _attackable() -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
@@ -180,7 +188,7 @@ func _end_turn() -> void:
 	_begin_animation()
 	state = State.ENEMY_PHASE
 	battle.end_phase()
-	_refresh_hud()
+	_show_top()  # "적군 차례"; the rest follows the effects
 	await _play_new()
 	_sync()
 	if battle.result == 0:
@@ -230,6 +238,8 @@ func _sync() -> void:
 
 # The panel follows the cursor; terrain values are for the unit being ordered, else the one under it.
 func _refresh_hud() -> void:
+	if _playing:
+		return
 	var u := battle.unit_at(cursor.cell)
 	var ordering := state != State.IDLE and state != State.RESULT and selected != null
 	var actor := selected if ordering else u
@@ -237,5 +247,8 @@ func _refresh_hud() -> void:
 	hud.show_terrain(battle.map.terrain_at(cursor.cell), "" if actor == null else actor.cls)
 	var targeting := state == State.TARGET and cursor.cell in cursor.targets
 	hud.show_preview(battle.combat.preview(selected, u, battle.units, battle.turn) if targeting else {})
-	hud.show_top(battle_name, battle.turn, battle.rules.misc.max_turns, battle.phase)
+	_show_top()
 	hud.draw_minimap(battle, map_view.scroll)
+
+func _show_top() -> void:
+	hud.show_top(battle_name, battle.turn, battle.rules.misc.max_turns, battle.phase)
