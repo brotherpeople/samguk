@@ -50,3 +50,21 @@ func _crosses(map) -> bool:
 			if c.x == map.size.x - 1:
 				return true
 	return false
+func test_path_matches_reach_cost():
+	var u = mk("foot", Vector2i(0, 2)); var al = mk("foot", Vector2i(1, 2)); var foe = mk("foot", Vector2i(0, 1), 1)
+	var all := [u, al, foe]
+	var reach = M.reachable(u, all, 4)
+	for to: Vector2i in reach:
+		var path: Array[Vector2i] = M.path_to(u, all, to)
+		var at: Vector2i = u.cell
+		var spent := 0
+		for c in path:
+			eq((c - at).length_squared(), 1, "이웃 칸")
+			ok(c != foe.cell, "적 칸은 못 지남")
+			spent += M.move_cost("foot", c)
+			at = c
+		eq(at, to)
+		eq(spent, 4 - reach[to], "비용 %s" % to)
+	eq(M.path_to(u, all, u.cell), [] as Array[Vector2i])
+	eq(M.path_to(u, all, al.cell), [] as Array[Vector2i], "아군 칸")
+	eq(M.path_to(u, all, Vector2i(1, 1)), [] as Array[Vector2i], "강")

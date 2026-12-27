@@ -1,0 +1,90 @@
+class_name Cursor
+extends Node2D
+
+# The map cursor and its keyboard and mouse input.
+
+signal moved(cell: Vector2i)
+signal accepted(cell: Vector2i)
+signal cancelled
+
+const UI := preload("res://assets/ui.png")
+const CELL := 32
+const REPEAT_FIRST := 0.25
+const REPEAT_NEXT := 0.07
+const ARROWS := {"ui_left": Vector2i.LEFT, "ui_right": Vector2i.RIGHT,
+	"ui_up": Vector2i.UP, "ui_down": Vector2i.DOWN}
+
+var cell := Vector2i.ZERO
+var active := true  # takes input
+var targets: Array[Vector2i] = []  # when not empty, the only cells the cursor can be on
+
+var _map_view: MapView
+var _frames: Array[Rect2] = []
+var _held := ""
+var _wait := 0.0
+
+func setup(map_view: MapView) -> void:
+	_map_view = map_view
+	for r: Array in JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui.json")).cursor:
+		_frames.append(Rect2(r[0], r[1], r[2], r[3]))
+
+func jump(to: Vector2i) -> void:
+	cell = to
+	_map_view.follow(cell)
+	moved.emit(cell)
+
+func _step(direction: Vector2i) -> void:
+	if targets.is_empty():
+		var to := (cell + direction).clamp(Vector2i.ZERO, _map_view.map_size - Vector2i.ONE)
+		if to != cell:
+			jump(to)
+	else:
+		jump(targets[posmod(targets.find(cell) + direction.x + direction.y, targets.size())])
+
+func _hover(to: Vector2i) -> bool:
+	if to.x < 0 or not (targets.is_empty() or to in targets):
+		return false
+	if to != cell:
+		jump(to)
+	return true
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not active:
+		return
+	if event is InputEventMouseMotion:
+		_hover(_map_view.screen_to_cell(event.position))
+		return
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT and _hover(_map_view.screen_to_cell(event.position)):
+			get_viewport().set_input_as_handled()
+			accepted.emit(cell)
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			get_viewport().set_input_as_handled()
+			cancelled.emit()
+		return
+	for action: String in ARROWS:
+		if event.is_action_pressed(action):
+			get_viewport().set_input_as_handled()
+			_held = action
+			_wait = REPEAT_FIRST
+			_step(ARROWS[action])
+			return
+	if event.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
+		accepted.emit(cell)
+	elif event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		cancelled.emit()
+
+func _process(delta: float) -> void:
+	queue_redraw()
+	if not active or _held == "" or not Input.is_action_pressed(_held):
+		_held = ""
+		return
+	_wait -= delta
+	if _wait <= 0.0:
+		_wait += REPEAT_NEXT
+		_step(ARROWS[_held])
+
+func _draw() -> void:
+	draw_texture_rect_region(UI, Rect2(cell * CELL, Vector2(CELL, CELL)), _frames[UnitSprite.idle_frame()])

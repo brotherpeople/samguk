@@ -3,6 +3,7 @@ config_version=5
 [application]
 
 config/name="samguk"
+run/main_scene="res://view/battle.tscn"
 config/features=PackedStringArray("4.8")
 
 [display]

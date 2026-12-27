@@ -29,6 +29,20 @@ func move_cost(cls: String, c: Vector2i) -> int:
 
 # Cell -> movement left there. Enemies block, allies can be passed but not stopped on.
 func reachable(u: Unit, units: Array, budget: int) -> Dictionary:
+	return _search(u, units, budget, {})
+
+# Cheapest path without the start cell, ending at `to`; empty if the unit cannot stop there.
+func path_to(u: Unit, units: Array, to: Vector2i) -> Array[Vector2i]:
+	var came_from := {}
+	var path: Array[Vector2i] = []
+	if not _search(u, units, 1 << 30, came_from).has(to):
+		return path
+	while to != u.cell:
+		path.push_front(to)
+		to = came_from[to]
+	return path
+
+func _search(u: Unit, units: Array, budget: int, came_from: Dictionary) -> Dictionary:
 	var enemies := {}
 	var allies := {}
 	for other: Unit in units:
@@ -54,6 +68,7 @@ func reachable(u: Unit, units: Array, budget: int) -> Dictionary:
 			var rest: int = left[c] - cost
 			if rest >= 0 and rest > left.get(next, -1):
 				left[next] = rest
+				came_from[next] = c
 				open.append(next)
 	for cell in allies:
 		left.erase(cell)
