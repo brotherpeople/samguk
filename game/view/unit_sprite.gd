@@ -18,6 +18,8 @@ var unit: Unit
 var _row := 0
 var _path: Array[Vector2i] = []
 var _walk_frame := 0
+var _facing := 1  # drawn facing
+var _empty_walk := false  # walked is still owed for an empty path
 var _blink_left := 0  # visibility toggles still to do
 var _blink_wait := 0
 
@@ -46,15 +48,21 @@ func refresh() -> void:
 
 func walk(path: Array[Vector2i]) -> Signal:
 	_path = path.duplicate()
+	_empty_walk = _path.is_empty()
 	return walked
 
 func walking() -> bool:
 	return not _path.is_empty()
 
 func step_frame() -> void:
+	if _empty_walk:
+		_empty_walk = false
+		walked.emit()
 	if _path.is_empty():
 		return
 	var target := Vector2(_path[0] * CELL)
+	if target.x != position.x:
+		_facing = int(signf(target.x - position.x))
 	position = position.move_toward(target, STEP)
 	if position == target:
 		_path.pop_front()
@@ -87,5 +95,7 @@ func _process(_delta: float) -> void:
 
 # Columns: right f0, right f1, left f0, left f1.
 func _update_region() -> void:
-	var column := (0 if unit.facing > 0 else 2) + (_walk_frame if walking() else idle_frame())
+	if not walking():
+		_facing = unit.facing
+	var column := (0 if _facing > 0 else 2) + (_walk_frame if walking() else idle_frame())
 	region_rect = Rect2(column * CELL, _row * CELL, CELL, CELL)

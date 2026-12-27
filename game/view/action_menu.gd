@@ -31,6 +31,12 @@ func close() -> void:
 	_labels.clear()
 	_options = []
 
+# The line under a position relative to the menu, or -1 outside it.
+func index_at(local_pos: Vector2) -> int:
+	if not Rect2(0, 0, WIDTH, _options.size() * LINE).has_point(local_pos):
+		return -1
+	return int(local_pos.y) / LINE
+
 func _show_index() -> void:
 	for i in _labels.size():
 		_labels[i].text = ("▶ " if i == _index else "    ") + _options[i]
@@ -39,9 +45,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _options.is_empty():
 		return
 	if event is InputEventMouseMotion:
-		var at: Vector2 = event.position - position
-		if Rect2(0, 0, WIDTH, _options.size() * LINE).has_point(at):
-			_index = int(at.y) / LINE
+		var line := index_at(event.position - position)
+		if line >= 0:
+			_index = line
 			_show_index()
 		return
 	var click: int = event.button_index if event is InputEventMouseButton and event.pressed else 0
@@ -51,6 +57,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_accept") or click == MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
+		if click == MOUSE_BUTTON_LEFT:
+			var line := index_at(event.position - position)
+			if line < 0:
+				return
+			_index = line
 		var option: String = _options[_index]
 		close()
 		chosen.emit(option)
