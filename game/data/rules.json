@@ -1,8 +1,8 @@
 {
   "classes": {
-    "foot": {"move": 4, "range_min": 1, "range_max": 1, "atk": 10, "def": 14, "counter": 0.5, "mounted": false,
+    "foot": {"move": 4, "range_min": 1, "range_max": 1, "atk": 10, "def": 14, "counter": 0.0, "mounted": false,
       "move_cost": {}, "attack_terrain": {"g": 1.0, "f": 1.0, "m": 1.0, "v": 1.1, "b": 1.0, "r": 1.0}},
-    "cavalry": {"move": 6, "range_min": 1, "range_max": 1, "atk": 14, "def": 10, "counter": 0.5, "mounted": true,
+    "cavalry": {"move": 6, "range_min": 1, "range_max": 1, "atk": 14, "def": 10, "counter": 0.0, "mounted": true,
       "move_cost": {"f": 4, "m": 6}, "attack_terrain": {"g": 1.1, "f": 0.8, "m": 0.7, "v": 0.9, "b": 1.1, "r": 1.1}},
     "archer": {"move": 4, "range_min": 2, "range_max": 2, "atk": 12, "def": 8, "counter": 0.0, "mounted": false,
       "move_cost": {}, "attack_terrain": {"g": 1.0, "f": 1.1, "m": 1.1, "v": 1.0, "b": 1.0, "r": 1.0}},
@@ -12,7 +12,7 @@
       "move_cost": {}, "attack_terrain": {}, "buff": 0.2},
     "tiger": {"move": 5, "range_min": 1, "range_max": 1, "atk": 18, "def": 6, "counter": 0.5, "mounted": false,
       "move_cost": {"f": 1, "m": 1}, "attack_terrain": {"g": 0.9, "f": 1.1, "m": 1.2, "v": 0.8, "b": 0.9, "r": 0.9}},
-    "flag": {"move": 6, "range_min": 1, "range_max": 1, "atk": 10, "def": 12, "counter": 0.5, "mounted": true,
+    "flag": {"move": 6, "range_min": 1, "range_max": 1, "atk": 10, "def": 12, "counter": 0.0, "mounted": true,
       "move_cost": {"f": 4, "m": 6}, "attack_terrain": {"g": 1.1, "f": 0.8, "m": 0.7, "v": 0.9, "b": 1.1, "r": 1.1}}
   },
   "terrain": {
@@ -26,7 +26,7 @@
   },
   "morale": {"start": 70, "max": 100, "hit": -5, "ally_down": -10, "kill": 10, "waver_at": 20, "waver_move": 1, "factor_base": 0.6, "factor_div": 250},
   "flag": {"collapse_ratio": 0.5, "ambush_turn": 5},
-  "nation": {"phalanx_per": 0.1, "phalanx_max": 0.3, "baekje_foot_counter": 0.75, "silla_archer_range": 3},
+  "nation": {"phalanx_per": 0.1, "phalanx_max": 0.3, "silla_archer_range": 3},
   "misc": {"rand": 0.1, "min_damage": 10, "max_turns": 20, "level_mult": 2, "atk_mult": 2},
   "ai": {"hold_range": 4}
 }

@@ -90,7 +90,8 @@ func attack(att: Unit, def: Unit) -> Dictionary:
 	out.damage = combat.roll(combat.expected(att, def, units, turn), rng)
 	def.troops = maxi(0, def.troops - out.damage)
 	_shift_morale(def, rules.morale.hit)
-	log.append({"type": "attack", "unit": att, "target": def, "damage": out.damage, "troops": def.troops})
+	log.append({"type": "attack", "unit": att, "target": def, "damage": out.damage, "troops": def.troops,
+			"phalanx": combat.phalanx_cut(def, units)})
 	if not def.alive():
 		_down(def, att, out)
 	elif ratio > 0.0:
@@ -98,7 +99,8 @@ func attack(att: Unit, def: Unit) -> Dictionary:
 		out.counter = roundi(combat.roll(counter_base, rng) * ratio)
 		att.troops = maxi(0, att.troops - out.counter)
 		_shift_morale(att, rules.morale.hit)
-		log.append({"type": "counter", "unit": def, "target": att, "damage": out.counter, "troops": att.troops})
+		log.append({"type": "counter", "unit": def, "target": att, "damage": out.counter, "troops": att.troops,
+				"phalanx": combat.phalanx_cut(att, units)})
 		if not att.alive():
 			_down(att, def, out)
 	if att.alive() and att.hit_and_run:

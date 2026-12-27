@@ -20,7 +20,7 @@ func expected(att: Unit, def: Unit, units: Array, turn: int) -> int:
 	damage *= _rules.morale.factor_base + att.morale / _rules.morale.factor_div
 	damage *= _rules.classes[att.cls].attack_terrain.get(_map.terrain_at(att.cell), 1.0)
 	damage *= _rules.terrain[_map.terrain_at(def.cell)].def
-	damage *= 1.0 - _phalanx(def, units)
+	damage *= 1.0 - phalanx_cut(def, units)
 	return maxi(_rules.misc.min_damage, roundi(damage))
 
 func roll(exp: int, rng: RandomNumberGenerator) -> int:
@@ -37,8 +37,6 @@ func can_attack(att: Unit, target_cell: Vector2i, from: Vector2i) -> bool:
 func counter_ratio(def: Unit, att: Unit) -> float:
 	if _distance(def.cell, att.cell) != 1 or def.morale <= _rules.morale.waver_at:
 		return 0.0
-	if def.nation == "baekje" and def.cls == "foot":
-		return _rules.nation.baekje_foot_counter
 	return _rules.classes[def.cls].counter
 
 func preview(att: Unit, def: Unit, units: Array, turn: int) -> Dictionary:
@@ -49,7 +47,7 @@ func preview(att: Unit, def: Unit, units: Array, turn: int) -> Dictionary:
 	return {"damage": expected(att, def, units, turn), "counter": counter}
 
 # Share of damage taken off a Baekje foot unit by the Baekje foot units beside it.
-func _phalanx(def: Unit, units: Array) -> float:
+func phalanx_cut(def: Unit, units: Array) -> float:
 	if def.nation != "baekje" or def.cls != "foot":
 		return 0.0
 	var count := 0

@@ -28,8 +28,10 @@ func test_ranges_and_counter():
 	ok(not C.can_attack(ar, Vector2i(1, 0), ar.cell)); ok(C.can_attack(ar, Vector2i(2, 0), ar.cell))
 	var sil = u("archer", Vector2i(0, 0), "silla", 50, 50); ok(C.can_attack(sil, Vector2i(3, 0), sil.cell))
 	var f = u("foot", Vector2i(1, 0), "baekje", 50, 50); var cav = u("cavalry", Vector2i(2, 0), "goguryeo", 50, 50, 5, 1)
-	near(C.counter_ratio(f, cav), 0.75); near(C.counter_ratio(cav, f), 0.5); near(C.counter_ratio(f, u("archer", Vector2i(3, 0), "baekje", 50, 50)), 0.0)
-	f.morale = 20; near(C.counter_ratio(f, cav), 0.0)
+	var t = u("tiger", Vector2i(1, 0), "silla", 50, 50)
+	near(C.counter_ratio(t, cav), 0.5); near(C.counter_ratio(t, u("archer", Vector2i(3, 0), "baekje", 50, 50)), 0.0)
+	t.morale = 20; near(C.counter_ratio(t, cav), 0.0)
+	near(C.counter_ratio(f, cav), 0.0)
 func test_scholar_buff():
 	var a = u("foot", Vector2i(0, 1), "baekje", 70, 50); var d = u("cavalry", Vector2i(1, 1), "goguryeo", 50, 60, 5, 1)
 	a.buff_turn = 1
@@ -39,8 +41,17 @@ func test_scholar_buff():
 	eq(C.expected(a, d, [a, d], 1), 63)  # (90×2 − 80×1.2) × 0.88 × 0.85 = 62.8 → 63
 	eq(C.expected(a, d, [a, d], 2), 75)
 func test_preview():
-	var cav = u("cavalry", Vector2i(0, 0), "goguryeo", 50, 50, 5, 1); var f = u("foot", Vector2i(1, 0), "silla", 50, 50)
-	# 반격: (70×2 − 70) × 0.88 = 61.6 → 62, ×0.5 = 31
-	eq(C.preview(cav, f, [cav, f], 1), {"damage": 72, "counter": 31})
+	var cav = u("cavalry", Vector2i(0, 0), "goguryeo", 50, 50, 5, 1); var t = u("tiger", Vector2i(1, 0), "silla", 50, 50)
+	# 피해: (74×2 − 66) × 0.88 × 1.1 = 79.4 → 79
+	# 반격: (78×2 − 70) × 0.88 × 0.9 = 68.1 → 68, ×0.5 = 34
+	eq(C.preview(cav, t, [cav, t], 1), {"damage": 79, "counter": 34})
 	var ar = u("archer", Vector2i(0, 0), "baekje", 50, 50); var far = u("foot", Vector2i(2, 0), "silla", 50, 50, 5, 1)
 	eq(C.preview(ar, far, [ar, far], 1), {"damage": 62, "counter": 0})  # (72×2 − 74) × 0.88 = 61.6 → 62
+func test_only_tiger_counters():
+	var att = u("foot", Vector2i(0, 0), "goguryeo", 50, 50, 5, 1)
+	for cls in ["foot", "cavalry", "flag"]:
+		near(C.counter_ratio(u(cls, Vector2i(1, 0), "silla", 50, 50), att), 0.0, 0.001, cls)
+	near(C.counter_ratio(u("tiger", Vector2i(1, 0), "silla", 50, 50), att), 0.5)
+func test_baekje_foot_no_counter():
+	var att = u("foot", Vector2i(0, 0), "goguryeo", 50, 50, 5, 1)
+	near(C.counter_ratio(u("foot", Vector2i(1, 0), "baekje", 50, 50), att), 0.0)

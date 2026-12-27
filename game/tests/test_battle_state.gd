@@ -49,7 +49,7 @@ func test_vertical_move_keeps_facing():
 	eq(u.facing, -1)
 
 func test_attack_morale_changes():
-	var att = mk("foot", Vector2i(3, 0)); var def = mk("foot", Vector2i(4, 0), 1)
+	var att = mk("foot", Vector2i(3, 0)); var def = mk("tiger", Vector2i(4, 0), 1)
 	def.facing = 1
 	var expected_damage = s.combat.expected(att, def, s.units, 1)
 	var res = s.attack(att, def)
@@ -70,21 +70,21 @@ func test_kill_morale_changes():
 	eq(s.log.map(func(e): return e.type), ["attack", "down"])
 
 func test_counter_kill_morale_and_clamp():
-	var att = mk("foot", Vector2i(3, 0), 0, 1); var def = mk("foot", Vector2i(4, 0), 1)
+	var att = mk("foot", Vector2i(3, 0), 0, 1); var def = mk("tiger", Vector2i(4, 0), 1)
 	var ally = mk("foot", Vector2i(3, 1)); ally.morale = 5
 	def.morale = 100
 	var res = s.attack(att, def)
 	eq(res.killed, [att]); eq(def.morale, 100, "-5 then +10, capped"); eq(ally.morale, 0)
 
 func test_counter_matches_preview_range():
-	var att = mk("foot", Vector2i(3, 0)); var def = mk("foot", Vector2i(4, 0), 1); def.morale = 22
+	var att = mk("foot", Vector2i(3, 0)); var def = mk("tiger", Vector2i(4, 0), 1); def.morale = 22
 	var shown = s.combat.preview(att, def, s.units, 1).counter
 	var res = s.attack(att, def)
 	ok(absi(res.counter - shown) <= ceili(shown * 0.1) + 1, "%d vs %d" % [res.counter, shown])
 
 func test_counter_kills_attacker_triggers_defeat():
 	var king = mk("cavalry", Vector2i(3, 0), 0, 1); king.is_leader = true
-	var def = mk("foot", Vector2i(4, 0), 1)
+	var def = mk("tiger", Vector2i(4, 0), 1)
 	s.attack(king, def)
 	eq(s.result, -1)
 
@@ -104,7 +104,7 @@ func test_flag_collapse_halves_once_min_one():
 	eq(res.flag_fell, -1); eq(strong.troops, 150)
 
 func test_flag_collapse_on_counter():
-	var flag = mk("flag", Vector2i(3, 0), 0, 1); var def = mk("foot", Vector2i(4, 0), 1)
+	var flag = mk("flag", Vector2i(3, 0), 0, 1); var def = mk("tiger", Vector2i(4, 0), 1)
 	var friend = mk("foot", Vector2i(0, 0), 0, 300)
 	var res = s.attack(flag, def)
 	eq(res.killed, [flag]); eq(res.flag_fell, 0)
@@ -116,6 +116,8 @@ func test_waver_reduces_move_and_counter():
 	eq(reach[Vector2i(0, 0)], 3); ok(reach.has(Vector2i(3, 0))); ok(not reach.has(Vector2i(4, 0)))
 	var att = mk("foot", Vector2i(1, 0), 1)
 	eq(s.attack(att, u).counter, 0)
+	var tiger = mk("tiger", Vector2i(5, 1)); tiger.morale = 20
+	eq(s.attack(mk("foot", Vector2i(4, 1), 1), tiger).counter, 0, "wavering tiger")
 
 func test_hit_and_run():
 	var cav = mk("cavalry", Vector2i(7, 0), 1); cav.hit_and_run = true
@@ -132,7 +134,7 @@ func test_hit_and_run():
 
 func test_hit_and_run_finish_and_death():
 	var cav = mk("cavalry", Vector2i(5, 0), 1); cav.hit_and_run = true
-	var def = mk("foot", Vector2i(4, 0))
+	var def = mk("tiger", Vector2i(4, 0))
 	s.attack(cav, def)
 	s.finish(cav)
 	ok(cav.acted); ok(not s.hit_and_run_pending(cav))
@@ -142,7 +144,7 @@ func test_hit_and_run_finish_and_death():
 
 func test_counter_waver_keeps_hit_and_run_budget():
 	var cav = mk("cavalry", Vector2i(7, 0), 1); cav.hit_and_run = true; cav.morale = 25
-	var def = mk("foot", Vector2i(4, 0))
+	var def = mk("tiger", Vector2i(4, 0))
 	s.move(cav, Vector2i(5, 0))
 	s.attack(cav, def)
 	eq(cav.morale, 20)
@@ -279,3 +281,17 @@ func test_load_chiyang():
 	for u: Unit in runners:
 		ok(u.cls in ["cavalry", "horse_archer"], u.id)
 	eq(s.units.filter(func(u): return u.side == 1 and u.cls == "horse_archer").size(), 2)
+
+func test_phalanx_logged():
+	var att = mk("foot", Vector2i(3, 0), 1); var def = mk("foot", Vector2i(4, 0))
+	s.attack(att, def)
+	near(s.log[-1].phalanx, 0.0)
+	mk("foot", Vector2i(5, 0))
+	s.attack(mk("foot", Vector2i(4, 1), 1), def)
+	ok(s.log[-1].phalanx >= 0.1, str(s.log[-1].phalanx))
+
+func test_counter_logs_the_attackers_phalanx():
+	var att = mk("foot", Vector2i(3, 0)); mk("foot", Vector2i(2, 0))
+	s.attack(att, mk("tiger", Vector2i(4, 0), 1))
+	eq(s.log[-1].type, "counter")
+	near(s.log[-1].phalanx, 0.1); near(s.log[-2].phalanx, 0.0)
