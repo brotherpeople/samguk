@@ -2,7 +2,10 @@ extends Node2D
 
 # The battle screen. Rules state changes only through BattleState methods.
 
-enum State {IDLE, SELECTED, MOVED, TARGET, ANIM, HIT_AND_RUN, ENEMY_PHASE, RESULT}
+enum State {IDLE, SELECTED, MOVED, TARGET, ANIM, HIT_AND_RUN, ENEMY_PHASE, RESULT, NOTICE}
+
+const NOT_MOVABLE := "이동 가능한 유닛이 아닙니다"
+const NOTICE_FRAMES := 180
 
 var battle: BattleState
 var state := State.IDLE:
@@ -15,6 +18,7 @@ var map_view := MapView.new()
 var cursor := Cursor.new()
 var hud := Hud.new()
 var fx := Fx.new()
+var notice := Notice.new()
 var battle_name := ""
 var sprites := {}  # Unit -> UnitSprite
 var _played := 0  # log events already shown
@@ -33,11 +37,13 @@ func _ready() -> void:
 		sprite.set_unit(u)
 		map_view.layer.add_child(sprite)
 		sprites[u] = sprite
+	map_view.layer.move_child(map_view.marks, -1)  # above the units, below the cursor
 	cursor.setup(map_view)
 	map_view.layer.add_child(cursor)
 	hud.setup(battle.rules)
 	add_child(hud)
 	add_child(fx)
+	add_child(notice)
 	fx.setup(battle, map_view, cursor, hud, sprites)
 	hud.menu_accepted.connect(fx.sound.bind("accept"))
 	cursor.accepted.connect(_on_accept)
@@ -81,11 +87,24 @@ func _on_accept(cell: Vector2i) -> void:
 	match state:
 		State.IDLE:
 			var u := battle.unit_at(cell)
-			if u != null and u.side == 0 and battle.phase == 0 and not u.acted:
+			if u == null:
+				fx.sound("accept")
+				_show_terrain(cell)
+			elif u.side != 0:
+				fx.sound("accept")
+				_show_enemy(u)
+			elif battle.phase == 0 and not u.acted:
 				fx.sound("accept")
 				_select(u)
 		State.SELECTED:
-			if battle.move_range(selected).has(cell):
+			var u := battle.unit_at(cell)
+			if u != null and u.side != 0:
+				fx.sound("accept")
+				_show_enemy(u)
+			elif u != null and u != selected and not u.acted:
+				fx.sound("accept")
+				_select(u)
+			elif battle.move_range(selected).has(cell):
 				fx.sound("accept")
 				await _move_selected(cell)
 				_open_menu()
@@ -93,6 +112,7 @@ func _on_accept(cell: Vector2i) -> void:
 			var target := battle.unit_at(cell)
 			fx.sound("accept")
 			cursor.targets = []
+			map_view.clear_range()
 			_begin_animation()
 			battle.attack(selected, target)
 			await _play_new()
@@ -100,7 +120,7 @@ func _on_accept(cell: Vector2i) -> void:
 			_sync()
 			if battle.result == 0 and battle.hit_and_run_pending(selected):
 				state = State.HIT_AND_RUN
-				map_view.show_range(battle.move_range(selected))
+				map_view.show_range(battle.move_range(selected), blocked_cells(selected))
 				cursor.jump(selected.cell)
 			else:
 				_after_action()
@@ -118,6 +138,7 @@ func _on_cancel() -> void:
 			_refresh_hud()
 		State.TARGET:
 			cursor.targets = []
+			map_view.clear_range()
 			cursor.jump(selected.cell)
 			_open_menu()
 		State.HIT_AND_RUN:
@@ -126,8 +147,54 @@ func _on_cancel() -> void:
 
 func _select(u: Unit) -> void:
 	selected = u
+	await _focus(u)
+	cursor.active = true
+	_show_moves()
+
+func _show_moves() -> void:
 	state = State.SELECTED
-	map_view.show_range(battle.move_range(u))
+	map_view.show_range(battle.move_range(selected), blocked_cells(selected))
+	_refresh_hud()
+
+func blocked_cells(u: Unit) -> Array[Vector2i]:
+	return battle.blocked_cells(u)
+
+# With input locked: blinks the unit twice, then brings it to the middle of the map window.
+func _focus(u: Unit) -> void:
+	map_view.clear_range()
+	state = State.ANIM
+	cursor.active = false
+	_refresh_hud()
+	await sprites[u].blink(2)
+	var to := map_view.center_on(u.cell)
+	while map_view.scroll != to:
+		await fx.wait(2)
+		map_view.scroll_by((to - map_view.scroll).sign())
+		hud.scroll_minimap(map_view.scroll)
+
+# An enemy's range with a message over it, then back to nothing selected.
+func _show_enemy(u: Unit) -> void:
+	selected = null
+	await _focus(u)
+	map_view.show_range(battle.move_range(u), blocked_cells(u))
+	hud.show_message(NOT_MOVABLE)
+	await _hold_input(NOTICE_FRAMES)
+	hud.show_message("")
+	map_view.clear_range()
+
+func _show_terrain(cell: Vector2i) -> void:
+	hud.show_terrain_popup(map_view.cell_to_screen(cell), battle.map.terrain_at(cell), "")
+	await _hold_input(0)
+	hud.close_popup()
+
+# Waits on the notice, then goes back to IDLE.
+func _hold_input(frames: int) -> void:
+	state = State.NOTICE
+	cursor.active = false
+	_refresh_hud()
+	await notice.wait(frames)
+	cursor.active = true
+	state = State.IDLE
 	_refresh_hud()
 
 # Moves the selected unit in the rules, then walks its sprite there.
@@ -163,16 +230,28 @@ func _attackable() -> Array[Vector2i]:
 			cells.append(u.cell)
 	return cells
 
+# Every cell the selected unit's attack reaches from where it stands.
+func _attack_cells() -> Dictionary:
+	var cells := {}
+	for y in battle.map.size.y:
+		for x in battle.map.size.x:
+			var c := Vector2i(x, y)
+			if battle.combat.can_attack(selected, c, selected.cell):
+				cells[c] = true
+	return cells
+
 func _open_menu() -> void:
 	state = State.MOVED
 	cursor.active = false
 	_refresh_hud()
-	var option: String = await hud.open_menu(Hud.menu_options(selected.cls, not _attackable().is_empty()))
+	var option: String = await hud.open_menu(Hud.menu_options(selected.cls, not _attackable().is_empty()),
+		map_view.cell_to_screen(selected.cell))
 	cursor.active = true
 	match option:
 		"공격":
 			state = State.TARGET
 			cursor.targets = _attackable()
+			map_view.show_range(_attack_cells())
 			cursor.jump(cursor.targets[0])
 		"격려":
 			_begin_animation()
@@ -187,7 +266,7 @@ func _open_menu() -> void:
 			if battle.cancel_move(selected):
 				_sync()
 				cursor.jump(selected.cell)
-				_select(selected)
+				_show_moves()
 			else:
 				_open_menu()
 
@@ -254,15 +333,12 @@ func _sync() -> void:
 		sprites[u].set_dim(u.acted and u.side == battle.phase)
 	_refresh_hud()
 
-# The panel follows the cursor; terrain values are for the unit being ordered, else the one under it.
+# The panel follows the cursor.
 func _refresh_hud() -> void:
 	if _playing:
 		return
 	var u := battle.unit_at(cursor.cell)
-	var ordering := state != State.IDLE and state != State.RESULT and selected != null
-	var actor := selected if ordering else u
 	hud.show_unit(u)
-	hud.show_terrain(battle.map.terrain_at(cursor.cell), "" if actor == null else actor.cls)
 	var targeting := state == State.TARGET and cursor.cell in cursor.targets
 	hud.show_preview(battle.combat.preview(selected, u, battle.units, battle.turn) if targeting else {})
 	_show_top()

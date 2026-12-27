@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 import nations
 import special
 import units
-from palette import DIM, MIX
+from palette import DIM, MIX, scaled
 from terrain import terrain
 
 ART = Path(__file__).resolve().parent
@@ -55,9 +55,26 @@ def dimmed(im):
     return out
 
 
+def darkened(im):
+    table = {c + (255,): scaled(c) + (255,) for c in MIX.values()}
+    out = im.convert("RGBA")
+    out.putdata([table[p] for p in out.get_flattened_data()])
+    return out
+
+
+def blocked_mark():
+    """멈출 수 없는 칸의 빨간 X. 검은 테두리를 두른다"""
+    im = Image.new("RGBA", (32, 32))
+    d = ImageDraw.Draw(im)
+    for width, c in ((5, "K"), (3, "r")):
+        d.line((7, 7, 24, 24), fill=MIX[c] + (255,), width=width)
+        d.line((24, 7, 7, 24), fill=MIX[c] + (255,), width=width)
+    return im
+
+
 def ui_sheet():
-    """커서 2프레임, 이동 범위 칸, 창 테두리 9조각, 화살표 마우스 커서 4개"""
-    sheet = Image.new("RGBA", (184, 32))
+    """커서 2프레임, 이동 범위 칸, 창 테두리 9조각, 화살표 마우스 커서 4개, 막힌 칸 X"""
+    sheet = Image.new("RGBA", (216, 32))
     d = ImageDraw.Draw(sheet)
     white, cyan = MIX["w"] + (255,), MIX["c"] + (255,)
     for f in (0, 1):  # 네 귀퉁이 꺾쇠. 둘째 프레임은 2픽셀 안으로 좁아진다
@@ -82,6 +99,8 @@ def ui_sheet():
     for i, (name, turn) in enumerate(turns.items()):
         sheet.paste(right if turn is None else right.transpose(turn), (120 + 16 * i, 0))
         layout["arrow"][name] = [120 + 16 * i, 0, 16, 16]
+    sheet.paste(blocked_mark(), (184, 0))
+    layout["blocked"] = [184, 0, 32, 32]
     return sheet, layout
 
 
@@ -120,7 +139,9 @@ def main():
     write_json(ASSETS / "units.json", {name: i for i, name in enumerate(SPRITES)})
     rows = (GAME / "data" / "maps" / "chiyang.txt").read_text(encoding="utf-8").split()
     for f in (0, 1):
-        terrain(rows, f).save(ASSETS / "maps" / f"chiyang_{f}.png")
+        bright = terrain(rows, f)
+        bright.save(ASSETS / "maps" / f"chiyang_{f}.png")
+        darkened(bright).save(ASSETS / "maps" / f"chiyang_dark_{f}.png")
     ui, layout = ui_sheet()
     ui.save(ASSETS / "ui.png")
     write_json(ASSETS / "ui.json", layout)

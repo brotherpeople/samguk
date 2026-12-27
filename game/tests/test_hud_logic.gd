@@ -13,4 +13,4 @@ func test_terrain_box_values():
 	eq(Hud.terrain_text(rules, "m", ""), "이동 3, 받는 피해 75%", "부대 없음")
 
 func test_minimap_scale():
-	eq(Hud.minimap_size(Vector2i(24, 16)), Vector2i(48, 32))
+	eq(Hud.minimap_size(Vector2i(24, 16)), Vector2i(96, 64))

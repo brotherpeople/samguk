@@ -1,7 +1,7 @@
 class_name Hud
 extends Node2D
 
-# Top bar, right panel (unit, terrain or attack preview, minimap), end turn button and menu.
+# Top bar, right panel (unit, attack preview, minimap), end turn button, menu and popups.
 
 signal end_turn_pressed
 signal menu_accepted
@@ -42,12 +42,12 @@ const NAME_AT := Vector2(470, 98)  # under the portrait, across the panel
 const NAME_WIDTH := 160
 const TROOPS_Y := 116
 const MORALE_Y := 146
-const TERRAIN_BOX := Rect2(472, 232, 156, 76)
-const MINIMAP_BOX := Rect2(472, 312, 156, 76)
-const MENU_POSITION := Vector2(502, 316)  # over the minimap, so unit and terrain stay readable
-const MINIMAP_CELL := 2
+const PREVIEW_BOX := Rect2(472, 200, 156, 60)
+const MINIMAP_BOX := Rect2(472, 264, 156, 124)
+const MINIMAP_CELL := 4
 const BAR_WIDTH := 112
-const MESSAGE_BOX := Rect2(152, 196, 160, 40)  # middle of the map
+const MESSAGE_BOX := Rect2(152, 196, 160, 40)  # middle of the map; grows for longer lines
+const MENU_GAP := 4  # between a cell and the window beside it
 
 var shown_troops := {}  # Unit -> troops to draw, while an effect lags behind the rules
 var shown_morale := {}  # the same for morale
@@ -55,8 +55,8 @@ var shown_morale := {}  # the same for morale
 var _rules: RulesData
 var _menu := ActionMenu.new()
 var _unit: Unit
-var _terrain := ""
-var _class := ""
+var _popup := PackedStringArray()  # terrain popup lines, title first
+var _popup_rect := Rect2()
 var _preview := {}
 var _battle_name := ""
 var _turn := 1
@@ -112,6 +112,20 @@ static func window_style() -> StyleBoxTexture:
 	style.set_texture_margin_all(window.slice)
 	return style
 
+# Top left of a window of `size` beside the cell at unit_screen: on its right, or on its left
+# where that would leave the map window, and never above or below that window.
+static func menu_position(unit_screen: Vector2i, size: Vector2i) -> Vector2i:
+	var map := Rect2i(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
+	var x := unit_screen.x + MapView.CELL + MENU_GAP
+	if x + size.x > map.end.x:
+		x = unit_screen.x - MENU_GAP - size.x
+	return Vector2i(x, clampi(unit_screen.y, map.position.y, map.end.y - size.y))
+
+static func message_box(line: String) -> Rect2:
+	var width := FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+	var wider := maxf(0, ceilf((width + 32 - MESSAGE_BOX.size.x) / 2))
+	return MESSAGE_BOX.grow_individual(wider, 0, wider, 0)
+
 # Draws a line of text whose top is at `at`; with a width, right aligned inside it.
 static func text(item: CanvasItem, at: Vector2, line: String, color: Color, width := -1.0) -> void:
 	item.draw_string(FONT, at + Vector2(0, FONT.get_ascent(FONT_SIZE)), line,
@@ -120,7 +134,6 @@ static func text(item: CanvasItem, at: Vector2, line: String, color: Color, widt
 var _window := window_style()
 
 func _init() -> void:
-	_menu.position = MENU_POSITION
 	add_child(_menu)
 	_menu.chosen.connect(func(option: String):
 		menu_accepted.emit()
@@ -134,9 +147,19 @@ func show_unit(u: Unit) -> void:
 	_unit = u
 	queue_redraw()
 
-func show_terrain(t: String, cls: String) -> void:
-	_terrain = t
-	_class = cls
+# A small window beside the cell; cls as for terrain_text.
+func show_terrain_popup(cell_screen: Vector2i, t: String, cls: String) -> void:
+	_popup = PackedStringArray([_rules.terrain[t].name])
+	_popup.append_array(terrain_text(_rules, t, cls).split(", "))
+	var width := 0.0
+	for line in _popup:
+		width = maxf(width, FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
+	var size := Vector2i(ceili(width) + 16, _popup.size() * FONT_SIZE + 16)
+	_popup_rect = Rect2(menu_position(cell_screen, size), size)
+	queue_redraw()
+
+func close_popup() -> void:
+	_popup = PackedStringArray()
 	queue_redraw()
 
 func show_top(battle_name: String, turn: int, max_turns: int, phase: int) -> void:
@@ -147,11 +170,15 @@ func show_top(battle_name: String, turn: int, max_turns: int, phase: int) -> voi
 	queue_redraw()
 
 # A coroutine: await it for the chosen option. Cancelling the menu gives "취소".
-func open_menu(options: Array[String]) -> String:
+# The menu opens beside the cell at unit_screen.
+func open_menu(options: Array[String], unit_screen: Vector2i) -> String:
+	var frame := Vector2i(ActionMenu.FRAME, ActionMenu.FRAME)
+	var size := Vector2i(ActionMenu.WIDTH, options.size() * ActionMenu.LINE) + frame * 2
+	_menu.position = menu_position(unit_screen, size) + frame
 	_menu.open(options)
 	return await _menu_closed
 
-# Takes Combat.preview's result and shows it in place of the terrain box; {} goes back.
+# Takes Combat.preview's result and shows it above the minimap; {} removes it.
 func show_preview(p: Dictionary) -> void:
 	_preview = p
 	queue_redraw()
@@ -197,16 +224,25 @@ func _draw() -> void:
 	_draw_top_bar()
 	draw_style_box(_window, PANEL)
 	_draw_unit()
-	_draw_terrain()
+	_draw_preview()
 	_draw_minimap()
+	_draw_popup()
 	_draw_message()
 
 func _draw_message() -> void:
 	if _message == "":
 		return
-	draw_style_box(_window, MESSAGE_BOX)
+	var box := message_box(_message)
+	draw_style_box(_window, box)
 	var width := FONT.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	text(self, Vector2(floorf(MESSAGE_BOX.get_center().x - width / 2), MESSAGE_BOX.position.y + 12), _message, Y)
+	text(self, Vector2(floorf(box.get_center().x - width / 2), box.position.y + 12), _message, Y)
+
+func _draw_popup() -> void:
+	if _popup.is_empty():
+		return
+	draw_style_box(_window, _popup_rect)
+	for i in _popup.size():
+		text(self, _popup_rect.position + Vector2(8, 8 + i * FONT_SIZE), _popup[i], Y if i == 0 else W)
 
 # Fills everything around the map window and frames it.
 func _draw_background() -> void:
@@ -264,20 +300,14 @@ func _draw_bar(y: int, label: String, value: int, most: int, color: Color) -> vo
 	draw_rect(Rect2(512, y + 5, width, 6), color)
 	text(self, Vector2(510, y + 14), "%d/%d" % [value, most], W, BAR_WIDTH + 4)
 
-func _draw_terrain() -> void:
-	_box(TERRAIN_BOX, B)
-	var at := TERRAIN_BOX.position + Vector2(8, 6)
-	var title := ""
-	var lines := PackedStringArray()
-	if not _preview.is_empty():
-		title = "공격 예상"
-		lines = ["예상 피해 %d" % _preview.damage, "예상 반격 %d" % _preview.counter]
-	elif _terrain != "":
-		title = _rules.terrain[_terrain].name
-		lines = terrain_text(_rules, _terrain, _class).split(", ")
-	text(self, at, title, Y)
-	for i in lines.size():
-		text(self, at + Vector2(0, FONT_SIZE * (i + 1)), lines[i], W)
+func _draw_preview() -> void:
+	if _preview.is_empty():
+		return
+	_box(PREVIEW_BOX, B)
+	var at := PREVIEW_BOX.position + Vector2(8, 6)
+	text(self, at, "공격 예상", Y)
+	text(self, at + Vector2(0, FONT_SIZE), "예상 피해 %d" % _preview.damage, W)
+	text(self, at + Vector2(0, FONT_SIZE * 2), "예상 반격 %d" % _preview.counter, W)
 
 func _draw_minimap() -> void:
 	_box(MINIMAP_BOX, N)

@@ -31,6 +31,18 @@ func move_cost(cls: String, c: Vector2i) -> int:
 func reachable(u: Unit, units: Array, budget: int) -> Dictionary:
 	return _search(u, units, budget, {})
 
+# Cells holding another visible unit that the movement would reach if they were empty.
+func blocked(u: Unit, units: Array, budget: int) -> Array[Vector2i]:
+	var passable := _search(u, units, budget, {}, true)
+	var found: Array[Vector2i] = []
+	for other: Unit in units:
+		if other == u or other.hidden or not other.alive():
+			continue
+		var cost := move_cost(u.cls, other.cell)
+		if cost >= 0 and DIRS.any(func(d: Vector2i): return passable.get(other.cell + d, -1) >= cost):
+			found.append(other.cell)
+	return found
+
 # Cheapest path without the start cell, ending at `to`; empty if the unit cannot stop there.
 func path_to(u: Unit, units: Array, to: Vector2i) -> Array[Vector2i]:
 	var came_from := {}
@@ -42,7 +54,8 @@ func path_to(u: Unit, units: Array, to: Vector2i) -> Array[Vector2i]:
 		to = came_from[to]
 	return path
 
-func _search(u: Unit, units: Array, budget: int, came_from: Dictionary) -> Dictionary:
+# keep_allies leaves the cells held by allies, which can be passed but not stopped on.
+func _search(u: Unit, units: Array, budget: int, came_from: Dictionary, keep_allies := false) -> Dictionary:
 	var enemies := {}
 	var allies := {}
 	for other: Unit in units:
@@ -70,6 +83,7 @@ func _search(u: Unit, units: Array, budget: int, came_from: Dictionary) -> Dicti
 				left[next] = rest
 				came_from[next] = c
 				open.append(next)
-	for cell in allies:
-		left.erase(cell)
+	if not keep_allies:
+		for cell in allies:
+			left.erase(cell)
 	return left

@@ -9,32 +9,45 @@ const CELL := 32
 const UI := preload("res://assets/ui.png")
 const FRAMES: Array[Texture2D] = [
 	preload("res://assets/maps/chiyang_0.png"), preload("res://assets/maps/chiyang_1.png")]
+const DARK: Array[Texture2D] = [
+	preload("res://assets/maps/chiyang_dark_0.png"), preload("res://assets/maps/chiyang_dark_1.png")]
 
 var scroll := Vector2i.ZERO  # top left cell shown
 var map_size := Vector2i(24, 16)
 var layer := Node2D.new()
+var marks := Node2D.new()  # blocked cells; the battle view keeps it above the units
 
 var _background := Sprite2D.new()
 var _range := Node2D.new()
-var _range_cells: Array = []
-var _range_region: Rect2
+var _dim := false  # a range is shown: dark map outside it
+var _lit := {}  # cells drawn bright
+var _blocked: Array[Vector2i] = []
+var _blocked_region: Rect2
 
 func _init() -> void:
 	position = ORIGIN
 	size = VIEW * CELL
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var rect: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui.json")).range
-	_range_region = Rect2(rect[0], rect[1], rect[2], rect[3])
+	var rect: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui.json")).blocked
+	_blocked_region = Rect2(rect[0], rect[1], rect[2], rect[3])
 	_background.texture = FRAMES[0]
 	_background.centered = false
 	_range.draw.connect(_draw_range)
+	marks.draw.connect(_draw_marks)
 	add_child(layer)
 	layer.add_child(_background)
 	layer.add_child(_range)
+	layer.add_child(marks)
 
 func _process(_delta: float) -> void:
-	_background.texture = FRAMES[UnitSprite.idle_frame()]
+	_show_frame()
+
+func _show_frame() -> void:
+	var texture: Texture2D = (DARK if _dim else FRAMES)[UnitSprite.idle_frame()]
+	if _background.texture != texture:
+		_background.texture = texture
+		_range.queue_redraw()
 
 func cell_to_screen(c: Vector2i) -> Vector2i:
 	return ORIGIN + (c - scroll) * CELL
@@ -49,8 +62,12 @@ func screen_to_cell(pos: Vector2) -> Vector2i:
 func follow(c: Vector2i) -> void:
 	_scroll_to(scroll.clamp(c - VIEW + Vector2i.ONE, c))
 
+# The scroll that puts c in the middle of the window, as far as the map allows.
+func center_on(c: Vector2i) -> Vector2i:
+	return (c - VIEW / 2).clamp(Vector2i.ZERO, map_size - VIEW)
+
 func center(c: Vector2i) -> void:
-	_scroll_to(c - VIEW / 2)
+	_scroll_to(center_on(c))
 
 func scroll_by(cells: Vector2i) -> void:
 	_scroll_to(scroll + cells)
@@ -67,13 +84,32 @@ func _scroll_to(to: Vector2i) -> void:
 	scroll = to.clamp(Vector2i.ZERO, map_size - VIEW)
 	layer.position = -scroll * CELL
 
-func show_range(cells: Dictionary) -> void:
-	_range_cells = cells.keys()
-	_range.queue_redraw()
+# Darkens the map outside `cells` and `blocked`, and crosses out the blocked ones.
+func show_range(cells: Dictionary, blocked: Array[Vector2i] = []) -> void:
+	_dim = true
+	_lit = cells.duplicate()
+	for c in blocked:
+		_lit[c] = true
+	_blocked = blocked
+	_redraw_range()
 
 func clear_range() -> void:
-	show_range({})
+	_dim = false
+	_lit = {}
+	_blocked = []
+	_redraw_range()
+
+func _redraw_range() -> void:
+	_show_frame()
+	_range.queue_redraw()
+	marks.queue_redraw()
 
 func _draw_range() -> void:
-	for c: Vector2i in _range_cells:
-		_range.draw_texture_rect_region(UI, Rect2(c * CELL, Vector2(CELL, CELL)), _range_region)
+	var bright := FRAMES[UnitSprite.idle_frame()]
+	for c: Vector2i in _lit:
+		var cell := Rect2(c * CELL, Vector2(CELL, CELL))
+		_range.draw_texture_rect_region(bright, cell, cell)
+
+func _draw_marks() -> void:
+	for c in _blocked:
+		marks.draw_texture_rect_region(UI, Rect2(c * CELL, Vector2(CELL, CELL)), _blocked_region)

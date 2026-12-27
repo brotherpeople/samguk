@@ -84,9 +84,9 @@ func test_center_and_minimap_cell():
 	var size := Vector2i(24, 16)
 	var origin := Hud.minimap_origin(size)
 	eq(Hud.minimap_cell(origin, size), Vector2i.ZERO)
-	eq(Hud.minimap_cell(origin + Vector2(47, 31), size), Vector2i(23, 15))
-	eq(Hud.minimap_cell(origin + Vector2(25, 17), size), Vector2i(12, 8))
-	for outside in [Vector2(-1, 0), Vector2(48, 0), Vector2(0, 32)]:
+	eq(Hud.minimap_cell(origin + Vector2(95, 63), size), Vector2i(23, 15))
+	eq(Hud.minimap_cell(origin + Vector2(49, 33), size), Vector2i(12, 8))
+	for outside in [Vector2(-1, 0), Vector2(96, 0), Vector2(0, 64)]:
 		eq(Hud.minimap_cell(origin + outside, size), Vector2i(-1, -1), str(outside))
 
 func test_ambush_turn_comes_from_rules():

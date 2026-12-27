@@ -76,3 +76,92 @@ func test_empty_walk_still_finishes():
 	s.step_frame()
 	eq(done[0], 1)
 	s.free()
+
+func test_center_on_clamps():
+	var m := MapView.new()
+	var at := Vector2i(12, 8)
+	eq(at - m.center_on(at), MapView.VIEW / 2, "가운데")
+	eq(m.scroll, Vector2i.ZERO, "값만 돌려줌")
+	eq(m.center_on(Vector2i.ZERO), Vector2i.ZERO)
+	eq(m.center_on(Vector2i(23, 15)), Vector2i(10, 5))
+	m.free()
+
+func _unit(side: int, cell: Vector2i) -> Unit:
+	var u := Unit.new()
+	u.nation = "baekje"; u.cls = "foot"; u.troops = 100; u.morale = 100
+	u.side = side; u.cell = cell
+	return u
+
+func test_blocked_cells():
+	var s := BattleState.load_battle("gggggggggg\ngggggggggg", '{"units": []}', RulesData.load_default(), 1)
+	var me := _unit(0, Vector2i(0, 0))
+	var ally := _unit(0, Vector2i(1, 0))
+	var enemy := _unit(1, Vector2i(0, 1))
+	var far := _unit(0, Vector2i(9, 1))
+	var hidden := _unit(1, Vector2i(2, 0))
+	hidden.hidden = true
+	s.units.append_array([me, ally, enemy, far, hidden])
+	var view = load("res://view/battle_view.gd").new()
+	view.battle = s
+	var blocked: Array[Vector2i] = view.blocked_cells(me)
+	blocked.sort()
+	eq(blocked, [Vector2i(0, 1), Vector2i(1, 0)] as Array[Vector2i])
+	var reach := s.move_range(me)
+	for c in blocked:
+		ok(not reach.has(c), "멈출 수 없음 " + str(c))
+	# never set up, so the fade and result nodes have no parent yet
+	for node: Node in [view.map_view, view.cursor, view.hud, view.fx._shade, view.fx._result, view.fx, view.notice, view]:
+		node.free()
+
+func test_menu_position_flips():
+	var size := Vector2i(112, 88)
+	var window := Rect2i(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
+	eq(Hud.menu_position(Vector2i(104, 136), size), Vector2i(140, 136), "오른쪽")
+	var edge := Vector2i(window.end.x - 32, 136)
+	eq(Hud.menu_position(edge, size), Vector2i(edge.x - 4 - size.x, 136), "왼쪽")
+	for x in MapView.VIEW.x:
+		for y in MapView.VIEW.y:
+			var unit_at := MapView.ORIGIN + Vector2i(x, y) * MapView.CELL
+			var box := Rect2i(Hud.menu_position(unit_at, size), size)
+			ok(window.encloses(box), "창 안 " + str(unit_at))
+			ok(not box.intersects(Rect2i(unit_at, Vector2i(32, 32))), "부대를 안 가림 " + str(unit_at))
+
+func test_range_darkens_the_rest():
+	var m := MapView.new()
+	m.show_range({Vector2i(1, 1): 0})
+	ok(m._background.texture in MapView.DARK, "어두운 맵")
+	m.clear_range()
+	ok(m._background.texture in MapView.FRAMES, "원래 맵")
+	m.free()
+
+func test_message_box_fits_text():
+	var line: String = load("res://view/battle_view.gd").NOT_MOVABLE
+	eq(line, "이동 가능한 유닛이 아닙니다")
+	var box := Hud.message_box(line)
+	ok(box.size.x >= Hud.FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.FONT_SIZE).x + 16)
+	ok(Rect2(MapView.ORIGIN, MapView.VIEW * MapView.CELL).encloses(box))
+
+func test_side_boxes_fit_the_panel():
+	ok(Hud.PANEL.grow(-6).encloses(Hud.PREVIEW_BOX))
+	ok(Hud.PANEL.grow(-6).encloses(Hud.MINIMAP_BOX))
+	ok(not Hud.PREVIEW_BOX.intersects(Hud.MINIMAP_BOX))
+	ok(Hud.MINIMAP_BOX.size.y > 76, "지형칸 자리만큼 커짐")
+	ok(Hud.MINIMAP_BOX.grow(-4).encloses(Rect2(Hud.minimap_origin(Vector2i(24, 16)), Hud.minimap_size(Vector2i(24, 16)))))
+
+func test_notice_times_out():
+	var n := Notice.new()
+	var done := [0]
+	n.wait(3).connect(func(): done[0] += 1)
+	n._physics_process(0.0)
+	n._physics_process(0.0)
+	eq(done[0], 0)
+	n._physics_process(0.0)
+	eq(done[0], 1)
+	for i in 5:
+		n._physics_process(0.0)
+	eq(done[0], 1, "한 번만")
+	n.wait(0)  # no time limit
+	for i in 500:
+		n._physics_process(0.0)
+	eq(done[0], 1)
+	n.free()

@@ -21,7 +21,7 @@ def cell(sheet, row, col):
 
 
 def test_all_assets_in_palette():
-    assert len(list(ASSETS.rglob("*.png"))) == 5
+    assert len(list(ASSETS.rglob("*.png"))) == 7
     assert check_palette.check(ASSETS) == []
 
 
@@ -71,6 +71,32 @@ def test_dim_sheet_uses_dim_map():
 def test_map_size():
     for f in (0, 1):
         assert load(f"maps/chiyang_{f}.png").size == (768, 512)
+
+
+def test_dark_map():
+    table = {c + (255,): tuple(round(v * 0.7) for v in c) + (255,) for c in MIX.values()}
+    for f in (0, 1):
+        light, dark = load(f"maps/chiyang_{f}.png"), load(f"maps/chiyang_dark_{f}.png")
+        assert dark.size == light.size
+        assert set(dark.get_flattened_data()) <= set(table.values())
+        assert list(dark.get_flattened_data()) == [table[p] for p in light.get_flattened_data()]
+
+
+def test_dark_colours_only_pass_in_dark_maps(tmp_path):
+    dim = tuple(round(v * 0.7) for v in MIX["l"]) + (255,)
+    Image.new("RGBA", (1, 1), dim).save(tmp_path / "map_dark_0.png")
+    assert check_palette.check(tmp_path) == []
+    Image.new("RGBA", (1, 1), dim).save(tmp_path / "map_0.png")
+    assert [p.name for p, *_ in check_palette.check(tmp_path)] == ["map_0.png"]
+
+
+def test_blocked_mark_in_ui():
+    ui = json.loads((ASSETS / "ui.json").read_text(encoding="utf-8"))
+    x, y, w, h = ui["blocked"]
+    assert (w, h) == (32, 32)
+    mark = load("ui.png").crop((x, y, x + w, y + h))
+    assert mark.getbbox()
+    assert MIX["r"] + (255,) in mark.get_flattened_data()
 
 
 def test_ui_layout():

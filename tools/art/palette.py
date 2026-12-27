@@ -6,3 +6,6 @@ MIX = dict(zip(NAMES, hx("110 421 A63 DA7 FEC 232 562 994 124 358 8BC C31 611 EB
 
 # 대응표에 없는 색(K, N, G)은 그대로 둔다
 DIM = {n: n for n in NAMES} | dict(zip("w h H y b s r R c n g l B".split(), "h H B b B b R K n N G H K".split()))
+
+# 범위 밖 맵에 쓰는 한 단계 어두운 팔레트 (화면 페이드의 Fx.LEVELS[1]과 같다)
+def scaled(c, level=0.7): return tuple(round(v * level) for v in c)

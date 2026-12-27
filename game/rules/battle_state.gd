@@ -47,7 +47,11 @@ func unit_at(c: Vector2i) -> Unit:
 	return null
 
 func move_range(u: Unit) -> Dictionary:
-	return map.reachable(u, units, _runner_budget if hit_and_run_pending(u) else _budget(u))
+	return map.reachable(u, units, _move_budget(u))
+
+# Cells within that range which another unit keeps u from stopping on.
+func blocked_cells(u: Unit) -> Array[Vector2i]:
+	return map.blocked(u, units, _move_budget(u))
 
 func move(u: Unit, to: Vector2i) -> void:
 	var running := hit_and_run_pending(u)
@@ -150,6 +154,9 @@ func end_phase() -> void:
 			u.troops += heal
 			log.append({"type": "heal", "unit": u, "amount": heal, "troops": u.troops})
 	_check_result()
+
+func _move_budget(u: Unit) -> int:
+	return _runner_budget if hit_and_run_pending(u) else _budget(u)
 
 func _budget(u: Unit) -> int:
 	var budget: int = rules.classes[u.cls].move
