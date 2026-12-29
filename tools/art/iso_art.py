@@ -39,8 +39,8 @@ def tile(kind):
         for x in range(TW):
             if not inside(x, y): continue
             n = .5 + .25 * math.sin(x * .7 + y * 1.3) + .25 * math.sin(x * .31 - y * 1.9 + 2)
-            if kind == "grass":
-                c = "l" if dith(x, y, n * .55) else "g"
+            if kind == "grass":  # 마을에서 걸을 수 없는 풀숲: 흙바닥보다 훨씬 어둡고 거칠다
+                c = "g" if dith(x, y, n * .55) else "G"
             elif kind == "path":  # 흙길: 밟혀 다져진 갈색 흙
                 c = "s" if dith(x, y, n * .35) else "b"
             elif kind == "yard":  # 흙마당: 쓸어 둔 밝은 흙
@@ -49,9 +49,9 @@ def tile(kind):
     if kind == "grass":  # 풀포기와 드문 들꽃
         for _ in range(9):
             x, y = rnd.randrange(32), rnd.randrange(16)
-            put(x, y, "G"); put(x - 1, y - 1, "G"); put(x + 1, y - 1, "G"); put(x, y - 1, "g")
+            put(x, y, "K"); put(x - 1, y - 1, "l"); put(x + 1, y - 1, "l"); put(x, y - 1, "g"); put(x, y - 2, "l")
         for _ in range(5):
-            x, y = rnd.randrange(32), rnd.randrange(16); put(x, y, "l"); put(x + 1, y, "l")
+            x, y = rnd.randrange(32), rnd.randrange(16); put(x, y, "l"); put(x + 1, y, "K")
         x, y = rnd.randrange(32), rnd.randrange(16); put(x, y, "w"); put(x + 1, y, "y")
     elif kind == "path":  # 자갈과 바퀴 자국
         for _ in range(7):
@@ -214,7 +214,7 @@ def p_office():
     p.face([(b, c + .3, base + 6), (b, c + .8, base + 6), (b, c + .8, base + 13), (b, c + .3, base + 13)],
            lambda u, v, x, y: "K" if x % 2 else "B", ((b, c + .8, base + 6), (b, c + .3, base + 6), (b, c + .8, base + 13)))
     # 기와지붕: 처마는 곧게, 깊게 내민다
-    R0, R1, E01, E11, E10 = roof_hip(p, X0 - .35, Y0 - .35, X1 + .35, Y1 + .35, base + h + 2, 26, giwa(True), giwa(False), .3, 3, "HKK")
+    R0, R1, E01, E11, E10 = roof_hip(p, X0 - .15, Y0 - .15, X1 + .15, Y1 + .15, base + h + 2, 16, giwa(True), giwa(False), .3, 2, "HKK")
     for q in range(3):  # 용마루: 검은 기와를 겹쳐 쌓는다
         p.line((R0[0], R0[1], R0[2] + q), (R1[0], R1[1], R1[2] + q), "K" if q != 1 else "H")
     p.line(E01, E11, "K"); p.line(E11, E10, "K")
@@ -244,47 +244,65 @@ def p_wall():
     return p.done([(i, 0) for i in range(L)])
 
 
+def box(p, x0, x1, y0, y1, z0, z1, front, side):
+    """칸 공간 상자의 보이는 두 옆면(앞: Y=y1, 오른쪽: X=x1). front, side는 tex 함수"""
+    p.face([(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], front, ((x0, y1, z0), (x1, y1, z0), (x0, y1, z1)))
+    p.face([(x1, y1, z0), (x1, y0, z0), (x1, y0, z1), (x1, y1, z1)], side, ((x1, y1, z0), (x1, y0, z0), (x1, y1, z1)))
+
+
 def p_gate():
-    """목조 성문: 굵은 나무 기둥 둘, 들보, 널문 두 짝, 그 위의 널지붕. 토성 사이에 X 방향 2칸"""
-    p = Prop(80, 92, 24, 56)
-    y = .55; H = 42
-    for X in (.05, 1.75):  # 기둥(앞면, 옆면)
-        p.face([(X, y + .2, 0), (X + .2, y + .2, 0), (X + .2, y + .2, H), (X, y + .2, H)], lambda u, v, x, yy: "b" if x % 3 else "B", ((X, y + .2, 0), (X + .2, y + .2, 0), (X, y + .2, H)))
-        p.face([(X + .2, y + .2, 0), (X + .2, y - .1, 0), (X + .2, y - .1, H), (X + .2, y + .2, H)], lambda u, v, x, yy: "B", ((X + .2, y + .2, 0), (X + .2, y - .1, 0), (X + .2, y + .2, H)))
-    # 널문 두 짝(닫힘): 띠장과 쇠못
+    """목조 성문: 토성 두께만큼 깊은 굵은 기둥 둘과 들보, 널문 두 짝, 그 위를 꼭 맞게 덮는 널지붕(맞배). X 방향 2칸"""
+    p = Prop(80, 96, 28, 56)
+    y0, y1, H = .1, .9, 38
+    grain = lambda a, b: (lambda u, v, x, yy: b if x % 3 == 0 else a)
+    for X in (0, 1.7):  # 기둥: 앞면은 밝고 옆면은 그늘
+        box(p, X, X + .3, y0, y1, 0, H, grain("b", "B"), lambda u, v, x, yy: "B" if dith(x, yy, .7) else "K")
     def door(u, v, x, yy):
         if abs(u - .5) < .03: return "K"
-        if abs(v - .25) < .04 or abs(v - .75) < .04: return "B" if (x % 4) else "h"
+        if abs(v - .25) < .05 or abs(v - .7) < .05: return "B" if x % 4 else "h"  # 띠장과 쇠못
         return "B" if x % 4 == 0 else "b" if dith(x, yy, .8) else "s"
-    p.face([(.25, y + .1, 0), (1.75, y + .1, 0), (1.75, y + .1, 30), (.25, y + .1, 30)], door, ((.25, y + .1, 0), (1.75, y + .1, 0), (.25, y + .1, 30)))
-    # 들보
-    p.face([(-.1, y + .25, 30), (2.1, y + .25, 30), (2.1, y + .25, 35), (-.1, y + .25, 35)], lambda u, v, x, yy: "b" if v > .5 else "B", ((-.1, y + .25, 30), (2.1, y + .25, 30), (-.1, y + .25, 35)))
-    # 널지붕: 판자를 이은 맞배. 기와는 쓰지 않는다
-    board = lambda lit: (lambda u, v, x, yy: "B" if int(u * 18) % 3 == 0 else ("s" if lit else "b") if dith(x, yy, .7) else ("b" if lit else "B"))
-    p.face([(-.25, y + .55, H - 2), (2.25, y + .55, H - 2), (2.25, y - .05, H + 8), (-.25, y - .05, H + 8)], board(True), ((-.25, y + .55, H - 2), (2.25, y + .55, H - 2), (-.25, y - .05, H + 8)))
-    p.face([(2.25, y + .55, H - 2), (2.25, y - .65, H - 2), (2.25, y - .05, H + 8)], lambda u, v, x, yy: "B")
-    p.line((-.25, y - .05, H + 8), (2.25, y - .05, H + 8), "K")
+    p.face([(.3, .6, 0), (1.7, .6, 0), (1.7, .6, H - 6), (.3, .6, H - 6)], door, ((.3, .6, 0), (1.7, .6, 0), (.3, .6, H - 6)))
+    box(p, 0, 2, y0, y1, H - 6, H, lambda u, v, x, yy: "b" if v > .5 else "B" if v > .2 else "K", lambda u, v, x, yy: "B")  # 들보
+    # 널지붕: 용마루는 X 방향, 처마는 기둥 앞뒤 끝과 같다
+    my, zr = (y0 + y1) / 2, H + 10
+    board = lambda lit: (lambda u, v, x, yy: "B" if int(u * 20) % 3 == 0 else ("s" if lit else "b") if dith(x, yy, .7) else ("b" if lit else "B"))
+    p.face([(0, y1, H), (2.05, y1, H), (2.05, my, zr), (0, my, zr)], board(True), ((0, y1, H), (2.05, y1, H), (0, my, zr)))
+    p.face([(2.05, y1, H), (2.05, y0, H), (2.05, my, zr)], lambda u, v, x, yy: "B" if dith(x, yy, .6) else "K")
+    p.line((0, my, zr), (2.05, my, zr), "K"); p.line((0, y1, H), (2.05, y1, H), "B")
     return p.done([(0, 0), (1, 0)])
 
 
 def p_jar():
-    """큰 독: 회청색 경질 토기, 어깨가 넓고 두드린 격자무늬(타날문)가 있다. 1칸"""
+    """큰 독: 붉은 갈색 흙으로 구운 독. 넓은 어깨에 두른 금, 두툼한 아가리, 왼쪽 위의 빛. 1칸"""
     im = Image.new("RGBA", (20, 24)); px = im.load(); cx = 9.5
-    for y in range(3, 22):
-        t = (y - 3) / 19; r = 3.5 if y < 5 else 3 + 5.5 * math.sin(min(1, t * 1.2) * math.pi * .78 + .3)
+    for y in range(4, 22):
+        t = (y - 4) / 18; r = 3 + 5.5 * math.sin(min(1, t * 1.15) * math.pi * .8 + .35)
         for x in range(20):
             dx = x - cx
             if abs(dx) <= r:
-                sh = dx / max(r, 1) + (y - 9) / 26
-                c = "h" if sh < -.45 else "H" if sh < .5 else "K"
-                if c == "h" and dith(x, y, .3): c = "H"
-                if 7 < y < 20 and (x + y) % 3 == 0 and (x - y) % 3 == 0 and c != "K": c = "K" if c == "H" else "H"
+                sh = dx / max(r, 1) + (y - 9) / 22
+                c = "w" if sh < -.62 and 6 < y < 12 else "s" if sh < -.3 else "b" if sh < .45 else "B"
+                if c == "s" and dith(x, y, .35): c = "b"
+                if y == 9 and c != "w": c = "B" if c != "B" else "K"  # 어깨의 두른 금
                 px[x, y] = MIX[c] + (255,)
-    for x in range(6, 14): px[x, 3] = MIX["K" if x in (6, 13) else "H"] + (255,); px[x, 4] = MIX["h" if x < 10 else "H"] + (255,)
-    for x in range(7, 13): px[x, 2] = MIX["K"] + (255,)
-    for x in range(8, 12): px[x, 3] = MIX["K"] + (255,)  # 아가리 속
-    for x in range(4, 16): px[x, 22] = MIX["K"] + (255,)
+    for x in range(5, 15): px[x, 3] = MIX["B" if x in (5, 14) else "s" if x < 9 else "b"] + (255,)  # 아가리 테
+    for x in range(6, 14): px[x, 2] = MIX["b" if x < 10 else "B"] + (255,)
+    for x in range(7, 13): px[x, 3] = MIX["K"] + (255,)  # 아가리 속
+    for x in range(5, 15): px[x, 22] = MIX["K"] + (255,)
     return rim(im), [(0, 0)], (10, 19)
+
+
+def p_fence():
+    """나무 울타리: 말뚝과 가로대 두 줄. 걸을 수 없는 풀숲과 마당을 가른다. X 방향 2칸"""
+    p = Prop(68, 40, 18, 22)
+    y = .5
+    for i in range(9):
+        X = .05 + i * .235
+        p.face([(X, y, 0), (X + .07, y, 0), (X + .07, y, 13), (X, y, 13)], lambda u, v, x, yy: "s" if u < .5 else "b")
+        x0, y0 = p.P(X, y, 13); p.dot(x0, y0, "w")
+    for z in (4, 9):
+        p.face([(0, y + .02, z), (2, y + .02, z), (2, y + .02, z + 2), (0, y + .02, z + 2)], lambda u, v, x, yy: "b" if v > .5 else "B")
+    return p.done([(0, 0), (1, 0)])
 
 
 def p_well():
@@ -311,7 +329,25 @@ def p_well():
     return p.done([(0, 0)])
 
 
-PROPS = {"thatch": p_thatch, "pit": p_pit, "office": p_office, "wall": p_wall, "gate": p_gate, "jar": p_jar, "well": p_well}
+PROPS = {"thatch": p_thatch, "pit": p_pit, "office": p_office, "wall": p_wall, "gate": p_gate, "jar": p_jar, "well": p_well, "fence": p_fence}
+
+
+# 이웃 칸 방향 → 마름모 안에서 그 쪽 가장자리를 찾는 걸음
+SIDES = {(-1, 0): (-2, -1), (0, -1): (2, -1), (1, 0): (2, 1), (0, 1): (-2, 1)}
+
+
+def edged(t, steps):
+    """걸을 수 있는 칸이 풀숲과 닿는 가장자리에 짙은 흙 테와 풀이 덮인 자국을 넣는다. 걷는 땅이 닫힌 모양으로 읽힌다"""
+    t = t.copy(); px = t.load()
+    for y in range(TH):
+        for x in range(TW):
+            if not inside(x, y): continue
+            for a, b in steps:
+                if not inside(x + a, y + b):
+                    px[x, y] = MIX["B"] + (255,)
+                elif not inside(x + 2 * a, y + 2 * b) and (x * 3 + y) % 4 == 0:
+                    px[x, y] = MIX["G"] + (255,)
+    return t
 
 
 def corner(king):
@@ -320,17 +356,20 @@ def corner(king):
     ground = [["grass"] * NX for _ in range(NY)]
     for gy in range(1, NY): ground[gy][4] = ground[gy][5] = "path"
     for gx, gy in [(x, y) for x in range(0, 4) for y in range(1, 5)] + [(x, y) for x in range(6, 10) for y in range(1, 5)] + \
-            [(x, y) for x in range(1, 4) for y in range(6, 9)] + [(6, 6), (6, 7), (9, 7)]:
+            [(x, y) for x in range(1, 4) for y in range(6, 9)] + [(6, y) for y in range(6, 9)] + [(x, 8) for x in range(7, 10)] + [(9, 6), (9, 7)]:
         ground[gy][gx] = "yard"
     ox, oy = NY * 16, 56
     W, H = (NX + NY) * 16, (NX + NY) * 8 + oy + 4
     im = Image.new("RGBA", (W, H))
     tiles = {k: tile(k) for k in ("grass", "path", "yard")}
+    walk = lambda gx, gy: 0 <= gx < NX and 0 <= gy < NY and ground[gy][gx] != "grass"
     for gy in range(NY):
         for gx in range(NX):
-            paste(im, tiles[ground[gy][gx]], ox + (gx - gy) * 16 - 16, oy + (gx + gy) * 8)
+            t = tiles[ground[gy][gx]]
+            if walk(gx, gy): t = edged(t, [st for (dx, dy), st in SIDES.items() if not walk(gx + dx, gy + dy)])
+            paste(im, t, ox + (gx - gy) * 16 - 16, oy + (gx + gy) * 8)
     items = [("wall", 0, 0), ("gate", 4, 0), ("wall", 6, 0), ("office", 0, 2), ("thatch", 7, 2), ("pit", 7, 6),
-             ("jar", 6, 3), ("jar", 9, 4), ("jar", 6, 4), ("well", 2, 7)]
+             ("jar", 6, 3), ("jar", 9, 4), ("jar", 6, 4), ("well", 2, 7), ("fence", 6, 5), ("fence", 8, 5), ("fence", 0, 5)]
     objs = []
     for kind, gx, gy in items:
         img, fp, anc = prop(kind)

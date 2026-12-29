@@ -53,12 +53,22 @@ def near_river(x, y, r):
     return False
 
 
+def octi(pts):
+    """옛 전략 지도처럼 선분을 가로, 세로, 45도로만 꺾는다: 두 점 사이를 사선으로 먼저 가고 나머지를 곧게 간다"""
+    q = [(round(x), round(y)) for x, y in pts]; out = [q[0]]
+    for (ax, ay), (bx, by) in zip(q, q[1:]):
+        dx, dy = bx - ax, by - ay; k = min(abs(dx), abs(dy))
+        sx, sy = (dx > 0) - (dx < 0), (dy > 0) - (dy < 0)
+        out += [(ax + sx * k, ay + sy * k), (bx, by)]
+    return out
+
+
 def world(dark):
     x0, y0, x1, y1 = FRAME; W, H = x1 - x0, y1 - y0
     at = lambda lon, lat: (ll(lon, lat)[0] - x0, ll(lon, lat)[1] - y0)
     land = Image.new("1", (W, H)); d = ImageDraw.Draw(land)
-    d.polygon([at(*p) for p in COAST], fill=1)
-    for isl in ISLANDS: d.polygon([at(*p) for p in isl], fill=1)
+    d.polygon(octi([at(*p) for p in COAST + COAST[:1]]), fill=1)
+    for isl in ISLANDS: d.polygon(octi([at(*p) for p in isl + isl[:1]]), fill=1)
     L = land.load(); on = lambda x, y: L[min(W - 1, max(0, x)), min(H - 1, max(0, y))]  # 조각 밖은 가장자리와 같다고 본다
     im = Image.new("RGBA", (W, H)); px = im.load()
     for y in range(H):
@@ -75,7 +85,7 @@ def world(dark):
     # 강: 짙은 테 안에 물빛, 가운데 밝은 줄
     d = ImageDraw.Draw(im)
     for w, pts in RIVERS:
-        q = [at(*p) for p in pts]
+        q = octi([at(*p) for p in pts])
         d.line(q, fill=MIX["N"] + (255,), width=w + 2, joint="curve")
         d.line(q, fill=MIX["n"] + (255,), width=w, joint="curve")
         if w >= 3: d.line(q, fill=MIX["c"] + (255,), width=1)
