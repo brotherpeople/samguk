@@ -24,7 +24,6 @@ func test_buy_flow_and_back_to_list():
 	s.run("hanseong", "merchant")
 	s.skip_talk()
 	s.pick_item(1)   # 탕약
-	s.skip_talk()
 	s.pick_officer(2)  # 막고해
 	eq(g.state.gold, 350)
 	eq(g.state.bag["makgohae"], ["tangyak"] as Array[String])
@@ -37,7 +36,6 @@ func test_lines_of_the_lists():
 	eq(s.list.lines, ["약초 병력+300 50G", "탕약 병력+800 150G", "탁주 사기+20 80G"] as Array[String])
 	ok(s.list.box().end.x <= FrameUi.WINDOW.end.x, "the gold in the panel stays in sight")
 	s.pick_item(0)
-	s.skip_talk()
 	eq(s.list.lines, ["근초고왕 소모품 0/4", "근구수 소모품 0/4", "막고해 소모품 0/4",
 			"고흥 소모품 0/4"] as Array[String])
 	ok(not s.item_list_open(), "the officers are up")
@@ -46,7 +44,6 @@ func test_lines_of_the_lists():
 func test_closing_the_officers_returns_to_the_items():
 	var s := _shop()
 	s.pick_item(0)
-	s.skip_talk()
 	s.close()
 	ok(s.item_list_open())
 	eq(Game.state.gold, 500)
@@ -121,9 +118,88 @@ func test_merchant_opens_the_shop_and_holds_the_scene():
 	ok(v.shop.item_list_open())
 	ok(v.busy(), "the shop holds the scene")
 	v.shop.pick_item(0)
-	v.shop.skip_talk()
 	v.shop.pick_officer(0)
 	eq(v._frame._info.gold, 450)
+	v.shop.close()
+	ok(not v.busy())
+	v.queue_free()
+
+func _press(at: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = button
+		event.position = at
+		event.pressed = pressed
+		Engine.get_main_loop().root.push_input(event, true)
+
+func _line(s: ShopView, i: int) -> Vector2:
+	return s.list.box().position + Vector2(ListMenu.FRAME + 4, ListMenu.FRAME + i * ListMenu.LINE + 4)
+
+func _frames(n: int) -> void:
+	for i in n:
+		await Engine.get_main_loop().physics_frame
+
+func test_question_stays_while_the_officers_are_up():
+	var s := _shop()
+	s.pick_item(0)
+	await _frames(20)
+	ok(s.dialog.visible, "the question is up")
+	eq(s.dialog.shown_text(), "어느 분께 드릴까요?")
+	ok(not s.list.lines.is_empty(), "and so are the officers")
+	s.pick_officer(0)
+	ok(not s.dialog.visible, "gone with the officers")
+	ok(s.item_list_open())
+	s.pick_item(0)
+	s.close()
+	ok(not s.dialog.visible, "gone on going back")
+	s.queue_free()
+
+# Through the viewport: the list gets the mouse before the box that is up.
+func test_real_clicks_reach_the_officers_under_the_question():
+	var s := _shop()
+	_press(_line(s, 0))
+	ok(s.dialog.visible)
+	_press(_line(s, 2))
+	eq(Game.state.bag["makgohae"], ["yakcho"] as Array[String])
+	_press(_line(s, 0))
+	_press(_line(s, 0), MOUSE_BUTTON_RIGHT)
+	ok(s.item_list_open(), "right click goes back")
+	ok(not s.dialog.fast)
+	s.queue_free()
+
+func test_a_shop_without_goods_does_not_hold_the_scene():
+	var v: SceneView = load("res://view/scene.tscn").instantiate()
+	v.no_scene_change = true
+	Engine.get_main_loop().root.add_child(v)
+	v.load_scene("test_talk")
+	while v.busy():
+		v.dialog.next()
+		await Engine.get_main_loop().physics_frame
+	v.actor("elder").data.shop = "nowhere"
+	v.click_cell(v.actor("elder").cell)
+	await v.arrived
+	v.shop.skip_talk()  # its own line
+	await _frames(3)
+	ok(not v.busy())
+	ok(v.shop.list.lines.is_empty())
+	v.queue_free()
+
+# The same in the scene, where the box belongs to the scene and not to the shop.
+func test_real_clicks_in_a_scene():
+	var v: SceneView = load("res://view/scene.tscn").instantiate()
+	v.no_scene_change = true
+	Engine.get_main_loop().root.add_child(v)
+	v.load_scene("test_talk")
+	while v.busy():
+		v.dialog.next()
+		await Engine.get_main_loop().physics_frame
+	v.actor("elder").data.shop = "hanseong"
+	v.talk(v.actor("elder"))
+	v.shop.skip_talk()
+	_press(_line(v.shop, 0))
+	ok(v.dialog.visible, "the question is up")
+	_press(_line(v.shop, 1))
+	eq(Game.state.bag["geungusu"], ["yakcho"] as Array[String])
 	v.shop.close()
 	ok(not v.busy())
 	v.queue_free()

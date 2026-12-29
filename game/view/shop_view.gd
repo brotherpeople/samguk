@@ -19,10 +19,10 @@ var _choosing_item := false
 
 # A scene passes its own box and sounds; on its own the shop makes them.
 func _init(box: DialogBox = null, fx: Fx = null) -> void:
-	add_child(list)
 	dialog = box if box != null else DialogBox.new()
 	if box == null:
 		add_child(dialog)
+	add_child(list)  # after the box: it gets the mouse first while words stay up beside it
 	_fx = fx if fx != null else Fx.new()
 	if fx == null:
 		add_child(_fx)
@@ -32,7 +32,12 @@ func _init(box: DialogBox = null, fx: Fx = null) -> void:
 # Await the returned signal: it fires when the list of goods is closed.
 func run(shop_id: String, merchant_face: String) -> Signal:
 	_face = merchant_face
-	_serve(Game.items.shops.get(shop_id, []))
+	var stock: Array = Game.items.shops.get(shop_id, [])
+	if stock.is_empty():  # an empty list would never be closed
+		push_warning("no goods for shop: %s" % shop_id)
+		closed.emit.call_deferred()  # once the caller is waiting
+	else:
+		_serve(stock)
 	return closed
 
 # Passes whatever the merchant is saying.
@@ -65,12 +70,13 @@ func _serve(stock: Array) -> void:
 		_choosing_item = false
 		if i < 0:
 			break
-		await _say("어느 분께 드릴까요?")
 		var officers: Array[String] = []
 		for officer in Game.state.officers:
 			officers.append("%s 소모품 %d/%d" % [Game.items.officer_names.get(officer, officer),
 					Game.state.bag[officer].size(), GameState.BAG_SIZE])
+		_say("어느 분께 드릴까요?")  # not awaited: it stays up beside the officers
 		var who: int = await _pick(officers)
+		dialog.clear()
 		if who < 0:
 			continue
 		match Shop.buy(Game.state, Game.items, stock[i], Game.state.officers[who]):
