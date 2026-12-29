@@ -8,13 +8,14 @@ const WORLD := "world"  # state.scene while on the city map
 var state: GameState
 var settings: Settings
 var store: SaveStore
+var settings_path := SETTINGS_PATH  # tests point it, and store, elsewhere
 var items: Dictionary
 var battle_dict := {}  # a loaded battle for the battle screen to restore; {} if none
 var pending_win := ""  # the scene after the battle is won
 
 func _init() -> void:
 	items = JSON.parse_string(FileAccess.get_file_as_string("res://data/items.json"))
-	settings = Settings.load_from(SETTINGS_PATH)
+	settings = Settings.load_from(settings_path)
 	store = SaveStore.new("user://")
 	new_game_state_only()
 
@@ -95,11 +96,11 @@ func iso_step() -> Vector2i:
 
 func set_speed(i: int) -> void:
 	settings.speed = i
-	settings.save(SETTINGS_PATH)
+	settings.save(settings_path)
 
 func toggle_sfx() -> void:
 	settings.sfx = not settings.sfx
-	settings.save(SETTINGS_PATH)
+	settings.save(settings_path)
 
 func _change(path: String) -> void:
 	get_tree().change_scene_to_file(path)

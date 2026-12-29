@@ -12,16 +12,38 @@ class ScriptErrors extends Logger:
 
 # A test still waiting after this many physics frames (20 s) fails, instead of hanging the run.
 const TIMEOUT_FRAMES := 1200
+const TEST_DIR := "user://test_tmp/"  # where Game saves while tests run
+
+# Before each test: Game starts afresh and writes only under TEST_DIR, whatever the last test left.
+func _isolate_game() -> void:
+	var game := root.get_node("Game")
+	game.store = SaveStore.new(TEST_DIR)
+	game.settings_path = TEST_DIR + "settings.json"
+	game.settings = Settings.new()
+	game.new_game_state_only()
+	for slot in 3:
+		DirAccess.remove_absolute(TEST_DIR + "save_%d.json" % slot)
 
 func _run(t: Object, test_name: String, done: Array) -> void:
 	await t.call(test_name)  # tests that play effects are coroutines
 	done.append(true)
+
+# The player's own files in user://, which no test may touch: name -> [contents, time].
+func _player_files() -> Dictionary:
+	var found := {}
+	for file in DirAccess.get_files_at("user://"):
+		if file.match("save_*.json") or file == "settings.json":
+			var path := "user://" + file
+			found[file] = [FileAccess.get_md5(path), FileAccess.get_modified_time(path)]
+	return found
 
 func _initialize() -> void:
 	var errors := ScriptErrors.new()
 	OS.add_logger(errors)
 	var total := 0
 	var failed := 0
+	var player_files := _player_files()
+	DirAccess.make_dir_recursive_absolute(TEST_DIR)
 	for file in DirAccess.get_files_at("res://tests"):
 		if not file.match("test_*.gd"):
 			continue
@@ -34,6 +56,7 @@ func _initialize() -> void:
 			var test_name: String = method.name
 			if not test_name.begins_with("test_"):
 				continue
+			_isolate_game()
 			errors.messages.clear()
 			var t = script.new()
 			if t.has_method("before_each"):
@@ -48,6 +71,10 @@ func _initialize() -> void:
 				t.failures.append("timed out after %d frames" % TIMEOUT_FRAMES)
 			total += 1
 			var problems: Array = t.failures + errors.messages
+			var now := _player_files()
+			if now != player_files:
+				problems.append("wrote the player's save or settings file in user://")
+				player_files = now
 			if not problems.is_empty():
 				failed += 1
 				for problem in problems:
