@@ -358,7 +358,7 @@ func _fade(steps: int, to_dark: bool) -> void:
 	faded.emit()
 
 func _apply_level() -> void:
-	_shade.material.set_shader_parameter("level", LEVELS[level])
+	_shade.material.set_shader_parameter("steps", level)
 	_shade.visible = level > 0
 
 func _follow(c: Vector2i) -> void:

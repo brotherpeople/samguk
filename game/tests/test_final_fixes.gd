@@ -134,7 +134,7 @@ func test_black_out_is_the_darkest_level():
 	fx.black_out()
 	eq(fx.level, Fx.LEVELS.size() - 1)
 	ok(fx._shade.visible)
-	eq(fx._shade.material.get_shader_parameter("level"), 0.0)
+	eq(fx._shade.material.get_shader_parameter("steps"), 3)
 	fx.free(); notice.free(); hud.free(); c.free(); m.free()
 
 func test_ui_arrows():
