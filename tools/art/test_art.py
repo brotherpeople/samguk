@@ -120,3 +120,23 @@ def test_arrows_in_ui():
         cut = sheet.crop((x, y, x + w, y + h))
         assert cut.getbbox()
         assert all(p[3] == 0 or p in allowed for p in cut.get_flattened_data())
+
+
+def test_dim_colours_only_pass_in_dim_files(tmp_path):
+    from palette import MIX, scaled
+    c = scaled(MIX["w"], 0.4) + (255,)
+    for name, bad in (("x_dim_a.png", 0), ("x.png", 1)):
+        Image.new("RGBA", (1, 1), c).save(tmp_path / name)
+    assert {p.name for p, *_ in check_palette.check(tmp_path)} == {"x.png"}
+
+
+def test_person_has_four_redrawn_directions():
+    import people
+    ims = [people.person("geunchogo", f, 0) for f in ("dr", "dl", "ur", "ul")]
+    assert all(im.size == (24, 32) for im in ims)
+    assert ims[1].tobytes() != ims[0].transpose(Image.FLIP_LEFT_RIGHT).tobytes()
+
+
+def test_face_size():
+    import faces
+    assert faces.face("geunchogo").size == (64, 80)

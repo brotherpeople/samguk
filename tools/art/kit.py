@@ -70,3 +70,42 @@ class Cv:
     def done(s, name="?"):
         b = s.im.getbbox(); assert b[0] >= 9 and b[1] >= 9 and b[2] <= 39 and b[3] <= 39, (name, [v-8 for v in b])
         return outline(s.im.crop((8, 8, 40, 40)))
+
+
+# 이야기 장면 그림(사람, 얼굴, 쿼터뷰, 대화창, 지도)이 함께 쓰는 크기 자유 도구
+def paint(im, rows, x0=0, y0=0, rm=None):
+    """글자 그림을 찍는다. '.'은 건너뛴다. rm으로 글자를 다른 색 글자로 바꾼다"""
+    px = im.load()
+    for y, r in enumerate(rows):
+        for x, c in enumerate(r):
+            c = (rm or {}).get(c, c)
+            if c != "." and 0 <= x0+x < im.width and 0 <= y0+y < im.height: px[x0+x, y0+y] = MIX[c] + (255,)
+
+def shade(im, shapes, cols, edge=None, reach=9):
+    """part()를 아무 크기 그림에 쓴다. shapes: ("p", 점들) 다각형, ("e", (x0, y0, x1, y1)) 타원.
+    빛은 왼쪽 위. cols는 밝은 면, 중간, 그늘의 세 색이고 사이는 바둑판으로 섞는다.
+    cols에 다섯 단계 목록을 주면 단계마다 한 글자(단색), 두 글자(바둑판), 네 글자(2×2 무늬)를 쓴다"""
+    if isinstance(cols, str): cols = [cols[0], cols[0] + cols[1], cols[1], cols[1] + cols[2], cols[2]]
+    W, H = im.size; k = Image.new("1", (W, H)); d = ImageDraw.Draw(k); g = k.load(); px = im.load()
+    for sh in shapes:
+        (d.polygon if sh[0] == "p" else d.ellipse)(sh[1], fill=1, outline=1)
+    on = lambda x, y: 0 <= x < W and 0 <= y < H and g[x, y]
+    for y in range(H):
+        for x in range(W):
+            if on(x, y):
+                up = next((i for i in range(1, reach) if not on(x-i//2, y-i)), reach); dn = next((i for i in range(1, reach) if not on(x+i//2, y+i)), reach)
+                t = up/(up+dn); band = cols[0 if t < .3 else 1 if t < .46 else 2 if t < .62 else 3 if t < .8 else 4]
+                i = (x+y+1) % 2 if len(band) == 2 else (y % 2)*2 + x % 2 if len(band) == 4 else 0
+                px[x, y] = MIX[band[i]] + (255,)
+            elif edge and px[x, y][3] and any(on(x+a, y+b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))): px[x, y] = MIX[edge] + (255,)
+
+def rim(im):
+    """outline()을 아무 크기 그림에: 그늘 쪽(오른쪽 아래)은 검정, 빛 쪽은 짙은 갈색"""
+    p = im.load(); o = im.copy(); q = o.load(); W, H = im.size
+    on = lambda x, y: 0 <= x < W and 0 <= y < H and p[x, y][3]
+    for y in range(H):
+        for x in range(W):
+            if not on(x, y):
+                if on(x-1, y) or on(x, y-1): q[x, y] = MIX["K"] + (255,)
+                elif on(x+1, y) or on(x, y+1): q[x, y] = MIX["B"] + (255,)
+    return o

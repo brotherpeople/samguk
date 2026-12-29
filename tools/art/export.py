@@ -4,9 +4,14 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+import faces
+import iso_art
 import nations
+import people
 import special
+import story_ui
 import units
+import world_art
 from palette import DIM, MIX, scaled
 from terrain import terrain
 
@@ -126,6 +131,22 @@ def preview(sheet):
     return out.resize((out.width * 4, out.height * 4), Image.Resampling.NEAREST)
 
 
+def story_preview():
+    """이야기 장면 시안을 4배로 늘린 한 장: 조형 4방향×2프레임과 얼굴, 마을 한 구석, 대화창, 한성 둘레 지도(밝은 것, 어두운 것)"""
+    out = Image.new("RGBA", (396, 582), MIX["l"] + (255,))
+    for i, (fc, f) in enumerate((fc, f) for fc in ("dr", "dl", "ur", "ul") for f in (0, 1)):
+        out.alpha_composite(people.person("geunchogo", fc, f), (4 + i * 28, 28))
+    king = faces.face("geunchogo")
+    out.alpha_composite(king, (236, 4))
+    out.alpha_composite(iso_art.corner(people.person("geunchogo", "dr", 0)), (30, 90))
+    box = story_ui.dialog_frame(336, 104)
+    box.alpha_composite(king, (14, 12))
+    out.alpha_composite(box, (30, 324))
+    out.alpha_composite(world_art.world(False), (4, 434))
+    out.alpha_composite(world_art.world(True), (200, 434))
+    return out.resize((out.width * 4, out.height * 4), Image.Resampling.NEAREST)
+
+
 def write_json(path, data):
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
 
@@ -145,6 +166,7 @@ def main():
     ui.save(ASSETS / "ui.png")
     write_json(ASSETS / "ui.json", layout)
     preview(sheet).save(ART / "preview_left.png")
+    story_preview().save(ART / "preview_story.png")
 
 
 if __name__ == "__main__":
