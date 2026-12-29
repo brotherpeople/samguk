@@ -34,6 +34,7 @@
 - 돈 단위는 G다. 처음 돈은 500G다.
 - 데이터 파일은 UTF-8, LF로 쓴다. 파이썬으로 쓸 때는 `newline=''` 또는 `newline="\n"`을 준다.
 - 테스트 명령. 지금 통과하는 수는 GDScript 104개, 파이썬 15개다.
+  - 새 `class_name`, PNG, wav를 더한 뒤에는 테스트 전에 반드시 `<godot> --headless --path game --import`를 먼저 돌린다. 하지 않으면 새 클래스와 그림이 로드되지 않는다.
   - GDScript: `<godot> --headless --path game -s res://tests/run_tests.gd`
   - 파이썬: `python -m pytest tools -q`
   - 장면 실행 확인: `<godot> --headless --path game --quit-after 300`
@@ -426,6 +427,7 @@ func test_settings_default_when_missing():
     - 부대마다 `Unit`의 모든 필드
   - `static func BattleState.from_dict(d: Dictionary, map_txt: String, rules_data: RulesData) -> BattleState`
 - 저장은 IDLE 상태에서만 부른다. 그때 `_moves`와 `_runner`는 비어 있으므로 남기지 않는다.
+- JSON을 거치면 64비트 정수가 바뀐다. `rng.state`와 `rng.seed`는 문자열로 남기고 `int()`로 되돌린다. JSON의 숫자는 float로 돌아오므로 정수 필드는 `int()`로, `flag_fallen`은 `Array[bool]`로 다시 만든다.
 
 - [ ] **Step 1: 실패하는 테스트를 쓴다**
 
@@ -466,10 +468,12 @@ func test_battle_round_trip():
       {"size": [W, H],
        "cities": {"hanseong": {"name": "한성", "pos": [x, y], "scene": "hanseong_town"}, ...},
        "roads": [{"a": "hanseong", "b": "chiyang", "points": [[x, y], ...]}],
-       "territories": [{"nation": "goguryeo", "kind": "enemy", "polygon": [[x, y], ...], "flag": [x, y]}, ...]}
+       "territories": [{"nation": "goguryeo", "kind": "enemy", "polygon": [[x, y], ...], "flag": [x, y]}, ...],
+       "flags": [{"nation": "goguryeo", "pos": [x, y]}]}
       ```
 
     - 지도 크기는 `[576, 768]`이다.
+    - `flags`에는 치양 곁의 고구려 깃발 하나를 둔다. 치양은 백제 땅 안에 두고, 고구려군이 들어와 있음을 이 깃발로 보인다(설계 9.1절).
     - 도시 여덟 곳과 위치는 설계 9.2절을 따른다. id는 hanseong(한성), chiyang(치양), sugok(수곡성), pyeongyang(평양), gungnae(국내성), chimmi(침미다례), geumgwan(금관), geumseong(금성)이다. 독산성은 넣지 않는다.
     - 자동 로드 `Game`은 테스트 실행기에서 `/root/Game`으로 접근한다(Task 11).
     - 치양의 `"scene"`은 `"chiyang_camp"`다.
@@ -586,7 +590,7 @@ def test_world_dark_matches_size():
     assert Image.open(ASSETS / "world.png").size == Image.open(ASSETS / "world_dark_.png").size == (576, 768)
 ```
 
-  `tools/sfx/test_make_sfx.py`의 매개변수 목록에 `"coin"`과 `"blocked"`를 더한다.
+  `tools/sfx/test_make_sfx.py`의 매개변수 목록에 `"coin"`과 `"blocked"`를 더한다. `test_art.py`에서 PNG 개수나 파일 목록을 고정해 검사하는 테스트가 있으면 새 파일을 넣어 고친다.
 - [ ] **Step 2: 실행해서 실패를 확인한다.**
 - [ ] **Step 3: 그린다.** 세 가지를 따른다.
   - 고증 기준: 설계 6.2절, 6.3절
@@ -605,7 +609,7 @@ def test_world_dark_matches_size():
 **Interfaces:**
 - 셰이더 유니폼
   - `level: float`를 `steps: int`로 바꾼다. 밝게부터 센 어두움 단계로, 0~3이다.
-  - `levels: float[4] = {1.0, 0.7, 0.4, 0.0}`
+  - 단계 표는 uniform이 아니라 셰이더 안의 상수로 둔다: `const float LEVELS[4] = float[](1.0, 0.7, 0.4, 0.0);`(uniform 배열에는 기본값을 줄 수 없다)
 - 각 화소의 처리
   1. 16색 × 밝기 3단계(1.0, 0.7, 0.4), 모두 48색 가운데 가장 가까운 색을 찾는다.
   2. 그 색의 바탕 색 `base`와 단계 `k`를 얻는다.
@@ -638,7 +642,9 @@ def test_world_dark_matches_size():
       - `state: GameState`, `settings: Settings`, `store: SaveStore`, `items: Dictionary`
       - `battle_dict: Dictionary`: 불러온 전투. 없으면 `{}`다.
     - `new_game()`
-    - `goto_scene(id: String)`: `state.scene = id`로 하고 `res://view/scene.tscn`으로 바꾼다.
+    - `new_game_state_only()`: 장면을 바꾸지 않고 `state`만 새로 만든다. 시험과 `new_game()`이 함께 쓴다.
+    - `goto_scene(id: String, cell = null)`: `state.scene = id`로 하고, `cell`(Vector2i)이 있으면 `state.player_cell`에 둔다. 그다음 `res://view/scene.tscn`으로 바꾼다. 장면은 `state.player_cell`이 `(-1, -1)`이 아니면 그 칸에, 아니면 장면 JSON의 `player.cell`에 주인공을 세운다. 장면 JSON을 처음 열 때는 `(-1, -1)`로 둔다(문의 `at`, 저장한 자리 복원).
+    - `pending_win: String`: `goto_battle`이 둔다. 전투가 읽는다.
     - `goto_world()`, `goto_battle(map: String, win: String)`, `goto_title()`
     - `save(slot, extra: Dictionary)`
       - `{"meta": {chapter, place, time}, "state": state.to_dict(), "battle": extra}`를 쓴다.
@@ -668,6 +674,8 @@ def test_world_dark_matches_size():
     - `signal icon_pressed(which: String)`: `"officers" | "items" | "map" | "func"`. items와 map은 0.4로 그리고 누를 수 없다.
     - 오른쪽 칸에는 얼굴, 이름, `"%d G" % gold`, 영토를 둔다.
     - 아래 띠는 세 칸(장 제목, 건물, 제목 글씨)이다. 좌표는 Global Constraints를 따른다.
+  - `FuncMenu`의 자리: 전투에서는 맵 창 왼쪽 위 (12, 44), 이야기 장면에서는 장면 창 왼쪽 위 (12, 12)에 세로로 연다(영걸전처럼 맵 왼쪽).
+  - `Fx` 나누기: 지금 `Fx.setup(battle, …)` 안에서만 소리 재생기와 페이드 셰이더가 생긴다. 그 부분을 `Fx.setup_screen()`으로 꺼내 `setup()`이 부르게 하고, 이야기 장면, 지도, 처음 화면은 `setup_screen()`만 부른다. 모든 새 장면은 열릴 때 `black_out()` 뒤 `fade(3, false)`로 밝아진다.
   - `title.gd`
     - 항목: 새로 시작, 불러오기, 게임 종료
     - 불러오기는 칸 목록을 연다.
@@ -696,6 +704,12 @@ func test_speed_steps():
 		g.settings.speed = i
 		eq(g.move_px(), [2, 4, 8][i]); eq(g.iso_step(), Iso.step_px(i))
 	g.settings.speed = keep
+
+func test_speed_is_kept():
+	var path := "user://test_settings.json"
+	var st := Settings.new(); st.speed = 2; st.sfx = false; st.save(path)
+	var back := Settings.load_from(path)
+	eq(back.speed, 2); ok(not back.sfx)
 
 func test_load_empty_slot_does_nothing():
 	var g = Engine.get_main_loop().root.get_node("Game")
@@ -769,7 +783,15 @@ func test_load_empty_slot_does_nothing():
   - 주민(`still: false`)은 `Wander`로 움직인다. 금지 칸은 문, 출구, 주인공이 가려는 칸이다.
   - 오른쪽 칸 「기능」 아이콘은 `FuncMenu.open(false)`, 「장수」 아이콘은 장수 목록을 연다. 장수 목록에는 이름, 장비 이름, 소모품 이름들을 보이고, 보기만 한다.
 
-- [ ] **Step 1: 실패하는 테스트를 쓴다.** `test_room.json`은 6×6 칸이다. 가운데에 항아리 하나, 문 하나, 돌아다니는 주민 하나를 두고, `script`는 `[{"cmd": "free"}]`다.
+- 덧붙임
+  - `actors() -> Array[ActorSprite]`: 주인공을 포함한 모든 인물
+  - `rng_seed: int`(기본 `randi()`): 주민의 `Wander`가 쓰는 난수 시드. 시험은 고정한다.
+  - `no_scene_change := false`, `last_goto: String`: 시험에서 장면을 바꾸지 않고 갈 곳만 남긴다.
+  - 걷다가 칸에 도착할 때마다 `Game.state.player_cell`을 고친다(저장용).
+  - 주인공이 말을 걸려고 인물을 누르면 그 순간 그 주민이 멈춘다(6.4절). 대화와 상점 중에는 모든 주민이 멈춘다(7.1절).
+  - `load_scene` 직후 대본의 첫 명령이 `free`면 `busy()`는 false다.
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.** 테스트 파일의 `before_each`에서 `Game.new_game_state_only()`를 부르고, `_view()`는 `rng_seed = 1`로 고정한다. 주민 구역은 테스트가 쓰는 칸(5,0), (0,5)와 겹치지 않게 둔다. `test_room.json`은 6×6 칸이다. 가운데에 항아리 하나, 문 하나, 돌아다니는 주민 하나를 두고, `script`는 `[{"cmd": "free"}]`다.
 
 ```gdscript
 extends "res://tests/t.gd"
@@ -817,7 +839,8 @@ func test_blocked_cell_and_busy_ignore_clicks():
 
 **Files:**
 - Create: `game/view/dialog_box.gd`
-- Modify: `game/view/scene_view.gd`, `game/tests/test_scene_view.gd`, `game/data/scenes/test_room.json`
+- Modify: `game/view/scene_view.gd`
+- Create: `game/tests/test_scene_talk.gd`, `game/data/scenes/test_talk.json`(Task 12의 `test_room.json`은 그대로 둔다)
 
 **Interfaces:**
 - Consumes: `ScriptRunner`, `DialogLayout`, `faces.json`, `story_ui.json`
@@ -849,7 +872,9 @@ func test_blocked_cell_and_busy_ignore_clicks():
     - `lines`를 차례로 하나씩 말한다. 끝나면 마지막 줄을 되풀이한다. 몇 번째인지는 장면을 떠나면 잊는다.
     - `shop`이 있으면 Task 14의 상점을 연다.
 
-- [ ] **Step 1: 실패하는 테스트를 쓴다.** `test_room.json`의 대본을 `[say(주민→주인공), open, free]`로 바꾸고 테스트를 더한다.
+- 말을 넘길 때마다 기존 결정음 `accept`을 낸다(12.2절).
+
+- [ ] **Step 1: 실패하는 테스트를 쓴다.** `test_talk.json`은 `test_room.json`과 같은 지도에 대본 `[say(villager→주인공), open ["hanseong","chiyang"], free]`, 서 있는 인물 `elder`(still: true), villager의 `lines: ["첫 말", "둘째 말"]`을 둔다. `_view()`는 Task 12와 같고 `"test_talk"`를 연다.
 
 ```gdscript
 func test_script_says_then_frees():
@@ -871,6 +896,14 @@ func test_talk_repeats_last_line():
 	for i in 3:
 		said.append(v.next_line(v.actor("villager")))
 	eq(said, ["첫 말", "둘째 말", "둘째 말"])
+	v.queue_free()
+
+func test_still_actor_never_moves():
+	var v := _view()
+	var at: Vector2i = v.actor("elder").cell
+	for i in 300:
+		await Engine.get_main_loop().physics_frame
+	eq(v.actor("elder").cell, at)
 	v.queue_free()
 ```
 
@@ -925,7 +958,7 @@ func test_buy_flow_and_back_to_list():
 	s.queue_free()
 ```
 
-  `Game.new_game_state_only()`는 장면을 바꾸지 않고 `state`만 새로 만든다. 시험과 처음 화면이 함께 쓴다. `ShopView.skip_talk()`는 떠 있는 대사를 끝까지 넘기고, `item_list_open() -> bool`은 품목 목록이 열려 있는지 알려 준다.
+  `Game.new_game_state_only()`는 Task 11에서 만든 것이다. `ShopView.skip_talk()`는 떠 있는 대사를 끝까지 넘기고, `item_list_open() -> bool`은 품목 목록이 열려 있는지 알려 준다.
 - [ ] **Step 2: 실행해서 실패를 확인한다.**
 - [ ] **Step 3: 만든다.** 상점이 열린 동안 `SceneView.busy()`는 true다.
 - [ ] **Step 4: 실행해서 통과를 확인한다.**
@@ -948,7 +981,9 @@ func test_buy_flow_and_back_to_list():
       - 적 영토만 이렇게 어둡게 그린다.
       - 깃발은 모든 영토에 그린다. 고구려 r, 신라 c, 가야 n이다.
     - 도시: 갈 수 있는 곳은 노란 테두리 성, 그 밖은 `cities_dim_.png` 성이다.
+    - 도시마다 성 그림 아래에 이름을 쓴다. 갈 수 있는 도시는 흰색 w, 갈 수 없는 도시는 w×0.4 색이다(적 영토의 0.7과 곱하지 않는다).
     - 마우스를 올리면 갈 수 있는 도시의 이름이 노랑 y로 바뀐다.
+    - `world.json`의 `flags`에 있는 깃발을 그린다(치양의 고구려 깃발).
     - 길은 가는 선이다. 색 h, 폭 1이다.
     - 주인공 조형(`people.png`의 geunchogo)이 `state.city`에 선다.
   - 동작
@@ -1023,6 +1058,8 @@ func test_closed_city_does_nothing_and_open_city_walks():
       - 이기면 결과 화면 뒤 클릭으로 `Game.goto_scene(win)`이다.
       - 지면 결과 화면 뒤 클릭으로 같은 전투를 처음부터 다시 연다. 돈과 물건은 그대로다.
       - `win`은 `Game.pending_win`에서 읽는다. 기본값은 `"chiyang_after"`다.
+    - 메뉴가 열린 동안은 새 상태 `State.MENU`로 둔다. 이때 턴 종료 키, 커서, 가장자리 밀기, 맵 클릭을 모두 받지 않는다. 닫히면 IDLE로 돌아간다.
+    - 결과 화면 문구의 「결정 키로 다시 시작」을 「클릭하면 계속」으로 바꾼다.
     - `UnitSprite.STEP` 상수 대신 `Game.move_px()`를 쓴다.
     - HUD의 얼굴 자리(`PORTRAIT`)에 그 부대의 `face` 그림을 64×80으로 그린다. 없으면 지금처럼 빈 상자다.
 
@@ -1051,7 +1088,30 @@ func test_chiyang_names_and_conditions():
 	eq(names.goguryeo_leader, "고국원왕"); eq(names.baekje_scholar, "고흥")
 	eq(d.victory, "고국원왕을 물리치거나 적을 모두 무찌른다")
 	eq(d.defeat, "근초고왕이 물러나거나 20턴이 지난다")
+
+func test_defeat_restarts_same_battle_and_keeps_items():
+	var g = Engine.get_main_loop().root.get_node("Game")
+	g.new_game_state_only(); g.state.gold = 123
+	var v = load("res://view/battle.tscn").instantiate()
+	v.no_scene_change = true
+	Engine.get_main_loop().root.add_child(v)
+	v.battle.result = -1
+	v.after_result()
+	eq(v.last_action, "restart"); eq(g.state.gold, 123)
+	v.battle.result = 1
+	v.after_result()
+	eq(v.last_action, "goto chiyang_after")
+	v.queue_free()
+
+func test_menu_locks_map_input():
+	var v = load("res://view/battle.tscn").instantiate()
+	Engine.get_main_loop().root.add_child(v)
+	v.state = v.State.MENU
+	ok(not v.cursor.active, "cursor locked while the menu is open")
+	v.queue_free()
 ```
+
+  `BattleView`에 `no_scene_change := false`, `last_action: String`, `after_result()`(결과 화면 뒤 클릭이 부르는 함수)를 둔다. `state` 설정자는 MENU일 때 `cursor.active = false`로 한다. 조건 창 다시 열기는 `FuncMenu`가 `"conditions"`를 돌려줄 때 `start_conditions()`를 부르는지로 확인한다(사용자 확인 목록).
 
 - [ ] **Step 2: 실행해서 실패를 확인한다.**
 - [ ] **Step 3: 만든다.** 기존 전투 테스트 104개가 계속 통과해야 한다. 이름을 「고구려 대장」으로 검사하는 테스트가 있으면 새 이름으로 맞춘다.
@@ -1078,6 +1138,7 @@ func test_chiyang_names_and_conditions():
     2. 「산 물건의 효과는 다음 시제품에서」
     3. 크레딧은 이 문구를 그대로 쓴다: `"HBIOS-SYS © 2022-2024 Lee Minseo, SIL Open Font License 1.1\nIBM EGA 8x14 글자 © 2015-2020 VileR (int10h.org), CC BY-SA 4.0, creativecommons.org/licenses/by-sa/4.0"`
 - 대사가 지킬 것. 설계 4절과 11절을 따르고, 문장은 새로 쓴다.
+  - 「근초고왕」, 「고국원왕」은 죽은 뒤의 시호다. 이름표에는 쓰되(백제편 인물 4.1절), 인물의 말 속에서는 「대왕」, 「고구려 왕」으로 부른다.
   - 궁 장면
     - 첫 대사들에서 서로 호칭(태자, 장군, 박사)을 한 번씩 부른다.
     - 근구수가 선봉을 맡는다.
@@ -1141,12 +1202,31 @@ func test_chain_reaches_battle():
 	eq(_scene("chiyang_camp").script[-1], {"cmd": "battle", "map": "chiyang", "win": "chiyang_after"})
 	ok(_scene("ending").script.any(func(c): return c.cmd == "narrate" and "SIL Open Font License 1.1" in c.text))
 
+func test_auto_run_every_scripted_scene():
+	# 설계 13.3: 대본을 자동으로 넘겨 끝까지 오류 없이 가는지
+	var expect := {"prologue": "hanseong_palace", "hanseong_palace": "hanseong_town",
+		"chiyang_camp": "battle chiyang", "chiyang_after": "ending", "ending": "title"}
+	for id in expect:
+		Game.new_game_state_only()
+		var v: SceneView = load("res://view/scene.tscn").instantiate()
+		v.no_scene_change = true
+		Engine.get_main_loop().root.add_child(v)
+		v.load_scene(id)
+		var frames := 0
+		while v.last_goto == "" and frames < 3000:
+			v.dialog.next()
+			await Engine.get_main_loop().physics_frame
+			frames += 1
+		eq(v.last_goto, expect[id], id)
+		v.queue_free()
+
 func test_merchant_avoids_anachronism():
 	for a in _scene("hanseong_town").actors + _scene("hanseong_shop").actors:
 		for line in a.get("lines", []):
 			ok(not ("사신" in line or "동진" in line), line)
 ```
 
+  `last_goto`는 `goto`이면 장면 id, `battle`이면 `"battle <map>"`, `title`이면 `"title"`이다(Task 12의 `no_scene_change`).
   `static func SceneView.grid_for(d: Dictionary) -> SceneGrid`는 Task 12에서 장면 읽기에 쓰는 함수를 정적 함수로 꺼낸 것이다. 소품 발자국까지 넣는다. 이 Task에서 꺼낸다.
 - [ ] **Step 2: 실행해서 실패를 확인한다.**
 - [ ] **Step 3: 장면 일곱 개와 대사를 쓴다.** 백제편 인물 문서는 설계 15절의 두 곳만 고친다.
