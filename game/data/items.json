@@ -1,0 +1,19 @@
+{
+  "equipment": {
+    "hwandu": {"name": "환두대도", "effect": "공격 5%"},
+    "gangcheol": {"name": "강철창", "effect": "공격 5%"},
+    "cheolgap": {"name": "철갑", "effect": "방어 5%"},
+    "jukgan": {"name": "죽간", "effect": "격려 범위 +1"}
+  },
+  "consumables": {
+    "yakcho": {"name": "약초", "effect": "병력+300", "price": 50},
+    "tangyak": {"name": "탕약", "effect": "병력+800", "price": 150},
+    "takju": {"name": "탁주", "effect": "사기+20", "price": 80}
+  },
+  "start": {
+    "gold": 500,
+    "officers": ["geunchogo", "geungusu", "makgohae", "goheung"],
+    "equip": {"geunchogo": "hwandu", "geungusu": "gangcheol", "makgohae": "cheolgap", "goheung": "jukgan"}
+  },
+  "shops": {"hanseong": ["yakcho", "tangyak", "takju"]}
+}

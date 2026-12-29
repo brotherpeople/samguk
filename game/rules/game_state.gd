@@ -1,0 +1,60 @@
+class_name GameState
+extends RefCounted
+
+# What survives a scene change and goes into a save slot.
+
+const BAG_SIZE := 4
+const KEYS := ["gold", "officers", "equip", "bag", "scene", "player_cell", "city", "open_cities",
+		"chapter", "place"]
+
+var gold: int
+var officers: Array[String] = []
+var equip := {}  # officer id -> equipment id
+var bag := {}  # officer id -> Array[String] of consumable ids
+var scene: String
+var player_cell := Vector2i(-1, -1)  # (-1, -1): the scene's default
+var city: String
+var open_cities: Array[String] = []
+var chapter: String
+var place: String
+
+static func new_game(items: Dictionary) -> GameState:
+	var state := GameState.new()
+	state.gold = int(items.start.gold)
+	state.officers.assign(items.start.officers)
+	state.equip = items.start.equip.duplicate()
+	for officer in state.officers:
+		var empty: Array[String] = []
+		state.bag[officer] = empty
+	state.scene = "prologue"
+	state.city = "hanseong"
+	state.chapter = "제3장 치양"
+	state.place = "한성"
+	return state
+
+func to_dict() -> Dictionary:
+	return {
+		"gold": gold, "officers": officers.duplicate(), "equip": equip.duplicate(),
+		"bag": bag.duplicate(true), "scene": scene, "player_cell": [player_cell.x, player_cell.y],
+		"city": city, "open_cities": open_cities.duplicate(), "chapter": chapter, "place": place,
+	}
+
+# null if a key is missing. Numbers may be floats, as parsed from JSON.
+static func from_dict(d: Dictionary) -> GameState:
+	if not d.has_all(KEYS):
+		return null
+	var state := GameState.new()
+	state.gold = int(d.gold)
+	state.officers.assign(d.officers)
+	state.equip = d.equip.duplicate()
+	for officer in d.bag:
+		var carried: Array[String] = []
+		carried.assign(d.bag[officer])
+		state.bag[officer] = carried
+	state.scene = d.scene
+	state.player_cell = Vector2i(int(d.player_cell[0]), int(d.player_cell[1]))
+	state.city = d.city
+	state.open_cities.assign(d.open_cities)
+	state.chapter = d.chapter
+	state.place = d.place
+	return state
