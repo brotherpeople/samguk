@@ -122,7 +122,10 @@ func setup(battle: BattleState, map_view: MapView, cursor: Cursor, hud: Hud, spr
 	_sync_shown()
 	hud.shown_troops = _troops
 	hud.shown_morale = _morale
+	setup_screen()
 
+# The fade and the sound players alone, for screens without a battle.
+func setup_screen() -> void:
 	var material := ShaderMaterial.new()
 	material.shader = SHADER
 	var colors := PackedVector3Array()

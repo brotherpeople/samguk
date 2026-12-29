@@ -1,0 +1,92 @@
+class_name FrameUi
+extends Node2D
+
+# The frame of a story screen: the border around the scene window, the right panel and the bottom
+# band.
+
+signal icon_pressed(which: String)  # "officers" | "items" | "map" | "func"
+
+const WINDOW := Rect2(8, 8, 448, 352)
+const PANEL := Rect2(464, 4, 172, 356)
+const BAND := Rect2(4, 364, 632, 32)
+const BAND_CELLS: Array[Rect2] = [Rect2(4, 364, 184, 32), Rect2(188, 364, 184, 32),
+		Rect2(372, 364, 264, 32)]  # chapter, building, game title
+const ICONS: Array[String] = ["officers", "items", "map", "func"]
+const OFF: Array[String] = ["items", "map"]  # not made yet
+const ICON_SIZE := 32
+const FACE_SIZE := Vector2(64, 80)
+const SHEET := preload("res://assets/story/story_ui.png")
+const FACES := preload("res://assets/story/faces.png")
+
+var _info := {}
+var _window := Hud.window_style()
+var _rects: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/story_ui.json"))
+var _faces: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/faces.json"))
+
+func _init() -> void:
+	z_index = 100  # above the scene
+
+static func icon_rect(i: int) -> Rect2:
+	return Rect2(480 + i * (ICON_SIZE + 4), 320, ICON_SIZE, ICON_SIZE)
+
+# The icon that can be pressed at a screen position, or "".
+static func icon_at(pos: Vector2) -> String:
+	for i in ICONS.size():
+		if icon_rect(i).has_point(pos) and not ICONS[i] in OFF:
+			return ICONS[i]
+	return ""
+
+func show_info(face: String, hero: String, gold: int, place: String, chapter: String,
+		building: String) -> void:
+	_info = {"face": face, "name": hero, "gold": gold, "place": place, "chapter": chapter,
+			"building": building}
+	queue_redraw()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	var which := icon_at(event.position)
+	if which != "":
+		get_viewport().set_input_as_handled()
+		icon_pressed.emit(which)
+
+func _draw() -> void:
+	_draw_surround()
+	draw_style_box(_window, PANEL)
+	for i in ICONS.size():
+		var shade := Color(0.4, 0.4, 0.4) if ICONS[i] in OFF else Color.WHITE
+		draw_texture_rect_region(SHEET, icon_rect(i), _sheet("icon_" + ICONS[i]), shade)
+	for cell in BAND_CELLS:
+		draw_style_box(_window, cell)
+	var title := _sheet("title")
+	var at := (BAND_CELLS[2].get_center() - title.size / 2).floor()
+	draw_texture_rect_region(SHEET, Rect2(at, title.size), title)
+	if _info.is_empty():
+		return
+	var face := Rect2(Vector2(PANEL.get_center().x - FACE_SIZE.x / 2, 16), FACE_SIZE)
+	if _faces.has(_info.face):
+		draw_texture_rect_region(FACES, face,
+				Rect2(Vector2(_faces[_info.face] * FACE_SIZE.x, 0), FACE_SIZE))
+	_centred(PANEL, 104, _info.name, Hud.Y)
+	_centred(PANEL, 128, "%d G" % _info.gold, Hud.W)
+	_centred(PANEL, 148, "영토 " + _info.place, Hud.W)
+	_centred(BAND_CELLS[0], 372, _info.chapter, Hud.Y)
+	_centred(BAND_CELLS[1], 372, _info.building, Hud.W)
+
+# Fills everything around the scene window and frames it, as the battle does around its map.
+func _draw_surround() -> void:
+	var frame := WINDOW.grow(2)
+	draw_rect(Rect2(0, 0, 640, frame.position.y), Hud.DARK_RED)
+	draw_rect(Rect2(0, frame.end.y, 640, 400 - frame.end.y), Hud.DARK_RED)
+	draw_rect(Rect2(0, frame.position.y, frame.position.x, frame.size.y), Hud.DARK_RED)
+	draw_rect(Rect2(frame.end.x, frame.position.y, 640 - frame.end.x, frame.size.y), Hud.DARK_RED)
+	draw_rect(frame.grow(-0.5), Hud.K, false, 1.0)
+	draw_rect(WINDOW.grow(0.5), Hud.Y, false, 1.0)
+
+func _centred(area: Rect2, y: int, line: String, color: Color) -> void:
+	var width := Hud.FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.FONT_SIZE).x
+	Hud.text(self, Vector2(floorf(area.get_center().x - width / 2), y), line, color)
+
+func _sheet(key: String) -> Rect2:
+	var r: Array = _rects[key]
+	return Rect2(r[0], r[1], r[2], r[3])

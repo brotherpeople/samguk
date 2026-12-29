@@ -1,0 +1,104 @@
+extends Node
+
+# Autoload "Game": what lives across scenes, the save slots and the scene changes.
+
+const SETTINGS_PATH := "user://settings.json"
+const WORLD := "world"  # state.scene while on the city map
+
+var state: GameState
+var settings: Settings
+var store: SaveStore
+var items: Dictionary
+var battle_dict := {}  # a loaded battle for the battle screen to restore; {} if none
+var pending_win := ""  # the scene after the battle is won
+
+func _init() -> void:
+	items = JSON.parse_string(FileAccess.get_file_as_string("res://data/items.json"))
+	settings = Settings.load_from(SETTINGS_PATH)
+	store = SaveStore.new("user://")
+	new_game_state_only()
+
+func new_game() -> void:
+	new_game_state_only()
+	goto_scene(state.scene)
+
+func new_game_state_only() -> void:
+	state = GameState.new_game(items)
+	battle_dict = {}
+	pending_win = ""
+
+# Without a cell the hero stands where the scene's data puts them.
+func goto_scene(id: String, cell = null) -> void:
+	state.scene = id
+	state.player_cell = Vector2i(-1, -1) if cell == null else cell
+	_change("res://view/scene.tscn")
+
+func goto_world() -> void:
+	state.scene = WORLD
+	_change("res://view/world.tscn")
+
+func goto_battle(_map: String, win: String) -> void:  # there is one map so far
+	pending_win = win
+	_change("res://view/battle.tscn")
+
+func goto_title() -> void:
+	_change("res://view/title.tscn")
+
+# battle is {} in a story scene, or {map, win, state} in a battle.
+func save(slot: int, battle: Dictionary) -> void:
+	var time := Time.get_datetime_string_from_system(false, true).left(16)  # to the minute
+	store.write(slot, {"meta": {"chapter": state.chapter, "place": state.place, "time": time},
+			"state": state.to_dict(), "battle": battle})
+
+# Takes a slot's state without changing the scene. False, changing nothing, for an empty or
+# broken slot.
+func read_slot(slot: int) -> bool:
+	var data := store.read(slot)
+	var saved = data.get("state")
+	var battle = data.get("battle")
+	if not saved is Dictionary or not battle is Dictionary:
+		return false
+	var loaded := GameState.from_dict(saved)
+	if loaded == null:
+		return false
+	if not battle.is_empty() and not (battle.get("map") is String and battle.get("win") is String
+			and BattleState.valid_dict(battle.get("state"))):
+		return false
+	state = loaded
+	battle_dict = battle
+	return true
+
+func load_slot(slot: int) -> bool:
+	if not read_slot(slot):
+		return false
+	if not battle_dict.is_empty():
+		goto_battle(battle_dict.map, battle_dict.win)
+	elif state.scene == WORLD:
+		goto_world()
+	else:
+		goto_scene(state.scene, state.player_cell)
+	return true
+
+func slot_lines() -> Array[String]:
+	var lines: Array[String] = []
+	for slot in 3:
+		lines.append("%d. %s" % [slot + 1, store.summary(slot)])
+	return lines
+
+# Pixels per frame on the city map and in battle.
+func move_px() -> int:
+	return [2, 4, 8][settings.speed]
+
+func iso_step() -> Vector2i:
+	return Iso.step_px(settings.speed)
+
+func set_speed(i: int) -> void:
+	settings.speed = i
+	settings.save(SETTINGS_PATH)
+
+func toggle_sfx() -> void:
+	settings.sfx = not settings.sfx
+	settings.save(SETTINGS_PATH)
+
+func _change(path: String) -> void:
+	get_tree().change_scene_to_file(path)

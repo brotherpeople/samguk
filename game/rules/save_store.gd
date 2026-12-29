@@ -31,5 +31,15 @@ static func read_json(path: String) -> Dictionary:
 		return {}
 	return json.data
 
+# Value checks for data read from a file, whose types are not to be trusted.
+static func is_number(value) -> bool:
+	return value is float or value is int
+
+static func is_cell(value) -> bool:
+	return value is Array and value.size() == 2 and is_number(value[0]) and is_number(value[1])
+
+static func is_strings(value) -> bool:
+	return value is Array and value.all(func(x): return x is String)
+
 func _path(slot: int) -> String:
 	return _dir.path_join("save_%d.json" % slot)

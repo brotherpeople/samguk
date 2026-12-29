@@ -58,7 +58,30 @@ func to_dict() -> Dictionary:
 	return {"turn": turn, "phase": phase, "result": result, "flag_fallen": flag_fallen.duplicate(),
 			"rng_seed": str(rng.seed), "rng_state": str(rng.state), "units": saved_units}
 
+# Whether d has all that from_dict reads, in the right types.
+static func valid_dict(d) -> bool:
+	if not d is Dictionary:
+		return false
+	for key in ["turn", "phase", "result"]:
+		if not SaveStore.is_number(d.get(key)):
+			return false
+	var fallen = d.get("flag_fallen")
+	if not (fallen is Array and fallen.size() == 2 and fallen.all(func(x): return x is bool)):
+		return false
+	if not (d.get("rng_seed") is String and d.get("rng_state") is String and d.get("units") is Array):
+		return false
+	for entry in d.units:
+		if not (entry is Dictionary and SaveStore.is_cell(entry.get("cell"))
+				and _TEXT_FIELDS.all(func(k): return entry.get(k) is String)
+				and _INT_FIELDS.all(func(k): return SaveStore.is_number(entry.get(k)))
+				and _BOOL_FIELDS.all(func(k): return entry.get(k) is bool)):
+			return false
+	return true
+
+# null unless valid_dict(d).
 static func from_dict(d: Dictionary, map_txt: String, rules_data: RulesData) -> BattleState:
+	if not valid_dict(d):
+		return null
 	var s := BattleState.new()
 	s.rules = rules_data
 	s.map = BattleMap.from_text(map_txt, rules_data)

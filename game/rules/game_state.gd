@@ -39,9 +39,9 @@ func to_dict() -> Dictionary:
 		"city": city, "open_cities": open_cities.duplicate(), "chapter": chapter, "place": place,
 	}
 
-# null if a key is missing. Numbers may be floats, as parsed from JSON.
+# null if a key is missing or a value has the wrong type. Numbers may be floats, as parsed from JSON.
 static func from_dict(d: Dictionary) -> GameState:
-	if not d.has_all(KEYS):
+	if not d.has_all(KEYS) or not _valid(d):
 		return null
 	var state := GameState.new()
 	state.gold = int(d.gold)
@@ -58,3 +58,13 @@ static func from_dict(d: Dictionary) -> GameState:
 	state.chapter = d.chapter
 	state.place = d.place
 	return state
+
+static func _valid(d: Dictionary) -> bool:
+	if not (SaveStore.is_number(d.gold) and SaveStore.is_cell(d.player_cell)
+			and SaveStore.is_strings(d.officers) and SaveStore.is_strings(d.open_cities)
+			and d.equip is Dictionary and d.bag is Dictionary and d.bag.has_all(d.officers)):
+		return false
+	for key in ["scene", "city", "chapter", "place"]:
+		if not d[key] is String:
+			return false
+	return d.equip.values().all(func(x): return x is String) and d.bag.values().all(SaveStore.is_strings)
