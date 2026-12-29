@@ -316,3 +316,18 @@ def test_story_art_is_deterministic_and_committed(tmp_path):
     files = ["props", "tiles", "people", "faces", "story_ui", "art_chiyang", "world"]
     saved = hashlib.sha256(b"".join(load(f"story/{n}.png").tobytes() for n in files)).hexdigest()
     assert runs.pop().strip() == saved
+
+
+def test_faces_have_no_enclosed_holes():
+    """얼굴 칸의 테두리에서 투명을 채워 나가면 안쪽에 남는 투명 픽셀이 없다(대화창 바탕이 구멍으로 비치지 않는다)"""
+    index = story_json("faces")
+    sheet = load("story/faces.png")
+    for name, i in index.items():
+        cut = sheet.crop((i * 64, 0, i * 64 + 64, 80)); px = cut.load()
+        clear = {(x, y) for y in range(80) for x in range(64) if px[x, y][3] == 0}
+        todo = [p for p in clear if p[0] in (0, 63) or p[1] in (0, 79)]; seen = set(todo)
+        while todo:
+            x, y = todo.pop()
+            for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if q in clear and q not in seen: seen.add(q); todo.append(q)
+        assert clear == seen, (name, sorted(clear - seen))

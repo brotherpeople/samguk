@@ -124,8 +124,6 @@ EYES = {
             ".bBKKKKKBb....BKKKBb..", "..BwKKKwb.....BwKKb...", ".b.bbbbb.b....bbbbb.b.", "...b..b........b..b..."],
     "narrow": ["..BKKKKKB.....BKKKB...", "......................", "......................",
                "..BBKKKKB.....BKKKB...", "...BwKKwb.....BKKb....", "....bbbb......bbb....."],
-    "closed": ["..BKKKKB......BKKKB...", "......................", "......................",
-               "......................", "..BKKKKKB.....BKKKB...", "...bbbbb.......bbb...."],
     "worried": [".....BKKKB...BKKB.....", "..BKKKB.......KKKB....", "......................",
                 "..BKKKKKB.....BKKKB...", "..BwKKwwB....BwKKB....", "...bbbbb......bbbb...."],
     "smile": ["..BKKKKKB.....BKKKB...", "......................", "......................",
@@ -136,8 +134,6 @@ EYES = {
              "..BKKKKKKB....BKKKKB..", "..bBwKKwbB....bBKKbB..", "...bbbbbb.....bbbbb..."],
     "lady": ["...bBKKBb.....bBKb....", "......................", "......................",
              "..KKKKKKB....KKKKKB...", "..BwKKKwB.....BwKKB...", "...bbbbb......bbbb...."],
-    "woman": ["...BKKKKB.....BKKB....", "......................", "......................",
-              ".KKKKKKKB....KKKKB....", "..BwKKwwB....BwKKB....", "...bbbbb......bbb....."],
     "heavy": [".BKKKKKKKB....BKKKKKB.", ".KB......B....K.....B.", "......................",
               ".BKKKKKKKB....BKKKKB..", "..bBwKKwbb....bBKKb...", "..bbbbbbb.....bbbbb..."],
     "stern": [".BBKKKKKB.....BKKKKB..", "BKKKKKKKKB...BKKKKKKK.", "......................",
@@ -151,7 +147,6 @@ NOSE = {
     "tiny": ["s..", "sb.", "bB."],
     "button": ["s...", "sb..", ".sb.", "bsbB", ".BB."],
     "big": KING_NOSE,
-    "small": ["s...", "sb..", "sb..", ".sb.", ".ssb", "bssbB", ".BbB."],
     "long": ["s....", "sb...", "sb...", "sb...", ".sb..", ".sb..", ".ssb.", "bsssbB", ".BbbB."],
     "round": ["ss....", "ssb...", "ssb...", ".ssb..", "sssssb", "ssssssb", "bsssbbB", ".BbbbB."],
 }
@@ -246,14 +241,14 @@ def clothes(im, L):
         shade(im, [("p", [(14, 70), (50, 67), (51, 75), (15, 78)])], "whh", "K")
         for x in range(20, 46, 4): d.line((x, 70 - (x - 14) // 12, x, 75 - (x - 14) // 12), fill=MIX["H"] + (255,))
         for x0, y0 in ((12, 69), (50, 66)): fill(im, [(x0, y0), (x0 + 3, y0), (x0 + 3, y0 + 10), (x0, y0 + 10)], "b")
-        d.line((44, 56, 54, 68), fill=MIX["b"] + (255,), width=2); d.line((54, 68, 56, 71), fill=MIX["K"] + (255,), width=2)
+        d.line((46, 60, 54, 68), fill=MIX["b"] + (255,), width=2); d.line((54, 68, 56, 71), fill=MIX["K"] + (255,), width=2)
     if L.get("cape"): paint(im, ["yy.", "yyy", ".yb", "..b"], 29, 67)  # 망토 끈 매듭
 
 
 def headgear(im, L):
     kind = L["head"]; hair = L.get("hair", "K"); lit, mid, dk = {"w": "whH", "h": "hHK", "K": "HKK", "H": "hHK"}[hair]
     d = ImageDraw.Draw(im)
-    if kind in ("crown", "cap", "gauze", "band", "bun", "tufts", "white_crown", "feather", "wrap", "leather"):  # 옆머리
+    if kind in ("crown", "cap", "gauze", "band", "tufts", "white_crown", "feather", "wrap", "leather"):  # 옆머리
         shade(im, [("p", [(21, 27), (27, 27), (26, 31), (24, 35), (22, 32)])], lit + mid + dk if hair != "K" else "HKK", "K")
     if kind == "crown":
         shade(im, [("p", [(21, 28), (21, 15), (25, 8), (32, 5), (40, 6), (45, 11), (47, 18), (47, 28)])], ["H", "HK", "K", "K", "K"], "K", reach=6)
@@ -278,9 +273,9 @@ def headgear(im, L):
         fill(im, [(19, 27), (49, 26), (49, 30), (19, 31)], "K"); d.line((20, 27, 48, 26), fill=MIX["h"] + (255,))
         shade(im, [("p", [(30, 7), (33, 0), (37, 1), (38, 8)])], L.get("plume", "yyb"), "K")
     elif kind == "feather":  # 고구려: 꼭대기가 뾰족한 절풍에 새 깃 둘
-        for x0 in (27, 41):
-            shade(im, [("p", [(x0, 18), (x0 - 4, 0), (x0 - 1, 1), (x0 + 2, 17)])], "whH", "K")
         shade(im, [("p", [(21, 29), (23, 18), (34, 6), (45, 18), (47, 29)])], "rRR", "K", reach=8)
+        for x0 in (27, 41):  # 깃은 관 앞에 꽂혀 밑동이 관 안에 든다
+            shade(im, [("p", [(x0, 20), (x0 - 4, 0), (x0 - 1, 1), (x0 + 2, 19)])], "whH", "K")
         fill(im, [(20, 25), (48, 24), (48, 29), (20, 30)], "R"); d.line((20, 25, 48, 24), fill=MIX["y"] + (255,))
     elif kind == "hood":  # 사관의 두건: 머리를 감싸고 뒤로 자락이 늘어진 짙은 천. 얼굴과 턱은 드러난다
         shade(im, [("p", [(15, 50), (16, 34), (20, 27), (25, 29), (25, 46), (20, 54)])], "nNN", "K", reach=10)
@@ -290,12 +285,12 @@ def headgear(im, L):
     elif kind == "bound":  # 여자: 가운데 가르마, 관자놀이로 둥글게 내린 머리, 뒤통수 아래에 묶은 쪽과 비녀
         shade(im, [("e", (10, 30, 24, 43))], ["H", "HK", "K", "K", "K"], "K")
         shade(im, [("p", [(18, 34), (22, 30), (25, 31), (25, 50), (21, 48)])], "HKK", "K")  # 귀 뒤로 흘러내린 머리
-        shade(im, [("p", [(22, 38), (21, 24), (24, 16), (31, 12), (38, 12), (44, 15), (47, 21), (48, 30), (45, 27), (40, 25), (35, 24), (30, 25), (26, 28), (24, 33)])], ["H", "HK", "K", "K", "K"], "K", reach=8)
+        shade(im, [("p", [(22, 38), (21, 24), (24, 16), (31, 12), (38, 12), (44, 15), (47, 21), (48, 33), (45, 29), (40, 27), (35, 26), (30, 27), (26, 30), (24, 34)])], ["H", "HK", "K", "K", "K"], "K", reach=8)
         d.line((35, 13, 34, 23), fill=MIX["b"] + (255,))  # 가르마
         for a, b in (((31, 15), (26, 26)), ((40, 15), (45, 24))): d.line((a, b), fill=MIX["H"] + (255,))
         d.line((7, 34, 22, 38), fill=MIX["y"] + (255,)); paint(im, ["yw", "yy"], 5, 33)  # 비녀
         paint(im, ["r", "r", "r"], 15, 42)  # 댕기
-    elif kind in ("band", "tufts", "bun", "wrap", "leather"):
+    elif kind in ("band", "tufts", "wrap", "leather"):
         # 머리카락 덩이
         top = [(21, 29), (21, 20), (25, 13), (32, 10), (40, 11), (45, 15), (47, 22), (47, 29)]
         shade(im, [("p", top)], ["H", "HK", "K", "K", "K"] if hair == "K" else [lit, lit + mid, mid, mid + dk, dk], "K", reach=8)
@@ -307,11 +302,6 @@ def headgear(im, L):
         elif kind == "tufts":  # 아이: 양쪽에 동그랗게 묶은 머리
             for x0 in (21, 37): shade(im, [("e", (x0, 6, x0 + 10, 16))], ["H", "HK", "K", "K", "K"], "K")
             paint(im, ["rr", "rr"], 26, 15); paint(im, ["rr", "rr"], 37, 14)
-        elif kind == "bun":  # 가운데 가르마, 뒤로 쪽 찐 머리와 비녀
-            shade(im, [("e", (12, 18, 24, 30))], ["H", "HK", "K", "K", "K"], "K")
-            d.line((10, 22, 25, 25), fill=MIX["y"] + (255,)); paint(im, ["yw"], 9, 21)
-            d.line((34, 11, 30, 27), fill=MIX["H"] + (255,))
-            fill(im, [(42, 26), (47, 24), (47, 36), (45, 32)], "K")  # 귀밑으로 흘러내린 머리
         elif kind == "wrap":  # 상인: 머리를 감싼 누런 천, 뒤로 맨 매듭
             shade(im, [("p", [(20, 29), (20, 17), (25, 10), (33, 7), (42, 9), (47, 16), (48, 29)])], "ysb", "K", reach=8)
             for y in (14, 19, 24): d.line((22, y + 2, 47, y), fill=MIX["b"] + (255,))
@@ -361,13 +351,13 @@ def build(L):
     if L["eyes"] != "child": paint(im, ["bbbbbbb......bbbb"], ex + 1, ey + 2)  # 눈두덩 그늘
     eyes = EYES[L["eyes"]]
     paint(im, [r.replace("h", "h" if L.get("hair") in ("w", "h") else "K").replace("H", "H" if L.get("hair") in ("w", "h") else "K") for r in eyes], ex, ey)
-    nose = NOSE[L["nose"]]; paint(im, nose, 36 + L.get("ex", 0) // 2, (36 if L["jaw"] != "child" else 41) + L.get("ny", 0))
+    nose = NOSE[L["nose"]]; paint(im, nose, 36 + L.get("ex", 0) // 2, (36 if L["jaw"] != "child" else 41))
     cheek = L.get("cheek")
     if cheek == "gaunt": paint(im, ["b...", "b...", ".b..", ".b.."], 28, 41); paint(im, ["b", "b", "b"], 44, 40)  # 홀쭉한 볼
     elif cheek == "ruddy": paint(im, ["r.r", ".r."], 27, 41); paint(im, ["r.", ".r"], 43, 41)  # 불그레한 볼
     elif cheek == "child": paint(im, ["r.r.", ".r.r"], 26, 45); paint(im, ["r.", ".r"], 44, 45)
     if L.get("scar"): ImageDraw.Draw(im).line((27, 37, 32, 46), fill=MIX["B"] + (255,)); ImageDraw.Draw(im).line((28, 37, 33, 46), fill=MIX["b"] + (255,))
-    if "mouth" in L: paint(im, MOUTH[L["mouth"]], 23, (46 if L["jaw"] != "child" else 48) + L.get("my", 0))
+    if "mouth" in L: paint(im, MOUTH[L["mouth"]], 23, (46 if L["jaw"] != "child" else 48))
     if "beard" in L: beard(im, L["beard"], {"H": "h"}.get(L.get("hair", "K"), L.get("hair", "K")) if L["beard"] == "long" else "K")
     return rim(im)
 
