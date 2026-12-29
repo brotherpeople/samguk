@@ -61,8 +61,9 @@ func read_slot(slot: int) -> bool:
 	var loaded := GameState.from_dict(saved)
 	if loaded == null:
 		return false
-	if not battle.is_empty() and not (battle.get("map") is String and battle.get("win") is String
-			and BattleState.valid_dict(battle.get("state"))):
+	if not battle.is_empty() and not (battle.get("map") == "chiyang" and battle.get("win") is String
+			and BattleState.valid_dict(battle.get("state")) and BattleState.known_units(battle.state,
+					FileAccess.get_file_as_string("res://data/maps/chiyang.json"))):
 		return false
 	state = loaded
 	battle_dict = battle

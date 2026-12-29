@@ -30,7 +30,7 @@ static func load_battle(map_txt: String, battle_json: String, rules_data: RulesD
 	s.rng.seed = seed_value
 	for entry: Dictionary in JSON.parse_string(battle_json).units:
 		var u := Unit.new()
-		for key in ["id", "name", "nation", "cls"]:
+		for key in _TEXT_FIELDS:
 			u.set(key, entry[key])
 		for key in ["side", "might", "lead", "level", "troops"]:
 			u.set(key, int(entry[key]))
@@ -77,6 +77,11 @@ static func valid_dict(d) -> bool:
 				and _BOOL_FIELDS.all(func(k): return entry.get(k) is bool)):
 			return false
 	return true
+
+# Whether every unit of d, which is valid_dict, is one of the battle's.
+static func known_units(d: Dictionary, battle_json: String) -> bool:
+	var ids: Array = JSON.parse_string(battle_json).units.map(func(entry): return entry.id)
+	return d.units.all(func(entry): return entry.id in ids)
 
 # null unless valid_dict(d).
 static func from_dict(d: Dictionary, map_txt: String, rules_data: RulesData) -> BattleState:

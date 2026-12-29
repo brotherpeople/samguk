@@ -110,7 +110,7 @@ func test_blocked_cells():
 	for c in blocked:
 		ok(not reach.has(c), "멈출 수 없음 " + str(c))
 	# never set up, so the fade and result nodes have no parent yet
-	for node: Node in [view.map_view, view.cursor, view.hud, view.fx._shade, view.fx._result, view.fx, view.notice, view]:
+	for node: Node in [view.map_view, view.cursor, view.hud, view.fx._shade, view.fx._result, view.fx, view.notice, view.func_menu, view]:
 		node.free()
 
 func test_menu_position_flips():

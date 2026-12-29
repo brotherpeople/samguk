@@ -6,6 +6,7 @@ extends Node
 
 signal played
 signal faded
+signal result_clicked
 
 const LEVELS: Array[float] = [1.0, 0.7, 0.4, 0.0]
 const FADE_FRAMES := 6  # per level
@@ -52,7 +53,7 @@ class Result extends Node2D:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(2, 2))  # twice the font's size
 		_centred(title, 80, Hud.Y if result > 0 else Hud.RED, 2)
 		draw_set_transform(Vector2.ZERO)
-		_centred("결정 키로 다시 시작", 220, Hud.W, 1)
+		_centred("클릭하면 계속", 220, Hud.W, 1)
 
 	# Centred on the screen, in the coordinates of the current scale.
 	func _centred(line: String, y: int, color: Color, text_scale: int) -> void:
@@ -207,7 +208,7 @@ func _input(event: InputEvent) -> void:
 	var click: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
 	if click or event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
-		get_tree().reload_current_scene()
+		result_clicked.emit()
 
 func _add_layer(order: int, child: Node) -> void:
 	var layer := CanvasLayer.new()

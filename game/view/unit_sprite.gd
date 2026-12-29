@@ -9,7 +9,6 @@ signal blinked
 const SHEET := preload("res://assets/units.png")
 const SHEET_DIM := preload("res://assets/units_dim.png")
 const CELL := 32
-const STEP := 4  # pixels per physics frame
 const IDLE_MS := 450
 const BLINK_FRAMES := 4
 
@@ -70,7 +69,7 @@ func step_frame() -> void:
 	var target := Vector2(_path[0] * CELL)
 	if target.x != position.x:
 		_facing = int(signf(target.x - position.x))
-	position = position.move_toward(target, STEP)
+	position = position.move_toward(target, Game.move_px())
 	if position == target:
 		_path.pop_front()
 		_walk_frame = 1 - _walk_frame

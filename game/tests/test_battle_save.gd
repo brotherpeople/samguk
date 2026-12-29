@@ -11,6 +11,9 @@ func test_battle_round_trip():
 	s.units[1].buff_turn = 2
 	s.flag_fallen[1] = true
 	s.rng.randi()
+	s.turn = 7
+	s.phase = 1
+	s.result = -1
 	var back := BattleState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())), txt, R)
 	eq(back.to_dict(), s.to_dict())
 	ok(back.units[0].acted); eq(back.units[1].troops, 123)

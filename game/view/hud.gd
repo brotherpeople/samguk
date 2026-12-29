@@ -4,6 +4,7 @@ extends Node2D
 # Top bar, right panel (unit, attack preview, minimap), end turn button, menu and popups.
 
 signal end_turn_pressed
+signal func_pressed
 signal menu_accepted
 signal minimap_clicked(cell: Vector2i)
 signal _menu_closed(option: String)
@@ -11,6 +12,7 @@ signal _menu_closed(option: String)
 const FONT := preload("res://assets/fonts/HBIOS-SYS.ttf")
 const FONT_SIZE := 16
 const UI := preload("res://assets/ui.png")
+const FACES := preload("res://assets/story/faces.png")
 
 # MIX palette
 const K := Color("111100")
@@ -35,6 +37,7 @@ const TERRAIN_COLORS := {"g": GREEN, "f": DARK_GREEN, "m": BROWN, "w": BLUE, "b"
 const SIDE_COLORS: Array[Color] = [Y, RED]  # Baekje, Goguryeo
 
 const TOP_BAR := Rect2(4, 4, 456, 30)
+const FUNC_BUTTON := Rect2(9, 9, 52, 20)
 const END_TURN := Rect2(384, 9, 68, 20)
 const PANEL := Rect2(464, 4, 172, 392)
 const PORTRAIT := Rect2(470, 12, 68, 84)
@@ -49,9 +52,12 @@ const BAR_WIDTH := 112
 const MESSAGE_BOX := Rect2(152, 196, 160, 40)  # middle of the map; grows for longer lines
 const MENU_GAP := 4  # between a cell and the window beside it
 const MESSAGE_GAP := 8  # between a message box and the cell it must not cover
+const CONDITION_TITLES: Array[String] = ["승리 조건", "패배 조건"]
 
 var shown_troops := {}  # Unit -> troops to draw, while an effect lags behind the rules
 var shown_morale := {}  # the same for morale
+var faces := {}  # unit id -> name in faces.json; units without one get an empty box
+var conditions: Array[String] = []  # victory and defeat while their window is up
 
 var _rules: RulesData
 var _menu := ActionMenu.new()
@@ -68,7 +74,8 @@ var _scroll := Vector2i.ZERO
 var _dots: Array = []  # [cell, side] of the units on the minimap, as of the last draw_minimap
 var _message := ""
 var _message_avoid := Rect2()
-var _end_turn_enabled := true
+var _end_turn_enabled := true  # the 기능 button too
+var _face_columns: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/faces.json"))
 
 static func menu_options(cls: String, can_attack: bool) -> Array[String]:
 	var options: Array[String] = ["대기", "취소"]
@@ -214,6 +221,11 @@ func scroll_minimap(scroll: Vector2i) -> void:
 	_scroll = scroll
 	queue_redraw()
 
+# The window of the victory and defeat conditions; [] removes it.
+func show_conditions(lines: Array[String]) -> void:
+	conditions = lines
+	queue_redraw()
+
 # A line in a window over the map; "" removes it. `avoid` is a screen rect to leave uncovered.
 func show_message(line: String, avoid := Rect2()) -> void:
 	_message = line
@@ -226,6 +238,10 @@ func set_end_turn_enabled(on: bool) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if FUNC_BUTTON.has_point(event.position):
+		get_viewport().set_input_as_handled()
+		func_pressed.emit()
 		return
 	if END_TURN.has_point(event.position):
 		get_viewport().set_input_as_handled()
@@ -247,6 +263,7 @@ func _draw() -> void:
 	_draw_minimap()
 	_draw_popup()
 	_draw_message()
+	_draw_conditions()
 
 func _draw_message() -> void:
 	if _message == "":
@@ -255,6 +272,22 @@ func _draw_message() -> void:
 	draw_style_box(_window, box)
 	var width := FONT.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 	text(self, Vector2(floorf(box.get_center().x - width / 2), box.position.y + 12), _message, Y)
+
+func _draw_conditions() -> void:
+	if conditions.is_empty():
+		return
+	var width := 0.0
+	for line in conditions:
+		width = maxf(width, FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
+	# Each condition is a title and a line, with a blank line between the two.
+	var size := Vector2(ceilf(width) + 32, FONT_SIZE * 5 + 24)
+	var map := Rect2(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
+	var box := Rect2((map.get_center() - size / 2).floor(), size)
+	draw_style_box(_window, box)
+	for i in conditions.size():
+		var at := box.position + Vector2(16, 12 + i * FONT_SIZE * 3)
+		text(self, at, CONDITION_TITLES[i], Y)
+		text(self, at + Vector2(0, FONT_SIZE), conditions[i], W)
 
 func _draw_popup() -> void:
 	if _popup.is_empty():
@@ -288,19 +321,27 @@ func _box(rect: Rect2, fill: Color) -> void:
 
 func _draw_top_bar() -> void:
 	draw_style_box(_window, TOP_BAR)
-	text(self, Vector2(14, 11), _battle_name, Y)
+	_draw_button(FUNC_BUTTON, "기능", 10)
+	text(self, Vector2(maxf(14, FUNC_BUTTON.end.x + 7), 11), _battle_name, Y)
 	text(self, Vector2(184, 11), "제 %d / %d 턴" % [_turn, _max_turns], W)
 	text(self, Vector2(300, 11), "아군 차례" if _phase == 0 else "적군 차례", C)
-	_box(END_TURN, B)
+	_draw_button(END_TURN, "차례 끝", 6)
+
+func _draw_button(rect: Rect2, label: String, pad: int) -> void:
+	_box(rect, B)
 	if not _end_turn_enabled:
-		_outline(END_TURN, GREY)
-		_outline(END_TURN.grow(-1), GREY)
-	text(self, END_TURN.position + Vector2(6, 2), "차례 끝", W if _end_turn_enabled else LIGHT_GREEN)
+		_outline(rect, GREY)
+		_outline(rect.grow(-1), GREY)
+	text(self, rect.position + Vector2(pad, 2), label, W if _end_turn_enabled else LIGHT_GREEN)
 
 func _draw_unit() -> void:
-	_box(PORTRAIT, B)  # portraits come later
+	_box(PORTRAIT, B)
 	if _unit == null:
 		return
+	if faces.has(_unit.id):
+		var column: int = _face_columns[faces[_unit.id]]
+		draw_texture_rect_region(FACES, Rect2(PORTRAIT.position + Vector2(2, 2), FrameUi.FACE_SIZE),
+				Rect2(Vector2(column * FrameUi.FACE_SIZE.x, 0), FrameUi.FACE_SIZE))
 	text(self, NAME_AT, _unit.name, Y)
 	text(self, Vector2(542, 36), CLASS_NAMES[_unit.cls], W)
 	text(self, Vector2(542, 56), "Lv %d" % _unit.level, W)

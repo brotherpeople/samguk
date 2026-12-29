@@ -2,7 +2,11 @@ extends Node2D
 
 # The battle screen. Rules state changes only through BattleState methods.
 
-enum State {IDLE, SELECTED, MOVED, TARGET, ANIM, HIT_AND_RUN, ENEMY_PHASE, RESULT, NOTICE}
+signal conditions_closed
+
+enum State {IDLE, SELECTED, MOVED, TARGET, ANIM, HIT_AND_RUN, ENEMY_PHASE, RESULT, NOTICE, MENU}
+
+const MAP := "chiyang"  # the only map so far
 
 const NOT_MOVABLE := "이동 가능한 유닛이 아닙니다"
 const NOTICE_FRAMES := 180
@@ -12,6 +16,8 @@ var state := State.IDLE:
 	set(value):
 		state = value
 		hud.set_end_turn_enabled(value == State.IDLE)
+		if value == State.MENU:
+			cursor.active = false
 var selected: Unit
 
 var map_view := MapView.new()
@@ -19,17 +25,22 @@ var cursor := Cursor.new()
 var hud := Hud.new()
 var fx := Fx.new()
 var notice := Notice.new()
+var func_menu := FuncMenu.new()
 var battle_name := ""
+var win := ""  # the scene after a victory
+var no_scene_change := false  # tests set it to stay on this screen
+var last_action := ""  # what the result screen's click did
+var _info := {}  # the battle's data file
 var sprites := {}  # Unit -> UnitSprite
 var _played := 0  # log events already shown
 var _playing := false  # the panel and minimap wait for the effects
 
 func _ready() -> void:
-	var battle_json := FileAccess.get_file_as_string("res://data/maps/chiyang.json")
-	battle_name = JSON.parse_string(battle_json).name
-	battle = BattleState.load_battle(
-		FileAccess.get_file_as_string("res://data/maps/chiyang.txt"),
-		battle_json, RulesData.load_default(), randi())
+	var battle_json := FileAccess.get_file_as_string("res://data/maps/%s.json" % MAP)
+	_info = JSON.parse_string(battle_json)
+	battle_name = _info.name
+	win = Game.pending_win if Game.pending_win != "" else "chiyang_after"
+	var restored := _load_battle(battle_json)
 	add_child(map_view)
 	map_view.map_size = battle.map.size
 	for u in battle.units:
@@ -41,29 +52,52 @@ func _ready() -> void:
 	cursor.setup(map_view)
 	map_view.layer.add_child(cursor)
 	hud.setup(battle.rules)
+	for entry: Dictionary in _info.units:
+		if entry.has("face"):
+			hud.faces[entry.id] = entry.face
 	add_child(hud)
 	add_child(fx)
 	add_child(notice)
+	add_child(func_menu)
 	fx.setup(battle, map_view, cursor, hud, sprites, notice)
 	hud.menu_accepted.connect(fx.sound.bind("accept"))
 	cursor.accepted.connect(_on_accept)
 	cursor.cancelled.connect(_on_cancel)
 	cursor.moved.connect(func(_cell: Vector2i): _refresh_hud())
 	hud.end_turn_pressed.connect(_on_end_turn_pressed)
+	hud.func_pressed.connect(_on_func_pressed)
+	fx.result_clicked.connect(after_result)
 	hud.minimap_clicked.connect(_on_minimap_clicked)
 	cursor.scrolled.connect(func(): hud.scroll_minimap(map_view.scroll))
 	for u in battle.units:
 		if u.is_leader and u.side == 0:
 			cursor.jump(u.cell)
 	cursor.stepped.connect(fx.sound.bind("cursor"))
-	_fade_in()
+	_sync()  # a restored battle has units that are down or have acted
+	_fade_in(not restored)
+
+# The saved battle Game holds, used up here, or a new one from the map. True if restored.
+func _load_battle(battle_json: String) -> bool:
+	var map_txt := FileAccess.get_file_as_string("res://data/maps/%s.txt" % MAP)
+	var rules := RulesData.load_default()
+	var saved: Dictionary = Game.battle_dict
+	Game.battle_dict = {}
+	if not saved.is_empty() and BattleState.valid_dict(saved.state) \
+			and BattleState.known_units(saved.state, battle_json):
+		battle = BattleState.from_dict(saved.state, map_txt, rules)
+		return true
+	battle = BattleState.load_battle(map_txt, battle_json, rules, randi())
+	return false
 
 # From black to the map; input stays locked until it is light.
-func _fade_in() -> void:
+func _fade_in(conditions_first: bool) -> void:
 	state = State.ANIM
 	cursor.active = false
 	fx.black_out()
 	await fx.fade(Fx.LEVELS.size() - 1, false)
+	if conditions_first:
+		await start_conditions()
+		state = State.ANIM
 	await _announce_turn()
 	cursor.active = true
 	state = State.IDLE
@@ -78,6 +112,52 @@ func _on_end_turn_pressed() -> void:
 	if state == State.IDLE:
 		fx.sound("accept")
 		_end_turn()
+
+# The victory and defeat conditions until a click. The caller sets the state that follows.
+func start_conditions() -> Signal:
+	_show_conditions()
+	return conditions_closed
+
+func _show_conditions() -> void:
+	state = State.NOTICE
+	cursor.active = false
+	_refresh_hud()
+	var lines: Array[String] = [_info.victory, _info.defeat]
+	hud.show_conditions(lines)
+	await notice.wait(0)
+	hud.show_conditions([] as Array[String])
+	conditions_closed.emit()
+
+# The 기능 menu, only from IDLE, so it is never opened over itself.
+func _on_func_pressed() -> void:
+	if state != State.IDLE:
+		return
+	fx.sound("accept")
+	state = State.MENU
+	_refresh_hud()
+	func_menu.battle_save = {"map": MAP, "win": win, "state": battle.to_dict()}
+	var choice: String = await func_menu.open(true)
+	match choice:
+		"loaded", "quit":
+			return  # the scene is changing
+		"conditions":
+			await start_conditions()
+	cursor.active = true
+	state = State.IDLE
+	_refresh_hud()
+	if choice == "end_turn":
+		_on_end_turn_pressed()
+
+# The click on the result screen: on to the story, or the same battle from the start.
+func after_result() -> void:
+	if battle.result > 0:
+		last_action = "goto " + win
+		if not no_scene_change:
+			Game.goto_scene(win)
+	else:
+		last_action = "restart"
+		if not no_scene_change:
+			Game.goto_battle(MAP, win)
 
 func _on_minimap_clicked(cell: Vector2i) -> void:
 	if cursor.active:
