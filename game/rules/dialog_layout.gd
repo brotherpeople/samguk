@@ -32,7 +32,9 @@ static func pages(text: String) -> Array[String]:
 		lines.append(line)
 	var result: Array[String] = []
 	for i in range(0, lines.size(), LINES):
-		result.append("\n".join(lines.slice(i, i + LINES)))
+		var page := "\n".join(lines.slice(i, i + LINES)).strip_edges()
+		if not page.is_empty():  # nobody should have to click through an empty box
+			result.append(page)
 	return result
 
 # speaker_y is inside the scene window, -1 if the speaker is not in the scene.

@@ -26,6 +26,8 @@ const PUSH_FRAMES := 8
 const BACK := -2000  # z of the floor; keeps every prop and figure under the frame
 const LIST_AT := Vector2i(12, 12)
 const NOWHERE := Vector2i(-1, -1)
+# Commands before which a narration's picture stays up, so the scene behind does not flash by.
+const KEEPS_PICTURE: Array[String] = ["narrate", "goto", "battle", "title"]
 
 var player: ActorSprite
 var rng_seed: int = randi()  # for the residents' walks
@@ -33,6 +35,7 @@ var no_scene_change := false  # tests: only record where the scene would go
 var last_goto := ""
 var scroll := Vector2i.ZERO  # scene pixel at the window's top left
 var grid: SceneGrid
+var dialog := DialogBox.new()
 
 var _data := {}
 var _world := Node2D.new()
@@ -49,6 +52,8 @@ var _menu_open := false
 var _leaving := false
 var _fading := false  # in; fading out is _leaving
 var _following := false
+var _talking := false  # a script or a conversation holds the scene
+var _lines_said := {}  # ActorSprite -> how many of its lines were heard
 var _push_wait := 0
 
 var _tiles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/tiles.json"))
@@ -58,10 +63,12 @@ func _init() -> void:
 	_world.draw.connect(_draw_floor)
 	add_child(_world)
 	add_child(_frame)
+	add_child(dialog)
 	add_child(_officers)
 	add_child(_func)
 	add_child(_fx)
 	_fx.setup_screen()
+	dialog.advanced.connect(_fx.sound.bind("accept"))
 	_frame.icon_pressed.connect(_on_icon)
 
 func _ready() -> void:
@@ -72,11 +79,12 @@ func _start() -> void:
 	if not _data.is_empty() or _leaving:
 		return
 	_fx.black_out()
+	_fading = true  # load_scene leaves the script for after the fade
 	load_scene(Game.state.scene)
 	if not _leaving:
-		_fading = true
 		await _fx.fade(Fx.LEVELS.size() - 1, false)
 		_fading = false
+		run_script(_data.get("script", []))
 
 static func read_scene(id: String) -> Dictionary:
 	return SaveStore.read_json("res://data/scenes/%s.json" % id)
@@ -148,6 +156,23 @@ func load_scene(id: String) -> void:
 	_frame.show_info(player.data.get("face", player.id) if player != null else "",
 			OFFICER_NAMES.get(player.id, "") if player != null else "",
 			Game.state.gold, Game.state.place, Game.state.chapter, d.get("building", ""))
+	if not _fading:
+		run_script(d.get("script", []))
+
+# Carries out the commands in turn; "free" or the end of the list hands the scene to the player.
+func run_script(commands: Array) -> void:
+	var runner := ScriptRunner.new(commands)
+	_talking = true
+	_stop_all()
+	while not (runner.finished() or _leaving or runner.current().cmd == "free"):
+		var command := runner.current()
+		if not command.cmd in KEEPS_PICTURE:
+			dialog.clear()
+		await _run_command(command)
+		runner.done()
+	if not _leaving:
+		dialog.clear()
+	_talking = false
 
 func actor(id: String) -> ActorSprite:
 	for a in _actors:
@@ -160,7 +185,7 @@ func actors() -> Array[ActorSprite]:
 	return _actors
 
 func busy() -> bool:
-	return _menu_open or _leaving or _fading
+	return _menu_open or _leaving or _fading or _talking
 
 func click_cell(c: Vector2i) -> void:
 	if busy() or player == null:
@@ -184,10 +209,26 @@ func click_cell(c: Vector2i) -> void:
 	_following = true
 	player.walk(path)
 
-# Stops at a figure; the words come with the dialog window.
+# The hero and a figure turn to each other, and it says its next line.
 func talk(who: ActorSprite) -> void:
 	player.face_to(who.cell)
 	who.face_to(player.cell)
+	var line := next_line(who)
+	if line.is_empty():
+		return
+	_talking = true
+	_stop_all()
+	await _say(who.id, player.id, line)
+	_talking = false
+
+# A figure's lines come one a talk, the last one over again; "" if it has none.
+func next_line(who: ActorSprite) -> String:
+	var lines: Array = who.data.get("lines", [])
+	if lines.is_empty():
+		return ""
+	var i: int = _lines_said.get(who, 0)
+	_lines_said[who] = i + 1
+	return lines[mini(i, lines.size() - 1)]
 
 # The officers and what they carry, one line each.
 static func officer_lines() -> Array[String]:
@@ -330,17 +371,92 @@ func _on_player_walked() -> void:
 	arrived.emit(player.cell)  # last: a listener sees what the arrival started
 
 func _enter(door: Dictionary) -> void:
+	if door.to == Game.WORLD:
+		_leave(door.to, Game.goto_world)
+	else:
+		_leave(door.to, Game.goto_scene.bind(door.to, _cell(door.at) if door.has("at") else null))
+
+# Fades out and changes the scene. The scene stays locked from here on.
+func _leave(to: String, change: Callable) -> void:
 	_leaving = true
 	_stop_all()
 	_fx.sound("accept")
 	await _fx.fade(Fx.LEVELS.size() - 1, true)
-	last_goto = door.to
-	if no_scene_change:
+	last_goto = to
+	if not no_scene_change:
+		change.call()
+
+func _run_command(c: Dictionary) -> void:
+	match c.cmd:
+		"narrate":
+			await dialog.narrate(c.image, c.text)
+		"say":
+			await _say(c.who, c.get("to"), c.text)
+		"walk":
+			await _walk(actor(c.who), _cell(c.to))
+		"face":
+			var other := actor(c.to)
+			if other != null:
+				actor(c.who).face_to(other.cell)
+			else:
+				actor(c.who).facing = c.to
+		"wait":
+			for i in int(c.frames):
+				await get_tree().physics_frame
+		"open":
+			Game.state.open_cities.assign(c.cities)
+		"goto":
+			_enter({"to": c.scene})
+		"battle":
+			_leave("battle " + c.map, Game.goto_battle.bind(c.map, c.win))
+		"title":
+			_leave("title", Game.goto_title)
+		_:
+			push_error("unknown script command: %s" % c.cmd)
+
+# A speaker without a figure in the scene, such as a voice, speaks from the bottom without a face.
+# `to` is the listener's id or null.
+func _say(who: String, to: Variant, text: String) -> void:
+	var speaker := actor(who)
+	var face := ""
+	var speaker_name := ""
+	var speaker_y := -1
+	if speaker != null:
+		var listener := actor(to) if to is String else null
+		if listener != null:
+			speaker.face_to(listener.cell)
+			listener.face_to(speaker.cell)
+		await _show(speaker)
+		face = speaker.data.get("face", who)
+		speaker_name = speaker.data.get("name", OFFICER_NAMES.get(who, ""))
+		speaker_y = int(speaker.position.y) - scroll.y
+	await dialog.say(face, speaker_name, text,
+			DialogLayout.box_on_top(speaker_y, int(FrameUi.WINDOW.size.y)))
+
+# Moves the view to a figure that is not wholly in the window.
+func _show(a: ActorSprite) -> void:
+	if Rect2(Vector2(scroll), Vector2(VIEW)).encloses(a.hit_rect()):
 		return
-	if door.to == Game.WORLD:
-		Game.goto_world()
-	else:
-		Game.goto_scene(door.to, _cell(door.at) if door.has("at") else null)
+	_following = false
+	while true:
+		var next := clamp_scroll(follow_step(scroll, Vector2i(a.position), Game.iso_step()), _bounds())
+		if next == scroll:
+			return
+		scroll = next
+		_place_world()
+		await get_tree().physics_frame
+
+# Walks a figure to a cell and waits; gives up where the way is shut.
+func _walk(a: ActorSprite, to: Vector2i) -> void:
+	_following = _following or a == player
+	while a.cell != to or a.walking():
+		var from := a.cell
+		var path := grid.path(a.cell, to, _occupied(a))
+		if path.is_empty() and a.cell != to:
+			return
+		await a.walk(path)
+		if a.cell == from and a.cell != to:
+			return
 
 # Every figure stops at the end of its step and the hero's errand is dropped.
 func _stop_all() -> void:

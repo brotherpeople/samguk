@@ -29,3 +29,8 @@ func test_box_side():
 	ok(not DialogLayout.box_on_top(175, 352))
 	ok(not DialogLayout.box_on_top(40, 352))
 	ok(not DialogLayout.box_on_top(-1, 352), "no speaker -> bottom")
+
+func test_pages_are_never_blank():
+	eq(DialogLayout.pages(""), [] as Array[String])
+	eq(DialogLayout.pages("\n\n"), [] as Array[String])
+	eq(DialogLayout.pages("하나\n둘\n셋\n"), ["하나\n둘\n셋"] as Array[String])
