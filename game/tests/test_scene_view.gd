@@ -27,7 +27,9 @@ func test_walk_reaches_cell_and_never_overlaps():
 func test_click_while_walking_finishes_step_then_turns():
 	var v := _view()
 	v.click_cell(Vector2i(5, 0))
-	await Engine.get_main_loop().physics_frame
+	await _frames(2)  # physics_frame comes before the nodes step, so one frame moves nothing
+	eq(v.player.cell, Vector2i(1, 0))
+	ok(v.player.position != Vector2(Iso.to_px(v.player.cell)), "mid-step")
 	v.click_cell(Vector2i(0, 5))
 	await v.arrived
 	eq(v.player.cell, Vector2i(0, 5))
@@ -39,8 +41,47 @@ func test_blocked_cell_and_busy_ignore_clicks():
 	var v := _view()
 	var start := v.player.cell
 	v.click_cell(Vector2i(2, 2))  # the jar
-	await Engine.get_main_loop().physics_frame
-	eq(v.player.cell, start)
+	await _frames(2)
+	eq(v.player.cell, start, "blocked")
+	v._on_icon("func")
+	ok(v.busy())
+	v.click_cell(Vector2i(5, 0))
+	await _frames(2)
+	eq(v.player.cell, start, "busy")
+	v._func.list.right_click()
+	v.click_cell(Vector2i(5, 0))
+	await _frames(2)
+	ok(v.player.cell != start, "the same click moves once free, within as many frames")
+	v.queue_free()
+
+func test_clicked_resident_turns_at_once():
+	var v := _view()
+	var who := v.actor("villager")
+	eq(who.facing, "dl")
+	v.click_cell(who.cell)
+	eq(who.facing, Iso.facing(who.cell, v.player.cell))
+	v.queue_free()
+
+func test_fade_in_is_busy():
+	Game.state.scene = "test_room"
+	Game.state.player_cell = Vector2i(4, 5)  # beside the door
+	var v: SceneView = load("res://view/scene.tscn").instantiate()
+	v.no_scene_change = true
+	Engine.get_main_loop().root.add_child(v)  # loads and fades in by itself
+	while v.player == null:
+		await Engine.get_main_loop().physics_frame
+	ok(v.busy(), "fading in")
+	v.click_cell(Vector2i(5, 5))
+	await _frames(2)
+	eq(v.player.cell, Vector2i(4, 5))
+	await _frames(40)
+	ok(not v.busy())
+	eq(v._fx.level, 0)
+	v.click_cell(Vector2i(5, 5))
+	await v.arrived
+	ok(v.busy(), "fading out")
+	await _frames(40)
+	eq(v.last_goto, "test_room")
 	v.queue_free()
 
 func test_door_leaves_once_and_locks():

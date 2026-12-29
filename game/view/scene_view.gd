@@ -47,6 +47,7 @@ var _goal := NOWHERE  # of the hero's walk; NOWHERE once it is called off
 var _talk_to: ActorSprite  # who the hero is walking to; stands still until then
 var _menu_open := false
 var _leaving := false
+var _fading := false  # in; fading out is _leaving
 var _following := false
 var _push_wait := 0
 
@@ -73,7 +74,9 @@ func _start() -> void:
 	_fx.black_out()
 	load_scene(Game.state.scene)
 	if not _leaving:
-		_fx.fade(Fx.LEVELS.size() - 1, false)
+		_fading = true
+		await _fx.fade(Fx.LEVELS.size() - 1, false)
+		_fading = false
 
 static func read_scene(id: String) -> Dictionary:
 	return SaveStore.read_json("res://data/scenes/%s.json" % id)
@@ -157,7 +160,7 @@ func actors() -> Array[ActorSprite]:
 	return _actors
 
 func busy() -> bool:
-	return _menu_open or _leaving
+	return _menu_open or _leaving or _fading
 
 func click_cell(c: Vector2i) -> void:
 	if busy() or player == null:
@@ -174,6 +177,8 @@ func click_cell(c: Vector2i) -> void:
 	var path := grid.path(player.cell, to, _occupied(player))
 	if path.is_empty() and to != player.cell:
 		return
+	if other != null:
+		other.face_to(player.cell)
 	_talk_to = other
 	_goal = to
 	_following = true
