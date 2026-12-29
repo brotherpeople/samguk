@@ -16,6 +16,12 @@ var _moves := {}  # Unit -> {cell, facing, cost} of a move not yet acted on
 var _runner: Unit  # unit that attacked and may still move
 var _runner_budget := 0  # movement it has left, fixed when it attacked
 
+# Every Unit field but cell, by the type it is saved as.
+const _TEXT_FIELDS := ["id", "name", "nation", "cls"]
+const _INT_FIELDS := ["side", "might", "lead", "level", "troops", "max_troops", "morale",
+		"facing", "buff_turn", "appear_turn"]
+const _BOOL_FIELDS := ["acted", "is_leader", "is_flag", "hit_and_run", "hidden"]
+
 static func load_battle(map_txt: String, battle_json: String, rules_data: RulesData, seed_value: int) -> BattleState:
 	var s := BattleState.new()
 	s.rules = rules_data
@@ -37,6 +43,39 @@ static func load_battle(map_txt: String, battle_json: String, rules_data: RulesD
 		u.hit_and_run = entry.get("hit_and_run", false)
 		u.hidden = entry.get("hidden", false)
 		u.appear_turn = int(entry.get("appear_turn", rules_data.flag.ambush_turn if u.hidden else -1))
+		s.units.append(u)
+	return s
+
+# Only for a battle waiting for input: a move not yet acted on and a pending hit and run are not saved.
+func to_dict() -> Dictionary:
+	var saved_units := []
+	for u in units:
+		var entry := {"cell": [u.cell.x, u.cell.y]}
+		for key in _TEXT_FIELDS + _INT_FIELDS + _BOOL_FIELDS:
+			entry[key] = u.get(key)
+		saved_units.append(entry)
+	# The seed and state are 64-bit, more than a JSON number holds.
+	return {"turn": turn, "phase": phase, "result": result, "flag_fallen": flag_fallen.duplicate(),
+			"rng_seed": str(rng.seed), "rng_state": str(rng.state), "units": saved_units}
+
+static func from_dict(d: Dictionary, map_txt: String, rules_data: RulesData) -> BattleState:
+	var s := BattleState.new()
+	s.rules = rules_data
+	s.map = BattleMap.from_text(map_txt, rules_data)
+	s.combat = Combat.new(rules_data, s.map)
+	s.turn = int(d.turn)
+	s.phase = int(d.phase)
+	s.result = int(d.result)
+	s.flag_fallen.assign(d.flag_fallen)
+	s.rng.seed = int(d.rng_seed)
+	s.rng.state = int(d.rng_state)  # after the seed, which resets the state
+	for entry: Dictionary in d.units:
+		var u := Unit.new()
+		for key in _TEXT_FIELDS + _BOOL_FIELDS:
+			u.set(key, entry[key])
+		for key in _INT_FIELDS:
+			u.set(key, int(entry[key]))
+		u.cell = Vector2i(int(entry.cell[0]), int(entry.cell[1]))
 		s.units.append(u)
 	return s
 
