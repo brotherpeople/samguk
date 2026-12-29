@@ -22,7 +22,8 @@ var at := Vector2(FrameUi.WINDOW.position.x, BOTTOM_Y)  # top left of the window
 
 var _face := ""
 var _name := ""
-var _picture: Texture2D  # of a narration; stays up after its words until clear() or say()
+var _narration := false  # the window is black behind it; stays up after its words until clear() or say()
+var _picture: Texture2D  # of a narration, or null for words on black
 var _pages: Array[String] = []
 var _page := 0
 var _shown := 0  # characters of the page typed so far
@@ -37,19 +38,33 @@ func _init() -> void:
 
 # Await the returned signal. An unknown face, such as "", leaves its place empty.
 func say(face: String, speaker: String, text: String, on_top: bool) -> Signal:
+	_narration = false
 	_picture = null
 	_face = face
 	_name = speaker
 	return _start(text, TOP_Y if on_top else BOTTOM_Y)
 
+# Without an image the words stand on black.
 func narrate(image: String, text: String) -> Signal:
-	_picture = load("res://assets/story/%s.png" % image)
+	show_picture(image)
+	return _start(text, BOTTOM_Y)
+
+# A narration's picture alone, before its words; a scene fades in on it.
+func show_picture(image: String) -> void:
+	_narration = true
+	_picture = null if image.is_empty() else load("res://assets/story/%s.png" % image)
 	_face = ""
 	_name = ""
-	return _start(text, BOTTOM_Y)
+	_open = false
+	visible = true
+	queue_redraw()
+
+func has_picture() -> bool:
+	return _picture != null
 
 func clear() -> void:
 	_open = false
+	_narration = false
 	_picture = null
 	visible = false
 
@@ -68,7 +83,7 @@ func next() -> void:
 		queue_redraw()
 		return
 	_open = false
-	visible = _picture != null
+	visible = _narration
 	finished.emit()  # last: the listener may open the box again
 
 # Words are up and have to be passed.
@@ -85,7 +100,7 @@ func _start(text: String, y: int) -> Signal:
 	_shown = 0
 	at.y = y
 	_open = not _pages.is_empty()
-	visible = _open or _picture != null
+	visible = _open or _narration
 	queue_redraw()
 	if not _open:
 		finished.emit.call_deferred()  # nothing to pass, once the caller is waiting
@@ -113,11 +128,12 @@ func _input(event: InputEvent) -> void:
 		next()
 
 func _draw() -> void:
-	if _picture != null:
+	if _narration:
 		var window := FrameUi.WINDOW
 		draw_rect(window, Hud.K)
-		var above := Vector2(window.size.x, BOTTOM_Y - window.position.y)
-		draw_texture(_picture, window.position + ((above - _picture.get_size()) / 2).floor())
+		if _picture != null:
+			var above := Vector2(window.size.x, BOTTOM_Y - window.position.y)
+			draw_texture(_picture, window.position + ((above - _picture.get_size()) / 2).floor())
 		if not _open:
 			return
 	var r: Array = _rects.dialog
@@ -126,7 +142,7 @@ func _draw() -> void:
 		draw_texture_rect_region(FrameUi.FACES, Rect2(at + FACE_AT, FrameUi.FACE_SIZE),
 				Rect2(Vector2(_faces[_face] * FrameUi.FACE_SIZE.x, 0), FrameUi.FACE_SIZE))
 	Hud.text(self, at + NAME_AT, _name, Hud.Y)
-	var body := at + (NARRATION_AT if _picture != null else BODY_AT)
+	var body := at + (NARRATION_AT if _narration else BODY_AT)
 	var lines := shown_text().split("\n")
 	for i in lines.size():
 		Hud.text(self, body + Vector2(0, i * LINE), lines[i], Hud.W)

@@ -84,6 +84,9 @@ func _start() -> void:
 	_fading = true  # load_scene leaves the script for after the fade
 	load_scene(Game.state.scene)
 	if not _leaving:
+		var script: Array = _data.get("script", [])
+		if not script.is_empty() and script[0].cmd == "narrate":
+			dialog.show_picture(script[0].get("image", ""))  # fade in on the picture, not an empty window
 		await _fx.fade(Fx.LEVELS.size() - 1, false)
 		_fading = false
 		run_script(_data.get("script", []))
@@ -144,6 +147,7 @@ func load_scene(id: String) -> void:
 	Game.state.scene = id
 	Game.state.chapter = d.get("chapter", Game.state.chapter)
 	Game.state.place = d.get("place", Game.state.place)
+	Game.state.city = d.get("city", Game.state.city)  # a script may bring the story to another city
 	grid = grid_for(d)
 	for door: Dictionary in d.get("doors", []) + d.get("exits", []):
 		_doors[_cell(door.cell)] = door
@@ -398,7 +402,7 @@ func _leave(to: String, change: Callable) -> void:
 func _run_command(c: Dictionary) -> void:
 	match c.cmd:
 		"narrate":
-			await dialog.narrate(c.image, c.text)
+			await dialog.narrate(c.get("image", ""), c.text)
 		"say":
 			await _say(c.who, c.get("to"), c.text)
 		"walk":

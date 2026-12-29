@@ -1,0 +1,51 @@
+{
+ "name": "도구상 안",
+ "chapter": "제3장 치양",
+ "place": "한성",
+ "city": "hanseong",
+ "building": "도구상",
+ "size": [10, 8],
+ "floor": [
+  "wwwwwwwwww",
+  "wwwwwwwwww",
+  "wwwwwwwwww",
+  "wwwwwwwwww",
+  "wwwwwwwwww",
+  "wwwwwwwwww",
+  "wwwwwwwwww",
+  "wwwwwwwwww"
+ ],
+ "floor_keys": {"w": "wood"},
+ "props": [
+  {"kind": "shelf", "cell": [0, 0]},
+  {"kind": "shelf", "cell": [1, 0]},
+  {"kind": "shelf", "cell": [2, 0]},
+  {"kind": "shelf", "cell": [3, 0]},
+  {"kind": "shelf", "cell": [4, 0]},
+  {"kind": "shelf", "cell": [5, 0]},
+  {"kind": "shelf", "cell": [6, 0]},
+  {"kind": "shelf", "cell": [7, 0]},
+  {"kind": "shelf", "cell": [8, 0]},
+  {"kind": "shelf", "cell": [9, 0]},
+  {"kind": "chest", "cell": [0, 2]},
+  {"kind": "iron_bars", "cell": [0, 4]},
+  {"kind": "iron_bars", "cell": [0, 5]},
+  {"kind": "jar", "cell": [1, 1]},
+  {"kind": "cloth", "cell": [9, 1]},
+  {"kind": "cloth", "cell": [9, 2]},
+  {"kind": "jar", "cell": [9, 4]},
+  {"kind": "counter", "cell": [3, 3]},
+  {"kind": "jars_row", "cell": [6, 1]}
+ ],
+ "doors": [],
+ "exits": [
+  {"cell": [9, 7], "to": "hanseong_town", "at": [17, 17]}
+ ],
+ "player": {"id": "geunchogo", "cell": [8, 6], "facing": "ul"},
+ "actors": [
+  {"id": "merchant", "sprite": "merchant", "face": "merchant", "name": "상인", "cell": [4, 2], "facing": "dl", "still": true, "shop": "hanseong"}
+ ],
+ "script": [
+  {"cmd": "free"}
+ ]
+}

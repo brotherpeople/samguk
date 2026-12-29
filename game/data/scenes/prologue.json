@@ -1,0 +1,12 @@
+{
+ "name": "서막",
+ "chapter": "제3장 치양",
+ "place": "한성",
+ "building": "",
+ "script": [
+  {"cmd": "narrate", "image": "art_chiyang", "text": "369년 가을. 한강 남쪽의 도읍 한성에서 백제 왕 근초고왕이 나라를 다스리고 있었다."},
+  {"cmd": "narrate", "image": "art_chiyang", "text": "그해 9월, 고구려 왕이 군사 2만을 이끌고 남쪽으로 내려왔다. 치양에 진을 친 군사들은 둘레의 민가를 털었다."},
+  {"cmd": "narrate", "image": "art_chiyang", "text": "그 소식이 한성의 궁에 닿았다."},
+  {"cmd": "goto", "scene": "hanseong_palace"}
+ ]
+}

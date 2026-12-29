@@ -1,0 +1,12 @@
+{
+ "name": "끝",
+ "chapter": "제3장 치양",
+ "place": "치양",
+ "building": "",
+ "script": [
+  {"cmd": "narrate", "text": "시제품 2는 여기까지"},
+  {"cmd": "narrate", "text": "산 물건의 효과는 다음 시제품에서"},
+  {"cmd": "narrate", "text": "HBIOS-SYS © 2022-2024 Lee Minseo, SIL Open Font License 1.1\nIBM EGA 8x14 글자 © 2015-2020 VileR (int10h.org), CC BY-SA 4.0, creativecommons.org/licenses/by-sa/4.0"},
+  {"cmd": "title"}
+ ]
+}
