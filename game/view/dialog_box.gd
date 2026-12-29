@@ -71,6 +71,10 @@ func next() -> void:
 	visible = _picture != null
 	finished.emit()  # last: the listener may open the box again
 
+# Words are up and have to be passed.
+func waiting() -> bool:
+	return _open
+
 # The part of the page typed so far.
 func shown_text() -> String:
 	return _pages[_page].left(_shown) if _open else ""

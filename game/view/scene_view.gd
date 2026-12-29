@@ -11,8 +11,6 @@ const INDOOR: Array[String] = ["wood", "mat"]
 # The edge overlay for each side of a cell, by the neighbour on that side.
 const EDGES := {"edge_ul": Vector2i.LEFT, "edge_ur": Vector2i.UP, "edge_dr": Vector2i.RIGHT,
 		"edge_dl": Vector2i.DOWN}
-const OFFICER_NAMES := {"geunchogo": "근초고왕", "geungusu": "근구수", "makgohae": "막고해",
-		"goheung": "고흥"}
 const TILES := preload("res://assets/story/tiles.png")
 const PROPS := preload("res://assets/story/props.png")
 const UI := preload("res://assets/story/story_ui.png")
@@ -36,6 +34,7 @@ var last_goto := ""
 var scroll := Vector2i.ZERO  # scene pixel at the window's top left
 var grid: SceneGrid
 var dialog := DialogBox.new()
+var shop: ShopView
 
 var _data := {}
 var _world := Node2D.new()
@@ -68,6 +67,9 @@ func _init() -> void:
 	add_child(_func)
 	add_child(_fx)
 	_fx.setup_screen()
+	shop = ShopView.new(dialog, _fx)
+	add_child(shop)
+	shop.bought.connect(_show_info)
 	dialog.advanced.connect(_fx.sound.bind("accept"))
 	_frame.icon_pressed.connect(_on_icon)
 
@@ -153,11 +155,14 @@ func load_scene(id: String) -> void:
 		start = Vector2i(player.position) - VIEW / 2
 	scroll = clamp_scroll(start, _bounds())
 	_place_world()
-	_frame.show_info(player.data.get("face", player.id) if player != null else "",
-			OFFICER_NAMES.get(player.id, "") if player != null else "",
-			Game.state.gold, Game.state.place, Game.state.chapter, d.get("building", ""))
+	_show_info()
 	if not _fading:
 		run_script(d.get("script", []))
+
+func _show_info() -> void:
+	_frame.show_info(player.data.get("face", player.id) if player != null else "",
+			Game.items.officer_names.get(player.id, "") if player != null else "",
+			Game.state.gold, Game.state.place, Game.state.chapter, _data.get("building", ""))
 
 # Carries out the commands in turn; "free" or the end of the list hands the scene to the player.
 func run_script(commands: Array) -> void:
@@ -209,16 +214,20 @@ func click_cell(c: Vector2i) -> void:
 	_following = true
 	player.walk(path)
 
-# The hero and a figure turn to each other, and it says its next line.
+# The hero and a figure turn to each other, and it says its next line. A merchant then serves.
 func talk(who: ActorSprite) -> void:
 	player.face_to(who.cell)
 	who.face_to(player.cell)
 	var line := next_line(who)
-	if line.is_empty():
+	var sells: bool = who.data.has("shop")
+	if line.is_empty() and not sells:
 		return
 	_talking = true
 	_stop_all()
-	await _say(who.id, player.id, line)
+	if not line.is_empty():
+		await _say(who.id, player.id, line)
+	if sells:
+		await shop.run(who.data.shop, who.data.get("face", who.id))
 	_talking = false
 
 # A figure's lines come one a talk, the last one over again; "" if it has none.
@@ -237,7 +246,7 @@ static func officer_lines() -> Array[String]:
 		var equip: String = Game.state.equip.get(officer, "")
 		var carried: Array = Game.state.bag.get(officer, []).map(
 				func(item): return Game.items.consumables.get(item, {}).get("name", item))
-		lines.append("%s  %s  %s" % [OFFICER_NAMES.get(officer, officer),
+		lines.append("%s  %s  %s" % [Game.items.officer_names.get(officer, officer),
 				Game.items.equipment.get(equip, {}).get("name", equip), ", ".join(carried)])
 	return lines
 
@@ -428,7 +437,7 @@ func _say(who: String, to: Variant, text: String) -> void:
 			listener.face_to(speaker.cell)
 		await _show(speaker)
 		face = speaker.data.get("face", who)
-		speaker_name = speaker.data.get("name", OFFICER_NAMES.get(who, ""))
+		speaker_name = speaker.data.get("name", Game.items.officer_names.get(who, ""))
 		speaker_y = int(speaker.position.y) - scroll.y
 	await dialog.say(face, speaker_name, text,
 			DialogLayout.box_on_top(speaker_y, int(FrameUi.WINDOW.size.y)))

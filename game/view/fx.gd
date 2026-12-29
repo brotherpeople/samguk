@@ -23,6 +23,8 @@ const SOUNDS := {
 	"accept": preload("res://assets/sfx/accept.wav"),
 	"attack": preload("res://assets/sfx/attack.wav"),
 	"hit": preload("res://assets/sfx/hit.wav"),
+	"coin": preload("res://assets/sfx/coin.wav"),
+	"blocked": preload("res://assets/sfx/blocked.wav"),
 }
 # The MIX palette, the only colours the fade may produce (scaled).
 const MIX := ["111100", "442211", "aa6633", "ddaa77", "ffeecc", "223322", "556622", "999944",
@@ -146,6 +148,8 @@ func setup_screen() -> void:
 		_players.append(player)
 
 func sound(key: String) -> void:
+	if not Game.settings.sfx:
+		return
 	var player := _players[_next_player]
 	_next_player = (_next_player + 1) % _players.size()
 	player.stream = SOUNDS[key]
