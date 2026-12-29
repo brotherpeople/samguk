@@ -150,7 +150,7 @@ STORY = ASSETS / "story"
 PEOPLE = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child soldier".split()
 FACES = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child gogugwon goguryeo_soldier".split()
 TILES = "dirt yard grass field wood mat".split()
-PROPS = ("pillar dais daebed curtain screen lamp banner choga pit_house office earth_wall gate fence well jar jars_row tree "
+PROPS = ("pillar dais daebed curtain screen lamp banner choga pit_house office earth_wall mud_wall gate fence well jar jars_row tree "
          "shop_front shelf chest cloth iron_bars counter tent stockade").split()
 
 
@@ -241,7 +241,7 @@ def test_props_layout():
 
 def test_long_walls_are_one_cell_pieces():
     props = story_json("props")
-    for name in "earth_wall earth_wall_y earth_wall_corner fence fence_y stockade stockade_y curtain".split():
+    for name in "earth_wall earth_wall_y earth_wall_corner mud_wall mud_wall_y fence fence_y stockade stockade_y curtain curtain_y".split():
         assert props[name]["footprint"] == [[0, 0]], name
 
 
@@ -289,3 +289,30 @@ def test_goguryeo_territory_is_land_only():
     inside = [(x, y) for y in range(768) for x in range(576) if area.getpixel((x, y))]
     sea = sum(1 for x, y in inside if not land.getpixel((x, y)))
     assert sea <= len(inside) * 0.01
+
+
+def test_mud_wall_is_low():
+    props = story_json("props")
+    assert props["mud_wall"]["rect"][3] < props["earth_wall"]["rect"][3] - 12
+
+
+DIGEST = """
+import hashlib, sys
+sys.path.insert(0, sys.argv[1])
+import export, iso_art, story_ui, world_art
+ims = [export.props_sheet()[0], iso_art.tile_sheet()[0], export.people_sheet()[0], export.faces_sheet()[0],
+       story_ui.sheet()[0], story_ui.chiyang_art(), world_art.world(False)]
+print(hashlib.sha256(b"".join(im.tobytes() for im in ims)).hexdigest())
+"""
+
+
+def test_story_art_is_deterministic_and_committed(tmp_path):
+    """다른 PYTHONHASHSEED 두 번에서 같은 그림이 나오고, 그것이 game/assets/story의 그림과 같다"""
+    import hashlib, os, subprocess, sys
+    art = str(Path(__file__).resolve().parent)
+    runs = {subprocess.run([sys.executable, "-c", DIGEST, art], env=os.environ | {"PYTHONHASHSEED": seed},
+                           capture_output=True, text=True, check=True).stdout for seed in ("1", "2")}
+    assert len(runs) == 1
+    files = ["props", "tiles", "people", "faces", "story_ui", "art_chiyang", "world"]
+    saved = hashlib.sha256(b"".join(load(f"story/{n}.png").tobytes() for n in files)).hexdigest()
+    assert runs.pop().strip() == saved

@@ -130,8 +130,12 @@ EYES = {
                 "..BKKKKKB.....BKKKB...", "..BwKKwwB....BwKKB....", "...bbbbb......bbbb...."],
     "smile": ["..BKKKKKB.....BKKKB...", "......................", "......................",
               "..BKKKKKB.....BKKKB...", ".BbbbbbbbB...BbbbbbB..", "..b....b.....b...b..."],
-    "child": ["...BKKKB.......BKKB...", "......................", "..BKKKKKB.....BKKKB...",
-              ".BKwKKKKKB...BKwKKB...", ".BKKKKKKbB...BKKKKB...", "..bbbbbbb.....bbbb...."],
+    "child": ["...bBBb........bBb....", "......................", "......................",
+              "...BKKKB.......BKKB...", "..bKwKKb......bKwK....", "...bwwb........bw....."],
+    "calm": ["..BKKKKKB.....BKKKB...", "......................", "......................",
+             "..BKKKKKKB....BKKKKB..", "..bBwKKwbB....bBKKbB..", "...bbbbbb.....bbbbb..."],
+    "lady": ["...bBKKBb.....bBKb....", "......................", "......................",
+             "..KKKKKKB....KKKKKB...", "..BwKKKwB.....BwKKB...", "...bbbbb......bbbb...."],
     "woman": ["...BKKKKB.....BKKB....", "......................", "......................",
               ".KKKKKKKB....KKKKB....", "..BwKKwwB....BwKKB....", "...bbbbb......bbb....."],
     "heavy": [".BKKKKKKKB....BKKKKKB.", ".KB......B....K.....B.", "......................",
@@ -144,6 +148,8 @@ EYES = {
                "..BKKKKKB.....BBBBB...", ".BwwKKwwbB...BbbbbbB..", "..bbbbbbb...b.bbbbb..."],
 }
 NOSE = {
+    "tiny": ["s..", "sb.", "bB."],
+    "button": ["s...", "sb..", ".sb.", "bsbB", ".BB."],
     "big": KING_NOSE,
     "small": ["s...", "sb..", "sb..", ".sb.", ".ssb", "bssbB", ".BbB."],
     "long": ["s....", "sb...", "sb...", "sb...", ".sb..", ".sb..", ".ssb.", "bsssbB", ".BbbB."],
@@ -154,6 +160,7 @@ MOUTH = {  # 수염이 없는 입(23, 45 자리, 23칸 폭)
     "smile": ["......................", "........B.....B........", ".........bBBBb........."],
     "lips": ["......................", ".........brrrb.........", "..........bRb.........."],
     "small": ["......................", "..........bBBb.........", "...........bb.........."],
+    "tiny": ["......................", "...........BB..........", "..........b..b........."],
     "grim": ["......................", "........bBBBBBB........", ".........b...b........."],
     "calm": ["......................", "..........BBBB.........", "......................"],
 }
@@ -164,7 +171,8 @@ JAW = {
     "narrow": [(24, 27), (44, 26), (46, 32), (46, 41), (44, 48), (39, 54), (34, 56), (28, 51), (25, 44), (24, 36)],
     "round": [(23, 28), (45, 27), (48, 33), (48, 43), (45, 50), (39, 55), (32, 55), (26, 51), (23, 45), (23, 36)],
     "soft": [(24, 27), (44, 26), (46, 32), (46, 41), (43, 48), (38, 52), (33, 53), (28, 50), (25, 44), (24, 36)],
-    "child": [(23, 31), (45, 30), (48, 36), (48, 45), (45, 51), (39, 55), (32, 55), (26, 52), (23, 46), (23, 38)],
+    "child": [(21, 30), (46, 29), (49, 36), (49, 46), (46, 53), (40, 57), (33, 58), (26, 55), (22, 48), (21, 38)],
+    "lady": [(24, 28), (44, 27), (46, 33), (46, 40), (43, 46), (38, 50), (34, 51), (29, 48), (25, 42), (24, 35)],
 }
 
 
@@ -194,13 +202,22 @@ def beard(im, kind, hair):
         paint(im, ["........BKKKKKKB.......", ".......K.bBBBBb.K......", "..........bbbb........."], 23, 45)
 
 
+# 몸집: (어깨와 깃의 가로 비율, 아래로 내리는 픽셀). 여자는 어깨가 좁고 처지며, 아이는 머리에 비해 몸이 작다
+BUILD = {"slim": (.86, -2), "child": (.72, 0)}
+
+
+def body_pts(pts, L):
+    k, dy = BUILD.get(L.get("build"), (1, 0))
+    return [(round(33 + (x - 33) * k), min(79, y + dy)) for x, y in pts]
+
+
 def clothes(im, L):
     """어깨와 깃: 옷 색, 망토, 미늘, 두건 자락"""
     robe = L["robe"]; d = ImageDraw.Draw(im)
     if L.get("cape"):
         shade(im, [("p", [(2, 68), (12, 58), (52, 58), (62, 68), (63, 79), (0, 79)])], L["cape"], reach=14)
     sh = [(8, 70), (18, 62), (46, 62), (56, 70), (58, 79), (6, 79)] if not L.get("wide") else [(4, 69), (16, 60), (48, 60), (60, 69), (62, 79), (2, 79)]
-    shade(im, [("p", sh)], robe, "K", reach=14)
+    shade(im, [("p", body_pts(sh, L))], robe, "K", reach=14)
     if L.get("cape"):
         shade(im, [("p", [(1, 68), (12, 58), (22, 60), (15, 70), (12, 79), (0, 79)])], L["cape"], "K", reach=10)
         shade(im, [("p", [(44, 60), (52, 58), (62, 68), (63, 79), (55, 79), (51, 69)])], "nNN", "K", reach=10)
@@ -214,14 +231,22 @@ def clothes(im, L):
                 if px[x, y][3] and px[x, y][:3] in (MIX[a[0]], MIX[a[1]], MIX[a[2]]) and (x + (y // 3) * 2) % 4 == 0:
                     for k in range(3): px[x, min(79, y + k)] = MIX["K"] + (255,)
     # 목
-    if L.get("head") != "hood":
+    if L.get("build") in BUILD:  # 가는 목
+        shade(im, [("p", [(30, 47), (39, 47), (39, 61), (35, 63), (30, 61)])], ["s", "s", "sb", "b", "b"], reach=10)
+        fill(im, [(37, 49), (39, 49), (39, 60), (37, 60)], "b")
+    else:
         shade(im, [("p", [(29, 48), (41, 48), (41, 62), (35, 66), (29, 62)])], ["s", "s", "sb", "b", "b"], reach=10)
         fill(im, [(38, 50), (41, 50), (41, 61), (38, 61)], "b")
     # 깃: 흰 속깃 위로 겉깃이 왼쪽에서 오른쪽 아래로 여며진다
     inner, outer = L.get("collar", ("whh", robe if isinstance(robe, list) else robe[1] + robe[1] + robe[2]))
-    shade(im, [("p", [(21, 62), (27, 60), (38, 73), (38, 79), (30, 79)])], inner, "K")
-    shade(im, [("p", [(45, 60), (40, 62), (36, 71), (38, 79), (44, 79)])], inner, "K")
-    shade(im, [("p", [(24, 63), (29, 62), (39, 74), (39, 79), (35, 79)])], outer, "K")
+    shade(im, [("p", body_pts([(21, 62), (27, 60), (38, 73), (38, 79), (30, 79)], L))], inner, "K")
+    shade(im, [("p", body_pts([(45, 60), (40, 62), (36, 71), (38, 79), (44, 79)], L))], inner, "K")
+    shade(im, [("p", body_pts([(24, 63), (29, 62), (39, 74), (39, 79), (35, 79)], L))], outer, "K")
+    if L.get("hold") == "scroll":  # 사관: 가슴 앞에 펼친 두루마리와 붓
+        shade(im, [("p", [(14, 70), (50, 67), (51, 75), (15, 78)])], "whh", "K")
+        for x in range(20, 46, 4): d.line((x, 70 - (x - 14) // 12, x, 75 - (x - 14) // 12), fill=MIX["H"] + (255,))
+        for x0, y0 in ((12, 69), (50, 66)): fill(im, [(x0, y0), (x0 + 3, y0), (x0 + 3, y0 + 10), (x0, y0 + 10)], "b")
+        d.line((44, 56, 54, 68), fill=MIX["b"] + (255,), width=2); d.line((54, 68, 56, 71), fill=MIX["K"] + (255,), width=2)
     if L.get("cape"): paint(im, ["yy.", "yyy", ".yb", "..b"], 29, 67)  # 망토 끈 매듭
 
 
@@ -257,8 +282,19 @@ def headgear(im, L):
             shade(im, [("p", [(x0, 18), (x0 - 4, 0), (x0 - 1, 1), (x0 + 2, 17)])], "whH", "K")
         shade(im, [("p", [(21, 29), (23, 18), (34, 6), (45, 18), (47, 29)])], "rRR", "K", reach=8)
         fill(im, [(20, 25), (48, 24), (48, 29), (20, 30)], "R"); d.line((20, 25, 48, 24), fill=MIX["y"] + (255,))
-    elif kind == "hood":  # 두건의 앞 자락: 이마를 덮고 얼굴 둘레를 두른다(뒤 자락은 build가 얼굴보다 먼저 그린다)
-        shade(im, [("p", [(21, 34), (22, 22), (28, 15), (36, 13), (44, 16), (49, 24), (49, 34), (46, 28), (36, 25), (25, 28)])], "cnN", "K", reach=10)
+    elif kind == "hood":  # 사관의 두건: 머리를 감싸고 뒤로 자락이 늘어진 짙은 천. 얼굴과 턱은 드러난다
+        shade(im, [("p", [(15, 50), (16, 34), (20, 27), (25, 29), (25, 46), (20, 54)])], "nNN", "K", reach=10)
+        shade(im, [("p", [(20, 31), (20, 18), (26, 10), (35, 7), (43, 9), (48, 16), (49, 29), (44, 27), (34, 26), (25, 28)])], "cnN", "K", reach=8)
+        fill(im, [(20, 27), (49, 25), (49, 30), (20, 32)], "N"); d.line((21, 27, 48, 25), fill=MIX["c"] + (255,))  # 이마에 접어 두른 단
+        for a, b in (((27, 12), (24, 25)), ((36, 8), (36, 24)), ((18, 34), (19, 48))): d.line((a, b), fill=MIX["N"] + (255,))
+    elif kind == "bound":  # 여자: 가운데 가르마, 관자놀이로 둥글게 내린 머리, 뒤통수 아래에 묶은 쪽과 비녀
+        shade(im, [("e", (10, 30, 24, 43))], ["H", "HK", "K", "K", "K"], "K")
+        shade(im, [("p", [(18, 34), (22, 30), (25, 31), (25, 50), (21, 48)])], "HKK", "K")  # 귀 뒤로 흘러내린 머리
+        shade(im, [("p", [(22, 38), (21, 24), (24, 16), (31, 12), (38, 12), (44, 15), (47, 21), (48, 30), (45, 27), (40, 25), (35, 24), (30, 25), (26, 28), (24, 33)])], ["H", "HK", "K", "K", "K"], "K", reach=8)
+        d.line((35, 13, 34, 23), fill=MIX["b"] + (255,))  # 가르마
+        for a, b in (((31, 15), (26, 26)), ((40, 15), (45, 24))): d.line((a, b), fill=MIX["H"] + (255,))
+        d.line((7, 34, 22, 38), fill=MIX["y"] + (255,)); paint(im, ["yw", "yy"], 5, 33)  # 비녀
+        paint(im, ["r", "r", "r"], 15, 42)  # 댕기
     elif kind in ("band", "tufts", "bun", "wrap", "leather"):
         # 머리카락 덩이
         top = [(21, 29), (21, 20), (25, 13), (32, 10), (40, 11), (45, 15), (47, 22), (47, 29)]
@@ -289,19 +325,19 @@ def headgear(im, L):
 
 # 사람마다의 얼굴. robe: 옷(세 글자 또는 다섯 단계), jaw/eyes/nose/mouth: 위 표, beard: beard(), head: headgear()
 FACE_LOOKS = {
-    "geungusu": dict(robe="rRR", armor="hHK", jaw="soft", eyes="young", nose="small", mouth="firm", head="cap", collar=("whh", "RRK")),
+    "geungusu": dict(robe="rRR", armor="hHK", jaw="narrow", eyes="young", nose="long", mouth="firm", head="cap", collar=("whh", "RRK"), ey=-1),
     "makgohae": dict(robe="HBK", armor="hHK", jaw="broad", eyes="old", nose="big", head="helm", hair="h", beard="long", wide=True, plume="wwh"),
-    "goheung": dict(robe="whH", jaw="narrow", eyes="narrow", nose="long", head="gauze", beard="thin", collar=("whh", "KKK"), wrinkle=True),
-    "sagi": dict(robe="bBK", jaw="narrow", eyes="worried", nose="small", mouth="grim", head="band", band="H", messy=True),
-    "sagwan": dict(robe="nNN", jaw="soft", eyes="closed", nose="small", mouth="calm", head="hood", collar=("hhH", "NNK")),
-    "merchant": dict(robe="ybB", jaw="round", eyes="smile", nose="round", head="wrap", beard="mustache", wide=True),
+    "goheung": dict(robe="whH", jaw="narrow", eyes="narrow", nose="long", head="gauze", beard="thin", collar=("whh", "KKK"), wrinkle=True, ex=1, cheek="gaunt"),
+    "sagi": dict(robe="bBK", jaw="soft", eyes="worried", nose="button", mouth="small", head="band", band="H", messy=True, ey=1, cheek="gaunt", build="slim"),
+    "sagwan": dict(robe="nNN", jaw="square", eyes="calm", nose="long", mouth="calm", head="hood", collar=("hhH", "NNK"), hold="scroll"),
+    "merchant": dict(robe="ybB", jaw="round", eyes="smile", nose="round", head="wrap", beard="mustache", wide=True, cheek="ruddy"),
     "old_soldier": dict(robe="bBK", armor="sbB", jaw="square", eyes="squint", nose="big", head="leather", hair="H", beard="stubble", scar=True, wrinkle=True),
-    "man": dict(robe="shb", jaw="square", eyes="plain", nose="small", mouth="firm", head="band", band="w"),
-    "woman": dict(robe="whH", jaw="soft", eyes="woman", nose="small", mouth="lips", head="bun", collar=("whh", "rRR")),
+    "man": dict(robe="shb", jaw="broad", eyes="plain", nose="round", mouth="firm", head="band", band="w", ey=1),
+    "woman": dict(robe="whH", jaw="lady", eyes="lady", nose="tiny", mouth="lips", head="bound", collar=("whh", "rRR"), build="slim", ey=1),
     "elder": dict(robe="hHB", jaw="narrow", eyes="old", nose="long", head="band", band="b", hair="w", beard="long", wrinkle=True),
-    "child": dict(robe="ysb", jaw="child", eyes="child", nose="small", mouth="smile", head="tufts", collar=("whh", "rRR")),
+    "child": dict(robe="ysb", jaw="child", eyes="child", nose="tiny", mouth="tiny", head="tufts", collar=("whh", "rRR"), build="child", cheek="child"),
     "gogugwon": dict(robe="rRR", jaw="broad", eyes="heavy", nose="big", head="white_crown", beard="full", collar=("whh", "KKK"), wrinkle=True),
-    "goguryeo_soldier": dict(robe="rRR", armor="rRK", jaw="square", eyes="stern", nose="big", mouth="grim", head="feather"),
+    "goguryeo_soldier": dict(robe="rRR", armor="rRK", jaw="narrow", eyes="stern", nose="long", mouth="grim", head="feather", ey=1),
 }
 
 
@@ -309,10 +345,7 @@ def build(L):
     im = Image.new("RGBA", (W, H))
     clothes(im, L)
     jaw = JAW[L["jaw"]]
-    if L["head"] == "hood":  # 두건 뒤 자락: 머리와 귀를 덮고 어깨로 흘러내린다
-        shade(im, [("p", [(16, 79), (16, 36), (19, 20), (26, 12), (36, 10), (45, 14), (50, 24), (51, 40), (48, 56), (46, 79)])], "cnN", "K", reach=16)
-        ImageDraw.Draw(im).line((19, 30, 18, 70), fill=MIX["N"] + (255,)); ImageDraw.Draw(im).line((48, 40, 45, 76), fill=MIX["K"] + (255,))
-    else:  # 귀
+    if L["head"] != "hood":  # 귀(두건은 귀를 덮는다)
         ey = 37 if L["jaw"] == "child" else 35
         shade(im, [("e", (20, ey, 26, ey + 11))], "sbB", "K"); paint(im, [".b", "bB", "bs", "bB", ".b"], 22, ey + 3)
     shade(im, [("p", jaw)], ["s", "s", "s", "s", "b"], "K", reach=24)
@@ -324,13 +357,17 @@ def build(L):
             ImageDraw.Draw(im).line((28, y, 40, y - 1), fill=MIX["b"] + (255,))
         paint(im, ["b..", ".b.", ".b.", "..b", "..b"], 33, 43)
     headgear(im, L)
-    ey = 31 if L["jaw"] != "child" else 34
-    paint(im, ["bbbbbbb......bbbb"], 26, ey + 2)  # 눈두덩 그늘
+    ey = (31 if L["jaw"] != "child" else 35) + L.get("ey", 0); ex = 25 + L.get("ex", 0)
+    if L["eyes"] != "child": paint(im, ["bbbbbbb......bbbb"], ex + 1, ey + 2)  # 눈두덩 그늘
     eyes = EYES[L["eyes"]]
-    paint(im, [r.replace("h", "h" if L.get("hair") in ("w", "h") else "K").replace("H", "H" if L.get("hair") in ("w", "h") else "K") for r in eyes], 25, ey)
-    nose = NOSE[L["nose"]]; paint(im, nose, 36, 36 if L["jaw"] != "child" else 39)
+    paint(im, [r.replace("h", "h" if L.get("hair") in ("w", "h") else "K").replace("H", "H" if L.get("hair") in ("w", "h") else "K") for r in eyes], ex, ey)
+    nose = NOSE[L["nose"]]; paint(im, nose, 36 + L.get("ex", 0) // 2, (36 if L["jaw"] != "child" else 41) + L.get("ny", 0))
+    cheek = L.get("cheek")
+    if cheek == "gaunt": paint(im, ["b...", "b...", ".b..", ".b.."], 28, 41); paint(im, ["b", "b", "b"], 44, 40)  # 홀쭉한 볼
+    elif cheek == "ruddy": paint(im, ["r.r", ".r."], 27, 41); paint(im, ["r.", ".r"], 43, 41)  # 불그레한 볼
+    elif cheek == "child": paint(im, ["r.r.", ".r.r"], 26, 45); paint(im, ["r.", ".r"], 44, 45)
     if L.get("scar"): ImageDraw.Draw(im).line((27, 37, 32, 46), fill=MIX["B"] + (255,)); ImageDraw.Draw(im).line((28, 37, 33, 46), fill=MIX["b"] + (255,))
-    if "mouth" in L: paint(im, MOUTH[L["mouth"]], 23, 46 if L["jaw"] != "child" else 47)
+    if "mouth" in L: paint(im, MOUTH[L["mouth"]], 23, (46 if L["jaw"] != "child" else 48) + L.get("my", 0))
     if "beard" in L: beard(im, L["beard"], {"H": "h"}.get(L.get("hair", "K"), L.get("hair", "K")) if L["beard"] == "long" else "K")
     return rim(im)
 

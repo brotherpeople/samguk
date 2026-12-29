@@ -377,8 +377,8 @@ def p_jars_row():
     return p.done([(0, 0), (1, 0)])
 
 
-def rammed(zf, cut=None, H=32):
-    """판축 토성 한 칸을 높이 함수 zf(X, Y)로 그린다. 앞 비탈은 밝은 켜, 오른쪽 비탈은 그늘진 켜, 윗면은 풀.
+def rammed(zf, cut=None, H=32, top="lg", tufts=26, seed="rampart"):
+    """판축 흙 둑 한 칸을 높이 함수 zf(X, Y)로 그린다. 앞 비탈은 밝은 켜, 오른쪽 비탈은 그늘진 켜, 윗면은 top 두 색(풀이나 이엉).
     한 칸씩 이어 놓으면 뒤 칸의 잘린 끝면을 앞 칸이 덮는다. cut: 이어지는 끝면 쪽('x'나 'y')"""
     p = Prop(64, 64, 32, 40); N = 40
     def layers(lit, x, y, z):
@@ -398,10 +398,10 @@ def rammed(zf, cut=None, H=32):
         for yy in range(round(gy - z), round(gy)):
             hz = gy - yy
             kind = side if yy == round(gy - z) or not end else end
-            c = ("l" if dith(round(gx), yy, .3) else "g") if kind == "top" else layers(kind == "front", round(gx), yy, hz)
+            c = (top[0] if dith(round(gx), yy, .3) else top[1]) if kind == "top" else layers(kind == "front", round(gx), yy, hz)
             p.dot(round(gx), yy, c)
-    rnd = random.Random(hash(str(zf(.5, .2)) + str(cut)))
-    for _ in range(26):  # 비탈에 붙은 풀포기
+    rnd = random.Random(f"{seed}{cut}")  # 문자열 시드는 실행마다 같다(hash()는 실행마다 바뀐다)
+    for _ in range(tufts):  # 비탈에 붙은 풀포기
         X, Y = rnd.random(), rnd.random(); z = zf(X, Y)
         if 3 < z < H - 2:
             x, y = p.P(X, Y, z); p.dot(x, y, "G"); p.dot(x + 1, y - 1, "g"); p.dot(x - 1, y - 1, "G")
@@ -428,7 +428,22 @@ def p_earth_wall_corner():
     def zf(X, Y):  # 높이는 L자 가운데 줄(한가운데에서 오른쪽 아래와 왼쪽 아래로)까지의 거리로 정한다. 바깥 모서리는 둥글다
         d = min(math.hypot(max(.5 - X, 0), Y - .5), math.hypot(X - .5, max(.5 - Y, 0)))
         return 32 * max(0, min(1, (.5 - d) / .3))
-    return rammed(zf)
+    return rammed(zf, seed="corner")
+
+
+def low_ridge(t, H=15):
+    """흙담의 단면: 밑은 .25..75, 윗면은 .37..63"""
+    return H * max(0, min(1, min(t - .25, .75 - t) / .12))
+
+
+def mud_wall(axis):
+    """흙담 한 칸: 마을 집과 마당을 두르는 낮은 흙 담. 켜켜이 다진 흙 위에 이엉을 얹었다. 토성(earth_wall)보다 훨씬 낮고 얇다"""
+    zf = (lambda X, Y: low_ridge(Y)) if axis == "x" else (lambda X, Y: low_ridge(X))
+    return rammed(zf, axis, H=15, top="ys", tufts=8, seed="mud")
+
+
+def p_mud_wall(): return mud_wall("x")
+def p_mud_wall_y(): return mud_wall("y")
 
 
 def run(axis, a, b):
@@ -765,7 +780,7 @@ PROPS = {
     "screen": p_screen, "lamp": p_lamp, "banner": p_banner,
     # 마을
     "choga": p_choga, "pit_house": p_pit_house, "office": p_office, "earth_wall": p_earth_wall, "earth_wall_y": p_earth_wall_y,
-    "earth_wall_corner": p_earth_wall_corner, "gate": p_gate, "fence": p_fence, "fence_y": p_fence_y, "well": p_well,
+    "earth_wall_corner": p_earth_wall_corner, "mud_wall": p_mud_wall, "mud_wall_y": p_mud_wall_y, "gate": p_gate, "fence": p_fence, "fence_y": p_fence_y, "well": p_well,
     "jar": p_jar, "jar_sunk": p_jar_sunk, "jars_row": p_jars_row, "tree": p_tree,
     # 상점
     "shop_front": p_shop_front, "shelf": p_shelf, "chest": p_chest, "cloth": p_cloth, "iron_bars": p_iron_bars, "counter": p_counter,
@@ -786,7 +801,7 @@ def prop(kind):
 
 
 # 이음 조각: 앞 조각의 끝면을 덮는 쪽(X=0 또는 Y=0 면)에는 테두리를 두지 않아 이은 자리에 금이 가지 않는다
-SEAM = {"earth_wall": "x", "earth_wall_y": "y", "curtain": "x", "curtain_y": "y"}
+SEAM = {"earth_wall": "x", "earth_wall_y": "y", "mud_wall": "x", "mud_wall_y": "y", "curtain": "x", "curtain_y": "y"}
 
 
 def seamless(raw, rimmed, axis, ox, oy):
