@@ -20,8 +20,12 @@ def cell(sheet, row, col):
     return sheet.crop((col * 32, row * 32, col * 32 + 32, row * 32 + 32))
 
 
+STORY_PNGS = ["tiles", "props", "people", "faces", "world", "world_dark_", "cities", "cities_dim_", "story_ui", "art_chiyang"]
+
+
 def test_all_assets_in_palette():
-    assert len(list(ASSETS.rglob("*.png"))) == 7
+    assert len(list(ASSETS.rglob("*.png"))) == 7 + len(STORY_PNGS)
+    assert {p.stem for p in (ASSETS / "story").glob("*.png")} == set(STORY_PNGS)
     assert check_palette.check(ASSETS) == []
 
 
@@ -140,3 +144,148 @@ def test_person_has_four_redrawn_directions():
 def test_face_size():
     import faces
     assert faces.face("geunchogo").size == (64, 80)
+
+
+STORY = ASSETS / "story"
+PEOPLE = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child soldier".split()
+FACES = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child gogugwon goguryeo_soldier".split()
+TILES = "dirt yard grass field wood mat".split()
+PROPS = ("pillar dais daebed curtain screen lamp banner choga pit_house office earth_wall gate fence well jar jars_row tree "
+         "shop_front shelf chest cloth iron_bars counter tent stockade").split()
+
+
+def story_json(name):
+    return json.loads((STORY / f"{name}.json").read_text("utf-8"))
+
+
+def test_story_sheets_list_every_name():
+    assert set(story_json("people")) == set(PEOPLE)
+    assert set(story_json("faces")) == set(FACES)
+    props = story_json("props")
+    for name in "choga pit_house office earth_wall gate jar well shop_front tent daebed lamp".split():
+        assert props[name]["footprint"], name
+
+
+def test_no_stone_wall_or_late_folk_props():
+    assert not {"stone_wall", "jangdokdae", "sotdae", "candle", "throne"} & set(story_json("props"))
+
+
+def test_world_dark_matches_size():
+    assert load("story/world.png").size == load("story/world_dark_.png").size == (576, 768)
+
+
+def test_world_dark_is_world_at_0_7():
+    table = {c + (255,): tuple(round(v * 0.7) for v in c) + (255,) for c in MIX.values()}
+    light, dark = load("story/world.png"), load("story/world_dark_.png")
+    assert list(dark.get_flattened_data()) == [table[p] for p in light.get_flattened_data()]
+
+
+def test_tiles_sheet():
+    index = story_json("tiles")
+    assert set(TILES) <= set(index)
+    sheet = load("story/tiles.png")
+    assert sheet.height == 16 and sheet.width == 32 * len(index)
+    for name, i in index.items():
+        cut = sheet.crop((i * 32, 0, i * 32 + 32, 16))
+        assert cut.getbbox(), name
+        if name in TILES:  # full diamond: every pixel inside, none outside
+            import iso_art
+            for y in range(16):
+                for x in range(32):
+                    assert bool(cut.getpixel((x, y))[3]) == iso_art.inside(x, y), (name, x, y)
+
+
+def test_people_sheet():
+    index = story_json("people")
+    sheet = load("story/people.png")
+    assert sheet.size == (24 * 8, 32 * len(PEOPLE))
+    assert sorted(index.values()) == list(range(len(PEOPLE)))
+    for name, row in index.items():
+        cells = [sheet.crop((c * 24, row * 32, c * 24 + 24, row * 32 + 32)) for c in range(8)]
+        assert all(c.getbbox() for c in cells), name
+        assert len({c.tobytes() for c in cells}) == 8, name  # every direction and frame is its own drawing
+        flipped = cells[0].transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes()
+        assert cells[2].tobytes() != flipped, name
+
+
+def test_faces_sheet():
+    index = story_json("faces")
+    sheet = load("story/faces.png")
+    assert sheet.size == (64 * len(FACES), 80)
+    assert sorted(index.values()) == list(range(len(FACES)))
+    cuts = {n: sheet.crop((i * 64, 0, i * 64 + 64, 80)).tobytes() for n, i in index.items()}
+    assert len(set(cuts.values())) == len(FACES)
+
+
+def test_props_layout():
+    props = story_json("props")
+    assert set(PROPS) <= set(props)
+    sheet = load("story/props.png")
+    for name, p in props.items():
+        x, y, w, h = p["rect"]
+        assert x + w <= sheet.width and y + h <= sheet.height, name
+        assert sheet.crop((x, y, x + w, y + h)).getbbox(), name
+        ax, ay = p["anchor"]
+        assert 0 <= ax < w and 0 <= ay < h, name
+        assert [0, 0] in p["footprint"], name
+        # one part per footprint cell; drawn in depth order the parts rebuild the whole prop
+        assert sorted(q["cell"] for q in p["parts"]) == sorted(p["footprint"]), name
+        whole = Image.new("RGBA", (w, h))
+        for q in sorted(p["parts"], key=lambda q: (q["cell"][0] + q["cell"][1], q["cell"][0])):
+            px, py, pw, ph = q["rect"]
+            cx, cy = q["cell"]
+            at = (ax + (cx - cy) * 16 - q["anchor"][0], ay + (cx + cy) * 8 - q["anchor"][1])
+            whole.alpha_composite(sheet.crop((px, py, px + pw, py + ph)), at)
+        assert whole.tobytes() == sheet.crop((x, y, x + w, y + h)).tobytes(), name
+
+
+def test_long_walls_are_one_cell_pieces():
+    props = story_json("props")
+    for name in "earth_wall earth_wall_y earth_wall_corner fence fence_y stockade stockade_y curtain".split():
+        assert props[name]["footprint"] == [[0, 0]], name
+
+
+def test_story_ui_layout():
+    ui = story_json("story_ui")
+    sheet = load("story/story_ui.png")
+    for name in "icon_officers icon_items icon_map icon_func".split():
+        assert ui[name][2:] == [32, 32], name
+    assert ui["dialog"][2:] == [448, 96]
+    for name in "dialog title exit icon_officers icon_items icon_map icon_func".split():
+        x, y, w, h = ui[name]
+        assert sheet.crop((x, y, x + w, y + h)).getbbox(), name
+    x, y, w, h = ui["exit"]
+    assert (w, h) == (32, 16)
+
+
+def test_dialog_band_is_thin():
+    import story_ui
+    assert story_ui.BAND == 7
+
+
+def test_cities_sheets():
+    bright, dim = load("story/cities.png"), load("story/cities_dim_.png")
+    assert bright.size == (32, 16) and dim.size == (16, 16)
+    table = {c + (255,): tuple(round(v * 0.4) for v in c) + (255,) for c in MIX.values()}
+    plain = bright.crop((0, 0, 16, 16))
+    assert list(dim.get_flattened_data()) == [table.get(p, p) for p in plain.get_flattened_data()]
+    ringed = bright.crop((16, 0, 32, 16))
+    assert MIX["y"] + (255,) in ringed.get_flattened_data()
+
+
+def test_illustration_fits():
+    w, h = load("story/art_chiyang.png").size
+    assert w <= 416 and h <= 224
+
+
+def test_goguryeo_territory_is_land_only():
+    import world_art
+    from PIL import ImageDraw
+    world = json.loads((ASSETS.parent / "data" / "world.json").read_text("utf-8"))
+    poly = next(t["polygon"] for t in world["territories"] if t["nation"] == "goguryeo")
+    area = Image.new("1", (576, 768))
+    ImageDraw.Draw(area).polygon([tuple(p) for p in poly], fill=1)
+    land = world_art.land_mask()
+    inside = [(x, y) for y in range(768) for x in range(576) if area.getpixel((x, y))]
+    sea = sum(1 for x, y in inside if not land.getpixel((x, y)))
+    assert sea <= len(inside) * 0.01

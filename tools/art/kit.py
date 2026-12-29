@@ -96,7 +96,7 @@ def shade(im, shapes, cols, edge=None, reach=9):
             if on(x, y):
                 up = next((i for i in range(1, reach) if not on(x-i//2, y-i)), reach); dn = next((i for i in range(1, reach) if not on(x+i//2, y+i)), reach)
                 t = up/(up+dn); band = cols[0 if t < .3 else 1 if t < .46 else 2 if t < .62 else 3 if t < .8 else 4]
-                i = (x+y+1) % 2 if len(band) == 2 else (y % 2)*2 + x % 2 if len(band) == 4 else 0
+                i = (x+y) % 2 if len(band) == 2 else (y % 2)*2 + x % 2 if len(band) == 4 else 0  # same phase as terrain.dith: first colour on even x+y
                 px[x, y] = MIX[band[i]] + (255,)
             elif edge and px[x, y][3] and any(on(x+a, y+b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))): px[x, y] = MIX[edge] + (255,)
 

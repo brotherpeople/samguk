@@ -1,0 +1,12 @@
+{
+  "dirt": 0,
+  "yard": 1,
+  "grass": 2,
+  "field": 3,
+  "wood": 4,
+  "mat": 5,
+  "edge_ul": 6,
+  "edge_ur": 7,
+  "edge_dr": 8,
+  "edge_dl": 9
+}

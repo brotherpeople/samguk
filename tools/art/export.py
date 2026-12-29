@@ -131,20 +131,111 @@ def preview(sheet):
     return out.resize((out.width * 4, out.height * 4), Image.Resampling.NEAREST)
 
 
+FACINGS = [(fc, f) for fc in ("dr", "dl", "ur", "ul") for f in (0, 1)]  # people.png의 열 순서
+
+
+def people_sheet():
+    names = list(people.LOOKS)
+    sheet = Image.new("RGBA", (24 * 8, 32 * len(names)))
+    for row, who in enumerate(names):
+        for col, (fc, f) in enumerate(FACINGS):
+            sheet.alpha_composite(people.person(who, fc, f), (col * 24, row * 32))
+    return sheet, {n: i for i, n in enumerate(names)}
+
+
+def faces_sheet():
+    names = list(faces.WHO)
+    sheet = Image.new("RGBA", (64 * len(names), 80))
+    for i, who in enumerate(names): sheet.alpha_composite(faces.face(who), (i * 64, 0))
+    return sheet, {n: i for i, n in enumerate(names)}
+
+
+def props_sheet(width=512):
+    """소품 전체 그림과 칸 조각을 선반식으로 늘어놓는다. props.json: 이름 → rect, anchor(칸 (0, 0) 중심), footprint,
+    parts([{cell, rect, anchor(그 칸 중심)}]). 게임은 조각을 칸마다 따로 놓아 Iso.depth(같으면 x)로 정렬한다"""
+    items, index = [], {}
+    for kind in iso_art.PROPS:
+        full, fp, anchor = iso_art.prop(kind)
+        entry = {"rect": len(items), "anchor": list(anchor), "footprint": [list(c) for c in fp], "parts": []}
+        items.append(full)
+        for cell, im, anc in iso_art.parts(kind):
+            entry["parts"].append({"cell": list(cell), "rect": len(items), "anchor": list(anc)}); items.append(im)
+        index[kind] = entry
+    rects, x, y, row = [], 0, 0, 0
+    for im in items:
+        if x + im.width > width: x, y, row = 0, y + row + 1, 0
+        rects.append([x, y, im.width, im.height]); x += im.width + 1; row = max(row, im.height)
+    sheet = Image.new("RGBA", (width, y + row))
+    for im, (rx, ry, _, _) in zip(items, rects): sheet.alpha_composite(im, (rx, ry))
+    for entry in index.values():
+        entry["rect"] = rects[entry["rect"]]
+        for q in entry["parts"]: q["rect"] = rects[q["rect"]]
+    return sheet, index
+
+
+def dim(im, level=0.4):
+    table = {c + (255,): scaled(c, level) + (255,) for c in MIX.values()}
+    out = im.copy(); out.putdata([table.get(p, p) for p in im.get_flattened_data()])
+    return out
+
+
+def story_assets(out):
+    """game/assets/story 의 그림 전부"""
+    out.mkdir(parents=True, exist_ok=True)
+    for name, (im, index) in (("tiles", iso_art.tile_sheet()), ("props", props_sheet()), ("people", people_sheet()),
+                              ("faces", faces_sheet()), ("story_ui", story_ui.sheet())):
+        im.save(out / f"{name}.png"); write_json(out / f"{name}.json", index)
+    world = world_art.world(False)
+    world.save(out / "world.png"); darkened(world).save(out / "world_dark_.png")
+    cities = Image.new("RGBA", (32, 16)); cities.alpha_composite(world_art.castle(), (0, 0)); cities.alpha_composite(world_art.castle(True), (16, 0))
+    cities.save(out / "cities.png"); dim(world_art.castle()).save(out / "cities_dim_.png")
+    story_ui.chiyang_art().save(out / "art_chiyang.png")
+
+
+TOWN = ["ggggggdddggggg", "gyyyyydddyyyyg", "gyyyyydddyyyyg", "gyyyyydddyyyyg", "gggggddddddggg", "gyyygddddyyyyg",
+        "gyyygddddyyyyg", "gyyyyddddyyyyg", "gffggddddggffg", "gffggddddggffg"]
+
+
 def story_preview():
-    """이야기 장면 시안을 4배로 늘린 한 장: 조형 4방향×2프레임과 얼굴, 마을 한 구석, 대화창, 한성 둘레 지도(밝은 것, 어두운 것)"""
-    out = Image.new("RGBA", (396, 582), MIX["l"] + (255,))
-    for i, (fc, f) in enumerate((fc, f) for fc in ("dr", "dl", "ur", "ul") for f in (0, 1)):
-        out.alpha_composite(people.person("geunchogo", fc, f), (4 + i * 28, 28))
-    king = faces.face("geunchogo")
-    out.alpha_composite(king, (236, 4))
-    out.alpha_composite(iso_art.corner(people.person("geunchogo", "dr", 0)), (30, 90))
-    box = story_ui.dialog_frame(336, 104)
-    box.alpha_composite(king, (14, 12))
-    out.alpha_composite(box, (30, 324))
-    out.alpha_composite(world_art.world(False), (4, 434))
-    out.alpha_composite(world_art.world(True), (200, 434))
-    return out.resize((out.width * 4, out.height * 4), Image.Resampling.NEAREST)
+    """이야기 장면 그림을 모은 확인용 그림(2배): 조형 13명 × 8칸, 얼굴 14장, 마을 한 구석, 궁 안, 도구상 안, 진영,
+    대화창, 도시 지도(적 영토는 어둡게, 도시 표시)"""
+    king = lambda f, fr=0: people.person("geunchogo", f, fr)
+    who = lambda n, f="dr", fr=0: people.person(n, f, fr)
+    walls = [("earth_wall_corner", 0, 0)] + [("earth_wall", x, 0) for x in range(1, 6)] + [("gate", 6, 0)] + \
+            [("earth_wall", x, 0) for x in range(8, 14)] + [("earth_wall_y", 0, y) for y in range(1, 10)]
+    town = iso_art.compose(TOWN, walls + [("office", 2, 1), ("choga", 10, 1), ("pit_house", 2, 5), ("shop_front", 10, 5), ("jar", 9, 4),
+                                          ("jars_row", 11, 3), ("well", 7, 7), ("tree", 12, 8), ("fence_y", 9, 1), ("fence_y", 9, 2), ("jar_sunk", 4, 8)],
+                           [(king("dr"), 6, 2), (who("merchant", "dl"), 12, 7), (who("old_soldier", "dl"), 8, 1), (who("woman", "ur", 1), 5, 6),
+                            (who("child", "dr", 1), 7, 5), (who("elder", "dl"), 4, 4), (who("man", "ul"), 8, 4)])
+    palace = iso_art.compose(["mmmmmmmm", "mmmmmmmm", "wwmmmmww", "wwwmmwww", "wwwmmwww", "wwwmmwww"],
+                             [("curtain", x, 0) for x in range(0, 8)] + [("curtain_y", 0, y) for y in range(1, 6)] +
+                             [("screen", 3, 0), ("dais", 3, 1), ("daebed", 3, 1), ("pillar", 1, 2), ("pillar", 6, 2), ("lamp", 2, 1), ("lamp", 6, 1), ("banner", 7, 1)],
+                             [(king("dr"), 4, 2), (who("geungusu", "ul"), 5, 4), (who("goheung", "ul"), 2, 4), (who("makgohae", "ul", 1), 6, 4)])
+    shop = iso_art.compose(["wwwwww", "wwwwww", "wwwwww", "wwwwww", "wwwwww"],
+                           [("shelf", x, 0) for x in range(1, 5)] + [("counter", 2, 2), ("chest", 0, 1), ("cloth", 5, 1), ("iron_bars", 0, 3), ("jar", 5, 3)],
+                           [(who("merchant", "dr"), 3, 1), (king("ur"), 3, 4)])
+    camp = iso_art.compose(["ggggggg", "gyyyyyg", "gyyyyyg", "gyyyyyg", "gddddyg", "gyyyyyg"],
+                           [("stockade", x, 0) for x in range(0, 7)] + [("stockade_y", 0, y) for y in range(1, 6)] +
+                           [("tent", 1, 1), ("tent", 4, 1), ("banner", 3, 3), ("tree", 6, 5)],
+                           [(who("soldier", "dl"), 4, 4), (who("soldier", "dr", 1), 2, 4), (who("sagi", "dl"), 5, 4)])
+    psheet, _ = people_sheet(); fsheet, _ = faces_sheet()
+    box = story_ui.dialog_frame(*story_ui.DIALOG); box.alpha_composite(faces.face("geunchogo"), (8, 8))
+    world = world_art.world(False); dark = darkened(world)
+    mask = Image.new("L", world.size)
+    ImageDraw.Draw(mask).polygon([tuple(p) for p in world_art.goguryeo_polygon()], fill=255)
+    world.paste(dark, (0, 0), mask)
+    data = json.loads((GAME / "data" / "world.json").read_text(encoding="utf-8"))
+    for cid, c in data["cities"].items():
+        im = world_art.castle(cid in ("hanseong", "chiyang"))
+        if cid not in ("hanseong", "chiyang"): im = dim(im)
+        world.alpha_composite(im, (c["pos"][0] - 8, c["pos"][1] - 12))
+    out = Image.new("RGBA", (1270, 1060), MIX["l"] + (255,))
+    out.alpha_composite(psheet, (4, 4)); out.alpha_composite(fsheet.crop((0, 0, 448, 80)), (200, 4)); out.alpha_composite(fsheet.crop((448, 0, 896, 80)), (200, 88))
+    out.alpha_composite(town, (200, 172)); out.alpha_composite(palace, (4, 430)); out.alpha_composite(shop, (240, 460)); out.alpha_composite(camp, (430, 430))
+    out.alpha_composite(box, (4, 650)); out.alpha_composite(story_ui.sheet()[0].crop((0, 96, 448, 132)), (4, 750))
+    out.alpha_composite(story_ui.chiyang_art(), (4, 790))
+    out.alpha_composite(world, (690, 4))
+    return out.resize((out.width * 2, out.height * 2), Image.Resampling.NEAREST)
 
 
 def write_json(path, data):
@@ -165,6 +256,7 @@ def main():
     ui, layout = ui_sheet()
     ui.save(ASSETS / "ui.png")
     write_json(ASSETS / "ui.json", layout)
+    story_assets(ASSETS / "story")
     preview(sheet).save(ART / "preview_left.png")
     story_preview().save(ART / "preview_story.png")
 

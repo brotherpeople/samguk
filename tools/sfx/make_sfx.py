@@ -27,6 +27,10 @@ SOUNDS = {
     "accept": render(0.12, lambda t, x: 0.3 * square(660 if x < 0.4 else 990, t)),
     "attack": render(0.15, lambda t, x: 0.5 * fm(330 - 200 * x, 1.41, 3.0, t)),
     "hit": render(0.2, lambda t, x: 0.6 * fm(110, 2.73, 6.0 * (1.0 - x), t)),
+    # shop purchase: two bright metallic pings, like coins touching
+    "coin": render(0.16, lambda t, x: 0.3 * fm(1320 if x < 0.35 else 1760, 3.5, 1.5 * (1.0 - x), t)),
+    # closed city: short low buzz that drops a little
+    "blocked": render(0.12, lambda t, x: 0.35 * square(130 - 30 * x, t)),
 }
 
 

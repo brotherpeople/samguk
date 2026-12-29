@@ -1,0 +1,16 @@
+{
+  "geunchogo": 0,
+  "geungusu": 1,
+  "makgohae": 2,
+  "goheung": 3,
+  "sagi": 4,
+  "sagwan": 5,
+  "merchant": 6,
+  "old_soldier": 7,
+  "man": 8,
+  "woman": 9,
+  "elder": 10,
+  "child": 11,
+  "gogugwon": 12,
+  "goguryeo_soldier": 13
+}
