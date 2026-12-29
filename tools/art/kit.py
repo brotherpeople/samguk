@@ -82,13 +82,14 @@ def paint(im, rows, x0=0, y0=0, rm=None):
             if c != "." and 0 <= x0+x < im.width and 0 <= y0+y < im.height: px[x0+x, y0+y] = MIX[c] + (255,)
 
 def shade(im, shapes, cols, edge=None, reach=9):
-    """part()를 아무 크기 그림에 쓴다. shapes: ("p", 점들) 다각형, ("e", (x0, y0, x1, y1)) 타원.
+    """part()를 아무 크기 그림에 쓴다. shapes: ("p", 점들) 다각형, ("e", (x0, y0, x1, y1)) 타원, ("l", 점들, 굵기) 선.
     빛은 왼쪽 위. cols는 밝은 면, 중간, 그늘의 세 색이고 사이는 바둑판으로 섞는다.
     cols에 다섯 단계 목록을 주면 단계마다 한 글자(단색), 두 글자(바둑판), 네 글자(2×2 무늬)를 쓴다"""
     if isinstance(cols, str): cols = [cols[0], cols[0] + cols[1], cols[1], cols[1] + cols[2], cols[2]]
     W, H = im.size; k = Image.new("1", (W, H)); d = ImageDraw.Draw(k); g = k.load(); px = im.load()
     for sh in shapes:
-        (d.polygon if sh[0] == "p" else d.ellipse)(sh[1], fill=1, outline=1)
+        if sh[0] == "l": d.line(sh[1], fill=1, width=sh[2])
+        else: (d.polygon if sh[0] == "p" else d.ellipse)(sh[1], fill=1, outline=1)
     on = lambda x, y: 0 <= x < W and 0 <= y < H and g[x, y]
     for y in range(H):
         for x in range(W):
