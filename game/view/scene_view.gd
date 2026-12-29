@@ -1,0 +1,454 @@
+class_name SceneView
+extends Node2D
+
+# A quarter view town or room: the floor, the props, the figures and walking among them.
+
+signal arrived(c: Vector2i)  # the hero's walk ended at c
+
+const FALLBACK := "hanseong_town"  # for a scene id without a file
+const WALKABLE: Array[String] = ["dirt", "yard", "wood", "mat"]  # floors; grass and field are not
+const INDOOR: Array[String] = ["wood", "mat"]
+# The edge overlay for each side of a cell, by the neighbour on that side.
+const EDGES := {"edge_ul": Vector2i.LEFT, "edge_ur": Vector2i.UP, "edge_dr": Vector2i.RIGHT,
+		"edge_dl": Vector2i.DOWN}
+const OFFICER_NAMES := {"geunchogo": "근초고왕", "geungusu": "근구수", "makgohae": "막고해",
+		"goheung": "고흥"}
+const TILES := preload("res://assets/story/tiles.png")
+const PROPS := preload("res://assets/story/props.png")
+const UI := preload("res://assets/story/story_ui.png")
+const TILE := Vector2(Iso.TILE_W, Iso.TILE_H)
+const VIEW := Vector2i(FrameUi.WINDOW.size)
+const MIDDLE := Rect2i(112, 88, 224, 176)  # of the window; the hero is followed out of it
+const HEADROOM := 64  # above the back cells, for walls and pillars
+const EDGE := 8  # the mouse this close to the window's edge pushes the view
+const PUSH := 16
+const PUSH_FRAMES := 8
+const BACK := -2000  # z of the floor; keeps every prop and figure under the frame
+const LIST_AT := Vector2i(12, 12)
+const NOWHERE := Vector2i(-1, -1)
+
+var player: ActorSprite
+var rng_seed: int = randi()  # for the residents' walks
+var no_scene_change := false  # tests: only record where the scene would go
+var last_goto := ""
+var scroll := Vector2i.ZERO  # scene pixel at the window's top left
+var grid: SceneGrid
+
+var _data := {}
+var _world := Node2D.new()
+var _frame := FrameUi.new()
+var _officers := ListMenu.new()
+var _func := FuncMenu.new()
+var _fx := Fx.new()
+var _actors: Array[ActorSprite] = []
+var _residents := {}  # ActorSprite -> {wander, pause}
+var _doors := {}  # cell -> door or exit entry
+var _goal := NOWHERE  # of the hero's walk; NOWHERE once it is called off
+var _talk_to: ActorSprite  # who the hero is walking to; stands still until then
+var _menu_open := false
+var _leaving := false
+var _following := false
+var _push_wait := 0
+
+var _tiles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/tiles.json"))
+
+func _init() -> void:
+	_world.z_index = BACK
+	_world.draw.connect(_draw_floor)
+	add_child(_world)
+	add_child(_frame)
+	add_child(_officers)
+	add_child(_func)
+	add_child(_fx)
+	_fx.setup_screen()
+	_frame.icon_pressed.connect(_on_icon)
+
+func _ready() -> void:
+	_start.call_deferred()
+
+# As the game's current scene, nobody else calls load_scene.
+func _start() -> void:
+	if not _data.is_empty() or _leaving:
+		return
+	_fx.black_out()
+	load_scene(Game.state.scene)
+	if not _leaving:
+		_fx.fade(Fx.LEVELS.size() - 1, false)
+
+static func read_scene(id: String) -> Dictionary:
+	return SaveStore.read_json("res://data/scenes/%s.json" % id)
+
+# The walkable cells of a scene: walkable floor without the props' footprints.
+static func grid_for(d: Dictionary) -> SceneGrid:
+	var size := _cell(d.get("size", [0, 0]))
+	var blocked: Array[Vector2i] = []
+	for y in size.y:
+		for x in size.x:
+			if not _floor_at(d, Vector2i(x, y)) in WALKABLE:
+				blocked.append(Vector2i(x, y))
+	var props := _prop_sheet()
+	for prop: Dictionary in d.get("props", []):
+		for part in props.get(prop.kind, {}).get("footprint", []):
+			blocked.append(_cell(prop.cell) + _cell(part))
+	return SceneGrid.new(size, blocked)
+
+# The scroll held inside the scene; a scene smaller than the window is centred.
+static func clamp_scroll(at: Vector2i, bounds: Rect2i) -> Vector2i:
+	var out := Vector2i.ZERO
+	for axis in 2:
+		var spare := bounds.size[axis] - VIEW[axis]
+		out[axis] = bounds.position[axis] + (spare / 2 if spare < 0 else clampi(at[axis] - bounds.position[axis], 0, spare))
+	return out
+
+# One frame of following: toward the hero until it is back in the middle of the window.
+static func follow_step(at: Vector2i, hero: Vector2i, step: Vector2i) -> Vector2i:
+	var on_screen := hero - at
+	var off := on_screen - on_screen.clamp(MIDDLE.position, MIDDLE.end)
+	return at + off.clamp(-step, step)
+
+# Which way a mouse at a screen position pushes the view.
+static func push_dir(mouse: Vector2) -> Vector2i:
+	var window := FrameUi.WINDOW
+	if not window.has_point(mouse):
+		return Vector2i.ZERO
+	var at := mouse - window.position
+	return Vector2i(int(at.x >= window.size.x - EDGE) - int(at.x < EDGE),
+			int(at.y >= window.size.y - EDGE) - int(at.y < EDGE))
+
+func load_scene(id: String) -> void:
+	var d := read_scene(id)
+	if d.is_empty():
+		Game.state.player_cell = Vector2i(-1, -1)
+		id = FALLBACK
+		d = read_scene(id)
+		if d.is_empty():
+			_leaving = true
+			last_goto = "title"
+			if not no_scene_change:
+				Game.goto_title()
+			return
+	_data = d
+	Game.state.scene = id
+	Game.state.chapter = d.get("chapter", Game.state.chapter)
+	Game.state.place = d.get("place", Game.state.place)
+	grid = grid_for(d)
+	for door: Dictionary in d.get("doors", []) + d.get("exits", []):
+		_doors[_cell(door.cell)] = door
+	_build_props()
+	_build_actors()
+	_world.queue_redraw()
+	var start := Vector2i.ZERO
+	if player != null:
+		start = Vector2i(player.position) - VIEW / 2
+	scroll = clamp_scroll(start, _bounds())
+	_place_world()
+	_frame.show_info(player.data.get("face", player.id) if player != null else "",
+			OFFICER_NAMES.get(player.id, "") if player != null else "",
+			Game.state.gold, Game.state.place, Game.state.chapter, d.get("building", ""))
+
+func actor(id: String) -> ActorSprite:
+	for a in _actors:
+		if a.id == id:
+			return a
+	return null
+
+# Every figure, the hero included.
+func actors() -> Array[ActorSprite]:
+	return _actors
+
+func busy() -> bool:
+	return _menu_open or _leaving
+
+func click_cell(c: Vector2i) -> void:
+	if busy() or player == null:
+		return
+	var other := _other_at(c)
+	var to := c
+	if other != null:
+		other.stop_after_step()
+		to = _beside(other.cell)
+		if to == Vector2i(-1, -1):
+			return
+	elif not grid.walkable(c, _occupied(player)):
+		return
+	var path := grid.path(player.cell, to, _occupied(player))
+	if path.is_empty() and to != player.cell:
+		return
+	_talk_to = other
+	_goal = to
+	_following = true
+	player.walk(path)
+
+# Stops at a figure; the words come with the dialog window.
+func talk(who: ActorSprite) -> void:
+	player.face_to(who.cell)
+	who.face_to(player.cell)
+
+# The officers and what they carry, one line each.
+static func officer_lines() -> Array[String]:
+	var lines: Array[String] = []
+	for officer in Game.state.officers:
+		var equip: String = Game.state.equip.get(officer, "")
+		var carried: Array = Game.state.bag.get(officer, []).map(
+				func(item): return Game.items.consumables.get(item, {}).get("name", item))
+		lines.append("%s  %s  %s" % [OFFICER_NAMES.get(officer, officer),
+				Game.items.equipment.get(equip, {}).get("name", equip), ", ".join(carried)])
+	return lines
+
+static func _cell(a: Array) -> Vector2i:
+	return Vector2i(int(a[0]), int(a[1]))
+
+static func _prop_sheet() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/props.json"))
+
+static func _floor_at(d: Dictionary, c: Vector2i) -> String:
+	return d.get("floor_keys", {}).get(d.floor[c.y][c.x], "")
+
+static func _rect(a: Array) -> Rect2:
+	return Rect2(a[0], a[1], a[2], a[3])
+
+func _build_props() -> void:
+	var sheet := _prop_sheet()
+	for prop: Dictionary in _data.get("props", []):
+		# Each cell of a prop is its own piece, so figures sort in front of or behind it.
+		for part: Dictionary in sheet.get(prop.kind, {}).get("parts", []):
+			var c := _cell(prop.cell) + _cell(part.cell)
+			var piece := Sprite2D.new()
+			piece.texture = PROPS
+			piece.region_enabled = true
+			piece.region_rect = _rect(part.rect)
+			piece.centered = false
+			piece.offset = -Vector2(_cell(part.anchor))
+			piece.position = Iso.to_px(c)
+			piece.z_index = ActorSprite.order(c)
+			_world.add_child(piece)
+
+func _build_actors() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = rng_seed
+	for entry: Dictionary in _data.get("actors", []):
+		var a := _add_actor(entry, entry.sprite)
+		if not entry.get("still", true):
+			var z: Array = entry.zone
+			var wander := Wander.new(Rect2i(z[0], z[1], z[2], z[3]), rng)
+			_residents[a] = {"wander": wander, "pause": wander.pause_frames()}
+	if not _data.has("player"):
+		return
+	var hero: Dictionary = _data.player
+	player = _add_actor(hero, hero.get("sprite", hero.id))
+	var saved := Game.state.player_cell
+	if grid.walkable(saved) and _actors.all(
+			func(a): return a == player or a in _residents or a.cell != saved):
+		player.place(saved)
+	Game.state.player_cell = player.cell
+	# A resident starting where the hero was saved makes room.
+	for a: ActorSprite in _residents:
+		if a.cell == player.cell:
+			var free := _beside(a.cell)
+			if free != Vector2i(-1, -1):
+				a.place(free)
+	player.stepped.connect(func(): Game.state.player_cell = player.cell)
+	player.walked.connect(_on_player_walked)
+
+func _add_actor(entry: Dictionary, sprite: String) -> ActorSprite:
+	var a := ActorSprite.new()
+	a.id = entry.id
+	a.data = entry
+	a.setup(sprite, _cell(entry.cell), entry.get("facing", "dr"))
+	a.can_enter = _can_enter.bind(a)
+	_actors.append(a)
+	_world.add_child(a)
+	return a
+
+# The cells the other figures hold.
+func _occupied(mover: ActorSprite) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for a in _actors:
+		if a != mover:
+			cells.append(a.cell)
+	return cells
+
+# Where residents may not go: doors, exits and where the hero is heading.
+func _forbidden() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	cells.assign(_doors.keys())
+	if player != null and player.walking():
+		cells.append(_goal)
+	return cells
+
+func _can_enter(c: Vector2i, a: ActorSprite) -> bool:
+	return grid.walkable(c, _occupied(a)) and not (a in _residents and c in _forbidden())
+
+func _other_at(c: Vector2i) -> ActorSprite:
+	for a in _actors:
+		if a != player and a.cell == c:
+			return a
+	return null
+
+# The free cell next to c that the hero reaches soonest (its own if already there), or (-1, -1).
+func _beside(c: Vector2i) -> Vector2i:
+	if player != null and (player.cell - c).length_squared() == 1:
+		return player.cell
+	var best := Vector2i(-1, -1)
+	var best_length := 0
+	for d in SceneGrid.DIRS:
+		var next := c + d
+		if not grid.walkable(next, _occupied(player)):
+			continue
+		var length := 0 if player == null else grid.path(player.cell, next, _occupied(player)).size()
+		if (player == null or length > 0) and (best == Vector2i(-1, -1) or length < best_length):
+			best = next
+			best_length = length
+	return best
+
+func _on_player_walked() -> void:
+	if _leaving:
+		return
+	if _goal == NOWHERE:  # stopped by a menu: no door, no talk
+		arrived.emit(player.cell)
+		return
+	if player.cell != _goal:  # somebody got in the way
+		var path := grid.path(player.cell, _goal, _occupied(player))
+		if not path.is_empty():
+			player.walk(path)
+			return
+		_goal = player.cell
+		_talk_to = null
+		arrived.emit(player.cell)
+		return
+	var who := _talk_to
+	_talk_to = null
+	if who != null:
+		talk(who)
+	elif _doors.has(player.cell):
+		_enter(_doors[player.cell])
+	arrived.emit(player.cell)  # last: a listener sees what the arrival started
+
+func _enter(door: Dictionary) -> void:
+	_leaving = true
+	_stop_all()
+	_fx.sound("accept")
+	await _fx.fade(Fx.LEVELS.size() - 1, true)
+	last_goto = door.to
+	if no_scene_change:
+		return
+	if door.to == Game.WORLD:
+		Game.goto_world()
+	else:
+		Game.goto_scene(door.to, _cell(door.at) if door.has("at") else null)
+
+# Every figure stops at the end of its step and the hero's errand is dropped.
+func _stop_all() -> void:
+	for a in _actors:
+		a.stop_after_step()
+	_talk_to = null
+	_goal = NOWHERE
+	if player != null:
+		Game.state.player_cell = player.cell
+
+func _on_icon(which: String) -> void:
+	if busy():
+		return
+	_menu_open = true
+	_stop_all()
+	if which == "officers":
+		_officers.open(officer_lines(), LIST_AT)
+		await _officers.chosen  # to look at only
+	elif which == "func":
+		var result: String = await _func.open(false)
+		if result in ["loaded", "quit"]:
+			return  # the scene is changing: stay locked
+	_menu_open = false
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) \
+			or not FrameUi.WINDOW.has_point(event.position):
+		return
+	get_viewport().set_input_as_handled()
+	click_cell(cell_at(event.position))
+
+# The cell a click at a screen position means: a figure's own, else the floor's.
+func cell_at(pos: Vector2) -> Vector2i:
+	var at := pos - FrameUi.WINDOW.position + Vector2(scroll)
+	var hit: ActorSprite = null
+	for a in _actors:
+		if a != player and a.hit_rect().has_point(at) and (hit == null or a.z_index > hit.z_index):
+			hit = a
+	return hit.cell if hit != null else Iso.to_cell(Vector2i(at.floor()))
+
+func _physics_process(_delta: float) -> void:
+	if grid == null:
+		return
+	if not busy():
+		_wander()
+		_push()
+	_follow()
+	_place_world()
+
+func _wander() -> void:
+	for a: ActorSprite in _residents:
+		var state: Dictionary = _residents[a]
+		if a.walking() or a == _talk_to:
+			continue
+		state.pause -= 1
+		if state.pause > 0:
+			continue
+		var occupied := _occupied(a)
+		var to: Vector2i = state.wander.next_target(a.cell, grid, occupied, _forbidden())
+		state.pause = state.wander.pause_frames()
+		if to != a.cell:
+			a.walk(grid.path(a.cell, to, occupied))
+
+func _push() -> void:
+	_push_wait = maxi(_push_wait - 1, 0)
+	if _push_wait > 0 or (player != null and player.walking()):
+		return
+	var way := push_dir(get_viewport().get_mouse_position())
+	if way != Vector2i.ZERO:
+		scroll = clamp_scroll(scroll + way * PUSH, _bounds())
+		_following = false
+		_push_wait = PUSH_FRAMES
+
+func _follow() -> void:
+	if not _following or player == null:
+		return
+	var next := clamp_scroll(follow_step(scroll, Vector2i(player.position), Game.iso_step()), _bounds())
+	if next == scroll and not player.walking():
+		_following = false
+	scroll = next
+
+# The scene's extent in scene pixels.
+func _bounds() -> Rect2i:
+	var s := grid.size
+	return Rect2i(-s.y * Iso.TILE_W / 2, -Iso.TILE_H / 2 - HEADROOM,
+			(s.x + s.y) * Iso.TILE_W / 2, (s.x + s.y) * Iso.TILE_H / 2 + HEADROOM)
+
+func _place_world() -> void:
+	_world.position = FrameUi.WINDOW.position - Vector2(scroll)
+
+func _draw_floor() -> void:
+	if grid == null:
+		return
+	for y in grid.size.y:
+		for x in grid.size.x:
+			var c := Vector2i(x, y)
+			var kind := _floor_at(_data, c)
+			if not _tiles.has(kind):
+				continue
+			_draw_tile(c, kind)
+			if not kind in WALKABLE or not grid.walkable(c):
+				continue
+			# Where the way ends. Indoors the furniture speaks for itself; its grassy edge would not fit.
+			for edge: String in EDGES:
+				var next: Vector2i = c + EDGES[edge]
+				if not grid.walkable(next) \
+						and not (kind in INDOOR and Rect2i(Vector2i.ZERO, grid.size).has_point(next)):
+					_draw_tile(c, edge)
+	var ui: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/story_ui.json")).exit
+	for c: Vector2i in _doors:
+		if _data.get("exits", []).has(_doors[c]) and _doors[c].to != Game.WORLD:
+			_world.draw_texture_rect_region(UI, Rect2(Vector2(Iso.to_px(c)) - TILE / 2, TILE), _rect(ui))
+
+func _draw_tile(c: Vector2i, key: String) -> void:
+	_world.draw_texture_rect_region(TILES, Rect2(Vector2(Iso.to_px(c)) - TILE / 2, TILE),
+			Rect2(Vector2(_tiles[key] * TILE.x, 0), TILE))

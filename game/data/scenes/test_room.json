@@ -1,0 +1,11 @@
+{"name": "시험 방", "chapter": "제3장 치양", "place": "한성", "building": "시험 방",
+ "size": [6, 6],
+ "floor": ["dddddd", "dddddd", "dddddd", "yyyyyy", "yyyyyy", "dddddd"],
+ "floor_keys": {"d": "dirt", "y": "yard"},
+ "props": [{"kind": "jar", "cell": [2, 2]}],
+ "doors": [{"cell": [5, 5], "to": "test_room", "at": [0, 0]}],
+ "exits": [],
+ "player": {"id": "geunchogo", "cell": [0, 0], "facing": "dr"},
+ "actors": [{"id": "villager", "sprite": "man", "face": "man", "name": "주민",
+             "cell": [3, 3], "facing": "dl", "still": false, "zone": [1, 3, 4, 2], "lines": ["..."]}],
+ "script": [{"cmd": "free"}]}

@@ -1,0 +1,165 @@
+extends "res://tests/t.gd"
+
+func before_each():
+	Game.new_game_state_only()
+
+func _view() -> SceneView:
+	var v: SceneView = load("res://view/scene.tscn").instantiate()
+	v.rng_seed = 1
+	v.no_scene_change = true
+	Engine.get_main_loop().root.add_child(v)
+	v.load_scene("test_room")
+	return v
+
+func _frames(n: int) -> void:
+	for i in n:
+		await Engine.get_main_loop().physics_frame
+
+func test_walk_reaches_cell_and_never_overlaps():
+	var v := _view()
+	v.click_cell(Vector2i(5, 0))
+	await v.arrived
+	eq(v.player.cell, Vector2i(5, 0))
+	for a in v.actors():
+		ok(a == v.player or a.cell != v.player.cell)
+	v.queue_free()
+
+func test_click_while_walking_finishes_step_then_turns():
+	var v := _view()
+	v.click_cell(Vector2i(5, 0))
+	await Engine.get_main_loop().physics_frame
+	v.click_cell(Vector2i(0, 5))
+	await v.arrived
+	eq(v.player.cell, Vector2i(0, 5))
+	eq(v.player.position, Vector2(Iso.to_px(Vector2i(0, 5))), "ends on a cell centre")
+	eq(Game.state.player_cell, Vector2i(0, 5), "kept for saving")
+	v.queue_free()
+
+func test_blocked_cell_and_busy_ignore_clicks():
+	var v := _view()
+	var start := v.player.cell
+	v.click_cell(Vector2i(2, 2))  # the jar
+	await Engine.get_main_loop().physics_frame
+	eq(v.player.cell, start)
+	v.queue_free()
+
+func test_door_leaves_once_and_locks():
+	var v := _view()
+	v.click_cell(Vector2i(5, 5))
+	await v.arrived
+	ok(v.busy(), "leaving")
+	v.click_cell(Vector2i(0, 0))
+	v._on_icon("func")
+	ok(v._func.list.lines.is_empty(), "no menu while leaving")
+	await _frames(40)
+	eq(v.last_goto, "test_room")
+	eq(v.player.cell, Vector2i(5, 5), "the click while leaving was ignored")
+	eq(v.player.position, Vector2(Iso.to_px(Vector2i(5, 5))))
+	v.queue_free()
+
+func test_menu_on_the_last_step_to_a_door_does_not_enter():
+	var v := _view()
+	v.click_cell(Vector2i(5, 5))
+	while v.player.cell != Vector2i(5, 5):
+		await Engine.get_main_loop().physics_frame
+	v._on_icon("func")
+	v._func.list.right_click()
+	await _frames(20)
+	ok(not v.busy())
+	eq(v.last_goto, "")
+	v.queue_free()
+
+func test_menu_locks_the_scene_until_closed():
+	var v := _view()
+	v.click_cell(Vector2i(5, 0))
+	await _frames(2)
+	v._on_icon("func")
+	ok(v.busy())
+	var lines: Array[String] = v._func.list.lines.duplicate()
+	v._on_icon("officers")
+	eq(v._func.list.lines, lines, "not opened twice")
+	ok(v._officers.lines.is_empty())
+	var at := v.player.cell
+	v.click_cell(Vector2i(0, 5))
+	await _frames(20)
+	eq(v.player.cell, at, "stopped after its step")
+	eq(v.player.position, Vector2(Iso.to_px(at)))
+	eq(Game.state.player_cell, at)
+	v._func.list.right_click()
+	ok(not v.busy())
+	v.queue_free()
+
+func test_officer_list():
+	Game.state.bag["geunchogo"].append_array(["yakcho", "takju"])
+	var v := _view()
+	v._on_icon("officers")
+	ok(v.busy())
+	eq(v._officers.lines.size(), 4)
+	eq(v._officers.lines[0], "근초고왕  환두대도  약초, 탁주")
+	v._officers.right_click()
+	ok(not v.busy())
+	v.queue_free()
+
+func test_talk_walks_beside_and_both_turn():
+	var v := _view()
+	var who := v.actor("villager")
+	v.click_cell(who.cell)
+	await v.arrived
+	eq((v.player.cell - who.cell).length_squared(), 1, "beside")
+	eq(v.player.facing, Iso.facing(v.player.cell, who.cell))
+	eq(who.facing, Iso.facing(who.cell, v.player.cell))
+	v.queue_free()
+
+func test_resident_wanders_in_zone():
+	var v := _view()
+	var who := v.actor("villager")
+	var seen := {}
+	for i in 600:
+		await Engine.get_main_loop().physics_frame
+		seen[who.cell] = true
+		ok(Rect2i(1, 3, 4, 2).has_point(who.cell), str(who.cell))
+		ok(who.cell != v.player.cell)
+	ok(seen.size() > 1, "moved")
+	v.queue_free()
+
+func test_saved_cell_is_restored():
+	Game.state.player_cell = Vector2i(4, 1)
+	var v := _view()
+	eq(v.player.cell, Vector2i(4, 1))
+	v.queue_free()
+
+func test_saved_cell_under_a_resident_moves_the_resident():
+	Game.state.player_cell = Vector2i(3, 3)
+	var v := _view()
+	eq(v.player.cell, Vector2i(3, 3))
+	ok(v.actor("villager").cell != Vector2i(3, 3))
+	v.queue_free()
+
+func test_unknown_scene_falls_back():
+	var v: SceneView = load("res://view/scene.tscn").instantiate()
+	v.no_scene_change = true
+	Engine.get_main_loop().root.add_child(v)
+	v.load_scene("no_such_scene")
+	if SceneView.read_scene(SceneView.FALLBACK).is_empty():
+		eq(v.last_goto, "title")
+	else:
+		eq(Game.state.scene, SceneView.FALLBACK)
+	v.queue_free()
+
+func test_grass_and_field_are_not_walkable():
+	var g := SceneView.grid_for({"size": [4, 1], "floor": ["dgfw"],
+			"floor_keys": {"d": "dirt", "g": "grass", "f": "field", "w": "wood"}})
+	eq([g.walkable(Vector2i(0, 0)), g.walkable(Vector2i(1, 0)), g.walkable(Vector2i(2, 0)),
+			g.walkable(Vector2i(3, 0))], [true, false, false, true])
+
+func test_view_scrolls_inside_the_scene():
+	var bounds := Rect2i(-384, -72, 832, 480)
+	eq(SceneView.clamp_scroll(Vector2i(-999, 999), bounds), Vector2i(-384, 56))
+	eq(SceneView.clamp_scroll(Vector2i(50, 0), Rect2i(-96, -72, 192, 160)), Vector2i(-224, -168), "centred")
+	var step := Vector2i(4, 2)
+	eq(SceneView.follow_step(Vector2i.ZERO, Vector2i(200, 150), step), Vector2i.ZERO, "in the middle")
+	eq(SceneView.follow_step(Vector2i.ZERO, Vector2i(400, 50), step), Vector2i(4, -2))
+	eq(SceneView.follow_step(Vector2i.ZERO, Vector2i(338, 150), step), Vector2i(2, 0), "not past")
+	eq(SceneView.push_dir(Vector2(12, 180)), Vector2i(-1, 0))
+	eq(SceneView.push_dir(Vector2(455, 359)), Vector2i(1, 1))
+	eq(SceneView.push_dir(Vector2(470, 180)), Vector2i.ZERO, "the panel")
