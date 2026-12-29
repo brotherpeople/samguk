@@ -1,7 +1,7 @@
 # 시제품 2: 이야기 장면 틀 설계
 
 - 날짜: 2026-12-29
-- 상태: 사용자 검토 전(검토자 여덟과 사용자 결정 반영)
+- 상태: 승인 (2026-12-29)
 - 관련 문서
   - 전투 시제품 설계: `docs/superpowers/specs/2026-12-27-battle-prototype-design.md`(화면 규칙은 이 문서를 따른다)
   - 줄거리 뼈대: `docs/superpowers/specs/2026-12-28-story-skeleton-design.md`
