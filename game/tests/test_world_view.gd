@@ -1,0 +1,106 @@
+extends "res://tests/t.gd"
+
+func before_each():
+	Game.new_game_state_only()
+	Game.state.city = "hanseong"
+	Game.state.open_cities = ["hanseong", "chiyang"] as Array[String]
+
+func _view() -> WorldView:
+	var v: WorldView = load("res://view/world.tscn").instantiate()
+	v.no_scene_change = true
+	Engine.get_main_loop().root.add_child(v)
+	return v
+
+func _frames(n: int) -> void:
+	for i in n:
+		await Engine.get_main_loop().physics_frame
+
+# Where a city's castle is on the screen.
+func _screen(v: WorldView, id: String) -> Vector2:
+	return FrameUi.WINDOW.position + Vector2(v.map.cities[id].pos[0], v.map.cities[id].pos[1]) \
+			- Vector2(v.scroll) - Vector2(0, 4)
+
+func test_closed_city_does_nothing_and_open_city_walks():
+	var g = Engine.get_main_loop().root.get_node("Game")
+	g.new_game_state_only()
+	g.state.city = "hanseong"; g.state.open_cities = ["hanseong", "chiyang"] as Array[String]
+	var v = load("res://view/world.tscn").instantiate()
+	v.no_scene_change = true
+	Engine.get_main_loop().root.add_child(v)
+	v.click_city("pyeongyang")
+	await Engine.get_main_loop().physics_frame
+	eq(g.state.city, "hanseong")
+	v.click_city("chiyang")
+	await v.arrived
+	eq(g.state.city, "chiyang")
+	v.queue_free()
+
+func test_walk_locks_input_and_ends_in_the_city_scene():
+	var v := _view()
+	v.click_city("chiyang")
+	ok(v.busy(), "walking")
+	v._on_icon("func")
+	ok(v._func.list.lines.is_empty(), "no menu while walking")
+	v.click_city("hanseong")
+	await v.arrived
+	eq(Game.state.city, "chiyang")
+	eq(v.last_goto, "chiyang_camp")
+	eq(v.hero_at, Vector2i(186, 415))
+	ok(v.busy(), "leaving")
+	v.queue_free()
+
+func test_current_city_enters_at_once():
+	var v := _view()
+	v.click_city("hanseong")
+	await v.arrived
+	eq(v.last_goto, "hanseong_town")
+	eq(v.hero_at, Vector2i(249, 457), "no walk")
+	v.queue_free()
+
+func test_closed_city_sounds_blocked_and_menu_locks():
+	var v := _view()
+	var sfx: bool = Game.settings.sfx
+	Game.settings.sfx = true
+	v.click_city("pyeongyang")
+	Game.settings.sfx = sfx
+	eq(v._fx._players[0].stream, Fx.SOUNDS.blocked)
+	ok(not v.busy())
+	v._on_icon("func")
+	v.click_city("chiyang")
+	await _frames(3)
+	eq(v.hero_at, Vector2i(249, 457), "busy")
+	v._func.list.right_click()
+	ok(not v.busy())
+	v.queue_free()
+
+func test_reachable_needs_an_open_city_and_a_road():
+	Game.state.open_cities.append("pyeongyang")
+	var v := _view()
+	eq(["hanseong", "chiyang", "pyeongyang", "sugok"].map(v.reachable), [true, true, false, false])
+	v.queue_free()
+
+func test_cities_are_found_under_the_mouse():
+	var v := _view()
+	eq(v.city_at(_screen(v, "hanseong")), "hanseong")
+	eq(v.city_at(_screen(v, "chiyang")), "chiyang")
+	eq(v.city_at(_screen(v, "chiyang") + Vector2(-60, 60)), "")
+	eq(v.city_at(Vector2(500, 100)), "", "the panel")
+	v.queue_free()
+
+func test_only_enemy_land_is_darkened_and_view_starts_on_the_hero():
+	var v := _view()
+	var shaded := v._map.get_children().filter(func(n): return n is Polygon2D)
+	eq(shaded.size(), 1)
+	eq(shaded[0].uv, shaded[0].polygon)
+	eq(v.scroll, Vector2i(25, 281))  # hanseong (249, 457) centred: x 249 - 224, y 457 - 176
+	v.queue_free()
+
+func test_as_the_current_scene_it_fades_in_locked():
+	var v := _view()
+	Engine.get_main_loop().current_scene = v
+	await _frames(2)
+	ok(v.busy(), "fading in")
+	await _frames(40)
+	ok(not v.busy())
+	eq(v._fx.level, 0)
+	v.queue_free()

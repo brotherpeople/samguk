@@ -1,0 +1,234 @@
+class_name WorldView
+extends Node2D
+
+# The city travel map: the peninsula under the story frame, the cities and the roads between them.
+
+signal arrived(id: String)  # the hero is in city `id` and the screen has gone dark
+
+const MAP := preload("res://assets/story/world.png")
+const MAP_DARK := preload("res://assets/story/world_dark_.png")
+const CITIES := preload("res://assets/story/cities.png")  # plain castle, ringed castle
+const CITIES_DIM := preload("res://assets/story/cities_dim_.png")
+const CASTLE := Vector2(16, 16)
+const CASTLE_AT := Vector2(8, 12)  # the city's position within its picture
+const NAME_DROP := 4  # from the city's position down to its name
+const NAME_DIM := Color(102 / 255.0, 95 / 255.0, 82 / 255.0)  # w at 0.4
+const ROAD := Color("bbaa99")  # h
+const NATIONS := {"goguryeo": Hud.RED, "silla": Hud.C, "gaya": Hud.BLUE}
+const HERO := "geunchogo"
+const HERO_FRAMES := 8  # per walk frame
+
+var map := WorldMap.load(FileAccess.get_file_as_string("res://data/world.json"))
+var no_scene_change := false  # tests: only record where the scene would go
+var last_goto := ""
+var scroll := Vector2i.ZERO  # map pixel at the window's top left
+var hero_at: Vector2i  # his feet, in map pixels
+
+var _map := Node2D.new()  # moves with the scroll; children: enemy shade, marks, hero
+var _marks := Node2D.new()
+var _hero := Node2D.new()
+var _frame := FrameUi.new()
+var _officers := ListMenu.new()
+var _func := FuncMenu.new()
+var _fx := Fx.new()
+var _path: Array[Vector2i] = []  # one position per frame
+var _to := ""  # the city the hero walks to
+var _facing := "dr"
+var _walked := 0  # frames, for the two walk frames
+var _hover := ""
+var _menu_open := false
+var _fading := false  # in; fading out is _leaving
+var _leaving := false
+var _push_wait := 0
+var _hero_row: int = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/people.json"))[HERO]
+
+func _init() -> void:
+	_map.z_index = SceneView.BACK
+	_map.draw.connect(func(): _map.draw_texture(MAP, Vector2.ZERO))
+	for t: Dictionary in map.territories:
+		if t.kind == "enemy":
+			var shade := Polygon2D.new()
+			shade.polygon = PackedVector2Array(t.polygon.map(_point))
+			shade.uv = shade.polygon
+			shade.texture = MAP_DARK
+			_map.add_child(shade)
+	_marks.draw.connect(_draw_marks)
+	_hero.draw.connect(_draw_hero)
+	_map.add_child(_marks)
+	_map.add_child(_hero)
+	add_child(_map)
+	add_child(_frame)
+	add_child(_officers)
+	add_child(_func)
+	add_child(_fx)
+	_fx.setup_screen()
+	_frame.icon_pressed.connect(_on_icon)
+
+func _ready() -> void:
+	_put_hero(Vector2i(_point(map.cities[Game.state.city].pos)))
+	scroll = _clamp(hero_at - SceneView.VIEW / 2)
+	_place_map()
+	_frame.show_info(HERO, Game.items.officer_names[HERO], Game.state.gold, Game.state.place,
+			Game.state.chapter, "")
+	_start.call_deferred()
+
+# Only as the game's current scene; a test drives the map as soon as it is added.
+func _start() -> void:
+	if get_tree().current_scene != self:
+		return
+	_fading = true
+	_fx.black_out()
+	await _fx.fade(Fx.LEVELS.size() - 1, false)
+	_fading = false
+
+func busy() -> bool:
+	return _menu_open or _fading or _leaving or not _path.is_empty()
+
+# Open, and joined to the hero's city by a road; his own city counts.
+func reachable(id: String) -> bool:
+	return id == Game.state.city or map.can_go(Game.state.city, id, Game.state.open_cities)
+
+func click_city(id: String) -> void:
+	if busy():
+		return
+	if not reachable(id):
+		_fx.sound("blocked")
+		return
+	_fx.sound("accept")
+	if id == Game.state.city:
+		_enter(id)
+		return
+	_to = id
+	_hover = ""
+	_path = map.walk_points(Game.state.city, id, Game.move_px())
+	_marks.queue_redraw()
+
+# The city whose castle, name or figure is at a screen position, or "".
+func city_at(pos: Vector2) -> String:
+	if not FrameUi.WINDOW.has_point(pos):
+		return ""
+	var at := pos - FrameUi.WINDOW.position + Vector2(scroll)
+	for id: String in map.cities:
+		var p := _point(map.cities[id].pos)
+		if Rect2(p - CASTLE_AT, CASTLE).has_point(at) or _name_rect(id).has_point(at) \
+				or (id == Game.state.city and Rect2(p - ActorSprite.FEET, ActorSprite.SIZE).has_point(at)):
+			return id
+	return ""
+
+func _enter(id: String) -> void:
+	_leaving = true
+	Game.state.city = id
+	await _fx.fade(Fx.LEVELS.size() - 1, true)
+	last_goto = map.cities[id].scene
+	if not no_scene_change:
+		Game.goto_scene(last_goto)
+	arrived.emit(id)
+
+func _on_icon(which: String) -> void:
+	if busy():
+		return
+	_menu_open = true
+	if which == "officers":
+		_officers.open(SceneView.officer_lines(), SceneView.LIST_AT)
+		await _officers.chosen  # to look at only
+	elif which == "func":
+		var result: String = await _func.open(false)
+		if result in ["loaded", "quit"]:
+			return  # the scene is changing: stay locked
+	_menu_open = false
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	var id := city_at(event.position)
+	if id != "":
+		get_viewport().set_input_as_handled()
+		click_city(id)
+
+func _physics_process(_delta: float) -> void:
+	if not _path.is_empty():
+		_walk_frame()
+	elif not busy():
+		_push()
+	var hover := "" if busy() else city_at(get_viewport().get_mouse_position())
+	if hover != _hover:
+		_hover = hover
+		_marks.queue_redraw()
+	_place_map()
+
+func _walk_frame() -> void:
+	var next: Vector2i = _path.pop_front()
+	var way := next - hero_at
+	var side := _facing[1] if way.x == 0 else ("r" if way.x > 0 else "l")
+	_facing = ("u" if way.y < 0 else "d") + side
+	_walked += 1
+	_put_hero(next)
+	# Twice his pace, so a view that was pushed away catches up.
+	scroll = _clamp(SceneView.follow_step(scroll, hero_at, Vector2i.ONE * Game.move_px() * 2))
+	if _path.is_empty():
+		_enter(_to)
+
+func _push() -> void:
+	_push_wait = maxi(_push_wait - 1, 0)
+	if _push_wait > 0:
+		return
+	var way := SceneView.push_dir(get_viewport().get_mouse_position())
+	if way != Vector2i.ZERO:
+		scroll = _clamp(scroll + way * SceneView.PUSH)
+		_push_wait = SceneView.PUSH_FRAMES
+
+func _clamp(at: Vector2i) -> Vector2i:
+	return SceneView.clamp_scroll(at, Rect2i(Vector2i.ZERO, map.size))
+
+func _place_map() -> void:
+	_map.position = FrameUi.WINDOW.position - Vector2(scroll)
+
+func _put_hero(at: Vector2i) -> void:
+	hero_at = at
+	_hero.position = at
+	_hero.queue_redraw()
+
+func _name_rect(id: String) -> Rect2:
+	var width := Hud.FONT.get_string_size(map.cities[id].name, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.FONT_SIZE).x
+	var p := _point(map.cities[id].pos)
+	return Rect2(floorf(p.x - width / 2), p.y + NAME_DROP, width, Hud.FONT_SIZE)
+
+func _draw_marks() -> void:
+	for road: Dictionary in map.roads:
+		# Through the pixels' centres, so the thin line stays on one row.
+		_marks.draw_polyline(PackedVector2Array(road.points.map(
+				func(p): return _point(p) + Vector2(0.5, 0.5))), ROAD)
+	for t: Dictionary in map.territories:
+		_draw_flag(_point(t.flag), NATIONS[t.nation])
+	for f: Dictionary in map.flags:
+		_draw_flag(_point(f.pos), NATIONS[f.nation])
+	for id: String in map.cities:
+		var open := reachable(id)
+		var at := _point(map.cities[id].pos) - CASTLE_AT
+		if open:
+			_marks.draw_texture_rect_region(CITIES, Rect2(at, CASTLE), Rect2(Vector2(CASTLE.x, 0), CASTLE))
+		else:
+			_marks.draw_texture(CITIES_DIM, at)
+		var color := NAME_DIM
+		if open:
+			color = Hud.Y if id == _hover else Hud.W
+		var corner := _name_rect(id).position
+		for x in [-1, 0, 1]:
+			for y in [-1, 0, 1]:
+				Hud.text(_marks, corner + Vector2(x, y), map.cities[id].name, Hud.K)
+		Hud.text(_marks, corner, map.cities[id].name, color)
+
+# A small pennant on a pole whose foot is at `foot`.
+func _draw_flag(foot: Vector2, color: Color) -> void:
+	_marks.draw_rect(Rect2(foot + Vector2(-1, -16), Vector2(3, 17)), Hud.K)
+	_marks.draw_rect(Rect2(foot + Vector2(1, -16), Vector2(10, 9)), Hud.K)
+	_marks.draw_rect(Rect2(foot + Vector2(1, -15), Vector2(9, 7)), color)
+	_marks.draw_rect(Rect2(foot + Vector2(0, -15), Vector2(1, 15)), Hud.S)
+
+func _draw_hero() -> void:
+	var column: int = ActorSprite.COLUMNS[_facing] + _walked / HERO_FRAMES % 2
+	_hero.draw_texture_rect_region(ActorSprite.SHEET, Rect2(-ActorSprite.FEET, ActorSprite.SIZE),
+			Rect2(Vector2(column, _hero_row) * ActorSprite.SIZE, ActorSprite.SIZE))
+
+static func _point(xy: Array) -> Vector2:
+	return Vector2(xy[0], xy[1])
