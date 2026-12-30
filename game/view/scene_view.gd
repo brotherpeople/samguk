@@ -6,8 +6,8 @@ extends Node2D
 signal arrived(c: Vector2i)  # the hero's walk ended at c
 
 const FALLBACK := "hanseong_town"  # for a scene id without a file
-const WALKABLE: Array[String] = ["dirt", "yard", "wood", "mat"]  # floors; grass and field are not
-const INDOOR: Array[String] = ["wood", "mat"]
+const WALKABLE: Array[String] = ["dirt", "yard", "wood", "mat", "tent"]  # floors; grass and field are not
+const INDOOR: Array[String] = ["wood", "mat", "tent"]
 # The edge overlay for each side of a cell, by the neighbour on that side.
 const EDGES := {"edge_ul": Vector2i.LEFT, "edge_ur": Vector2i.UP, "edge_dr": Vector2i.RIGHT,
 		"edge_dl": Vector2i.DOWN}

@@ -200,7 +200,7 @@ TOWN = ["ggggggdddggggg", "gyyyyydddyyyyg", "gyyyyydddyyyyg", "gyyyyydddyyyyg", 
 
 
 def story_preview():
-    """이야기 장면 그림을 모은 확인용 그림(2배): 조형 13명 × 8칸, 얼굴 14장, 마을 한 구석, 궁 안, 도구상 안, 진영,
+    """이야기 장면 그림을 모은 확인용 그림(2배): 조형 17명 × 8칸, 얼굴 18장, 마을 한 구석, 궁 안, 도구상 안, 진영,
     대화창, 도시 지도(적 영토는 어둡게, 도시 표시)"""
     king = lambda f, fr=0: people.person("geunchogo", f, fr)
     who = lambda n, f="dr", fr=0: people.person(n, f, fr)
@@ -232,11 +232,11 @@ def story_preview():
         im = world_art.castle(cid in ("hanseong", "chiyang"))
         if cid not in ("hanseong", "chiyang"): im = dim(im)
         world.alpha_composite(im, (c["pos"][0] - 8, c["pos"][1] - 12))
-    out = Image.new("RGBA", (1270, 1060), MIX["l"] + (255,))
-    out.alpha_composite(psheet, (4, 4)); out.alpha_composite(fsheet.crop((0, 0, 448, 80)), (200, 4)); out.alpha_composite(fsheet.crop((448, 0, 896, 80)), (200, 88))
-    out.alpha_composite(town, (200, 172)); out.alpha_composite(palace, (4, 430)); out.alpha_composite(shop, (240, 460)); out.alpha_composite(camp, (430, 430))
-    out.alpha_composite(box, (4, 650)); out.alpha_composite(story_ui.sheet()[0].crop((0, 96, 448, 132)), (4, 750))
-    out.alpha_composite(story_ui.chiyang_art(), (4, 790))
+    out = Image.new("RGBA", (1270, 1190), MIX["l"] + (255,))
+    out.alpha_composite(psheet, (4, 4)); out.alpha_composite(fsheet.crop((0, 0, 448, 80)), (200, 4)); out.alpha_composite(fsheet.crop((448, 0, 896, 80)), (200, 88)); out.alpha_composite(fsheet.crop((896, 0, 1152, 80)), (200, 172))
+    out.alpha_composite(town, (200, 256)); out.alpha_composite(palace, (4, 560)); out.alpha_composite(shop, (240, 590)); out.alpha_composite(camp, (430, 560))
+    out.alpha_composite(box, (4, 780)); out.alpha_composite(story_ui.sheet()[0].crop((0, 96, 448, 132)), (4, 880))
+    out.alpha_composite(story_ui.chiyang_art(), (4, 920))
     out.alpha_composite(world, (690, 4))
     return out.resize((out.width * 2, out.height * 2), Image.Resampling.NEAREST)
 

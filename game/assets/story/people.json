@@ -11,5 +11,9 @@
   "woman": 9,
   "elder": 10,
   "child": 11,
-  "soldier": 12
+  "soldier": 12,
+  "myeongrimu": 13,
+  "jinjeong": 14,
+  "refugee_m": 15,
+  "refugee_f": 16
 }

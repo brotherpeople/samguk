@@ -37,7 +37,7 @@ def cell_xy(x, y):
 
 
 def tile(kind):
-    if kind in ("field", "wood", "mat"): return pattern_tile(kind)
+    if kind in ("field", "wood", "mat", "tent"): return pattern_tile(kind)
     im = Image.new("RGBA", (TW, TH)); px = im.load(); rnd = random.Random(kind)
 
     def put(x, y, c):
@@ -92,6 +92,9 @@ def pattern_tile(kind):
             elif kind == "wood":  # 마루: X 방향 널. 널마다 색을 바꾸고 이음매는 엇갈린다
                 k = int(Y * 4); f = (Y * 4) % 1
                 c = "B" if f < .12 or ((X + k * .37) * 2) % 1 < .05 else ("b" if k % 2 else "s") if dith(x, y, .75) else "b" if k % 2 == 0 else "B"
+            elif kind == "tent":  # 군막 바닥: 다진 흙에 깐 짐승 가죽. 칸마다 꿰맨 솔기와 짧은 털 결
+                if X < .06 or Y < .06: c = "s" if int((X + Y) * 16) % 4 == 0 else "B"  # 솔기와 바늘땀
+                else: c = "B" if hsh(int(X * 10), int(Y * 10), 7) < .07 or dith(x, y, .12) else "b"
             else:  # mat: 왕골 돗자리. 1/8칸마다 결이 엇갈려 짜이고 둘레 없이 이어진다
                 a, b = int(X * 8), int(Y * 8); fx, fy = (X * 8) % 1, (Y * 8) % 1
                 along = (fy if (a + b) % 2 else fx)
@@ -776,7 +779,105 @@ def p_counter():
     return p.done([(0, 0), (1, 0)])
 
 
+def tent_wall(axis):
+    """군막 벽 한 칸: 나무 기둥과 도리에 맨 짐승 가죽 천. 칸마다 기둥 하나, 위에 붉은 술을 두른다. 잇대어 쓴다"""
+    p = Prop(48, 84, 24, 68)
+    lit = axis == "x"
+    H = 50
+    def hide(u, v, x, y):
+        if v > .9: return ("r" if lit else "R") if (x // 3) % 2 else "R"  # 위에 두른 붉은 술
+        sag = math.sin(u * math.pi)  # 기둥 사이에서 늘어진 정도
+        if v > .86 - .1 * sag: return "B" if v > .84 - .1 * sag else "K"  # 처진 윗자락 뒤의 어둠
+        if v < .07: return "B" if (x // 2) % 5 else "s"  # 말뚝에 맨 밑단
+        seam = v - .46 + .1 * sag  # 가죽을 이은 솔기: 아래로 처진 곡선과 바늘땀
+        if abs(seam) < .016: return "B"
+        if .016 <= seam < .05 and x % 4 == 0: return "B"
+        t = v + .1 * sag + .05 * math.sin(u * 4 * math.pi)  # 처진 결을 따라 위가 밝다
+        if lit:
+            if t > .72: return "s" if dith(x, y, .5) else "b"
+            return "s" if t > .3 or dith(x, y, .6) else "b"
+        return "b" if t > .3 or dith(x, y, .6) else "B"
+    def wood(u, v, x, y): return ("b" if u < .5 else "B") if lit else ("B" if u < .5 else "K")
+    def quad(a, b, z0, z1, tex):
+        a, b = run(axis, a, .5), run(axis, b, .5)
+        p.face([(*a, z0), (*b, z0), (*b, z1), (*a, z1)], tex, ((*a, z0), (*b, z0), (*a, z1)))
+    quad(0, 1, 0, H, hide)
+    quad(0, 1, H, H + 3, lambda u, v, x, y: "b" if v > .5 else "B")  # 도리
+    quad(0, .12, 0, H + 7, wood)  # 기둥
+    return p.done([(0, 0)])
+
+
+def p_tent_wall_l(): return tent_wall("y")  # 화면 왼쪽 위 벽(Y 방향으로 잇는다)
+def p_tent_wall_r(): return tent_wall("x")  # 화면 오른쪽 위 벽(X 방향으로 잇는다)
+
+
+def p_banner_stand_red():
+    """붉은 깃발 세움대: 열십자 나무 받침에 세운 장대와 늘어뜨린 붉은 깃(고구려). 끝이 두 갈래. 1칸"""
+    p = Prop(36, 84, 14, 70)
+    for x0, x1, y0, y1 in ((.42, .58, .15, .85), (.15, .85, .42, .58)):
+        box(p, x0, x1, y0, y1, 0, 3, lambda u, v, x, y: "b", lambda u, v, x, y: "B")
+        p.face([(x0, y0, 3), (x1, y0, 3), (x1, y1, 3), (x0, y1, 3)], lambda u, v, x, y: "s" if dith(x, y, .4) else "b")
+    cx, cy = p.Pi(.5, .5)
+    for y in range(cy - 60, cy - 2): p.dot(cx, y, "b"); p.dot(cx + 1, y, "B")
+    for dx, c in ((0, "w"), (1, "h")): p.dot(cx + dx, cy - 61, "y"); p.dot(cx + dx, cy - 62, c)
+    for dx in range(0, 13): p.dot(cx + dx, cy - 57, "B")
+    for dy in range(0, 30):
+        for dx in range(2, 13):
+            if dy > 25 and 5 < dx < 9: continue  # 두 갈래 끝
+            fold = (dx + dy // 7) % 5
+            c = "y" if dy == 1 else "r" if fold < 2 else "R"
+            if dx == 12 or dy == 29: c = "R"
+            if 8 < dy < 17 and 4 < dx < 10 and abs(dx - 7) + abs(dy - 12.5) < 4: c = "K"  # 가운데의 검은 표
+            p.dot(cx + dx, cy - 56 + dy, c)
+    return p.done([(0, 0)])
+
+
+def p_brazier():
+    """화로: 세 발 달린 무쇠 그릇에 숯불. 1칸"""
+    p = Prop(32, 48, 16, 34)
+    cx, cy = p.Pi(.5, .5)
+    for x0, x1, y1 in ((-6, -8, 2), (6, 8, 2), (0, 0, 4)):  # 발
+        for i in range(10):
+            x = round(cx + x0 + (x1 - x0) * i / 9); y = cy - 9 + round((y1 + 9) * i / 9)
+            p.dot(x, y, "H"); p.dot(x + 1, y, "K")
+    for dy in range(0, 8):  # 그릇
+        r = [10, 10, 10, 9, 8, 7, 6, 4][dy]
+        for dx in range(-r, r + 1): p.dot(cx + dx, cy - 14 + dy, "h" if dx < -r + 3 and dy < 5 else "H" if dx < 2 else "K")
+    for dy in range(-3, 4):  # 아가리와 숯불
+        for dx in range(-10, 11):
+            d = (dx / 10.5) ** 2 + (dy / 3.5) ** 2
+            if d <= 1: p.dot(cx + dx, cy - 14 + dy, ("h" if dx < 0 else "H") if d > .62 else "y" if (dx * 5 + dy * 3) % 7 == 0 else "r" if (dx + dy) % 2 else "R")
+    for x, h in ((-4, 6), (0, 11), (4, 7)):  # 불꽃 셋
+        for i in range(h):
+            r = 2 if i < h * .5 else 1 if i < h * .8 else 0
+            for dx in range(-r, r + 1): p.dot(cx + x + dx, cy - 15 - i, "w" if dx == 0 and i < 2 else "y" if abs(dx) < r or i < h * .4 else "r")
+    return p.done([(0, 0)])
+
+
+def p_map_table():
+    """지도 탁자: 낮은 널 탁자에 편 가죽 지도. 먹으로 그린 강과 산, 붉은 말과 노란 말. X 방향 2칸"""
+    p = Prop(76, 48, 22, 26)
+    X0, X1, Y0, Y1, H = .1, 1.9, .15, .85, 11
+    for X, Y in ((X0, Y1 - .1), (X1 - .1, Y1 - .1), (X1 - .1, Y0)):  # 다리
+        box(p, X, X + .1, Y, Y + .1, 0, H - 3, lambda u, v, x, y: "b", lambda u, v, x, y: "B")
+    box(p, X0, X1, Y0, Y1, H - 3, H, lambda u, v, x, y: "b" if v > .4 else "B", lambda u, v, x, y: "B")
+    p.face([(X0, Y0, H), (X1, Y0, H), (X1, Y1, H), (X0, Y1, H)], lambda u, v, x, y: "s" if dith(x, y, .5) else "b")
+    p.face([(X0 + .15, Y0 + .07, H), (X1 - .15, Y0 + .07, H), (X1 - .15, Y1 - .07, H), (X0 + .15, Y1 - .07, H)],
+           lambda u, v, x, y: "s" if u < .03 or u > .97 or v < .06 or v > .94 else "h" if dith(x, y, .2) else "w")
+    for a, b in (((.35, .3), (.7, .45)), ((.7, .45), (.95, .4)), ((.95, .4), (1.2, .65)), ((1.2, .65), (1.65, .7))):  # 강
+        p.line((*a, H), (*b, H), "c")
+    for X, Y in ((.6, .28), (.8, .27), (1.45, .35)):  # 산
+        x, y = p.P(X, Y, H); p.dot(x - 1, y, "H"); p.dot(x, y - 1, "H"); p.dot(x + 1, y, "H")
+    for X, Y, c, d in ((.55, .62, "r", "R"), (.85, .68, "r", "R"), (1.35, .4, "y", "b"), (1.65, .42, "y", "b")):  # 말
+        x, y = p.P(X, Y, H)
+        for dy, col in ((0, d), (1, d), (2, c), (3, c)): p.dot(x, y - dy, col); p.dot(x + 1, y - dy, d)
+    return p.done([(0, 0), (1, 0)])
+
+
 PROPS = {
+    # 군막 안
+    "tent_wall_l": p_tent_wall_l, "tent_wall_r": p_tent_wall_r, "banner_stand_red": p_banner_stand_red,
+    "brazier": p_brazier, "map_table": p_map_table,
     # 궁 안
     "pillar": p_pillar, "dais": p_dais, "daebed": p_daebed, "curtain": p_curtain, "curtain_y": p_curtain_y,
     "screen": p_screen, "lamp": p_lamp, "banner": p_banner,
@@ -803,7 +904,7 @@ def prop(kind):
 
 
 # 이음 조각: 앞 조각의 끝면을 덮는 쪽(X=0 또는 Y=0 면)에는 테두리를 두지 않아 이은 자리에 금이 가지 않는다
-SEAM = {"earth_wall": "x", "earth_wall_y": "y", "mud_wall": "x", "mud_wall_y": "y", "curtain": "x", "curtain_y": "y"}
+SEAM = {"earth_wall": "x", "earth_wall_y": "y", "mud_wall": "x", "mud_wall_y": "y", "curtain": "x", "curtain_y": "y", "tent_wall_r": "x", "tent_wall_l": "y"}
 
 
 def seamless(raw, rimmed, axis, ox, oy):
@@ -857,14 +958,14 @@ def parts(kind):
     return out
 
 
-TILES = ["dirt", "yard", "grass", "field", "wood", "mat"]
-WALK = {"dirt", "yard", "wood", "mat"}
+TILES = ["dirt", "yard", "grass", "field", "wood", "mat", "tent"]
+WALK = {"dirt", "yard", "wood", "mat", "tent"}
 # 이웃 칸 방향 → 그 쪽 가장자리를 찾는 마름모 안의 걸음. 이름은 이웃이 놓인 화면 쪽
 EDGES = {"edge_ul": ((-1, 0), (-2, -1)), "edge_ur": ((0, -1), (2, -1)), "edge_dr": ((1, 0), (2, 1)), "edge_dl": ((0, 1), (-2, 1))}
 
 
 def tile_sheet():
-    """타일 한 줄(32×16 칸): 바닥 여섯과 가장자리 덧그림 넷. 반환: (그림, 이름 → 칸 번호)"""
+    """타일 한 줄(32×16 칸): 바닥 일곱과 가장자리 덧그림 넷. 반환: (그림, 이름 → 칸 번호)"""
     ims = [tile(k) for k in TILES] + [edge(st) for _, st in EDGES.values()]
     sheet = Image.new("RGBA", (TW * len(ims), TH))
     for i, im in enumerate(ims): sheet.alpha_composite(im, (i * TW, 0))
@@ -878,9 +979,9 @@ def paste(dst, src, x, y):
 
 
 def compose(floor, props, people, margin=56):
-    """확인용 장면: floor는 글자 줄(d 흙길, y 마당, g 풀숲, f 밭, w 마루, m 돗자리), props는 (이름, gx, gy),
+    """확인용 장면: floor는 글자 줄(d 흙길, y 마당, g 풀숲, f 밭, w 마루, m 돗자리, t 군막 가죽), props는 (이름, gx, gy),
     people은 (그림, gx, gy). 게임처럼 칸 조각과 인물을 Iso.depth(같으면 x) 순서로 그린다"""
-    keys = {"d": "dirt", "y": "yard", "g": "grass", "f": "field", "w": "wood", "m": "mat"}
+    keys = {"d": "dirt", "y": "yard", "g": "grass", "f": "field", "w": "wood", "m": "mat", "t": "tent"}
     NY, NX = len(floor), len(floor[0]); ox, oy = NY * 16, margin
     im = Image.new("RGBA", ((NX + NY) * 16, (NX + NY) * 8 + oy + 4))
     tiles = {k: tile(k) for k in TILES}; edges = {n: edge(st) for n, (_, st) in EDGES.items()}

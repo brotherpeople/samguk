@@ -12,5 +12,9 @@
   "elder": 10,
   "child": 11,
   "gogugwon": 12,
-  "goguryeo_soldier": 13
+  "goguryeo_soldier": 13,
+  "myeongrimu": 14,
+  "jinjeong": 15,
+  "refugee_m": 16,
+  "refugee_f": 17
 }

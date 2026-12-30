@@ -74,6 +74,8 @@ TOP = {
     "wrap": ["...PPPP...", "..PyyyyP..", ".PyyyyyyP.", ".PPPPPPPP."],  # 머리를 감싼 천
     "bun": ["..........", "...QQQQQ..", ".QQQhhQQQ.", "QyQQQQQQQ."],  # 쪽 찐 머리와 비녀
     "hood": ["...nnnn...", "..ncnnnN..", ".ncnnnnNN.", ".nnnnnnNNN"],  # 두건
+    "silver": ["....wh....", "...KhwKK..", "..KhKwKKK.", ".KHKKKKKHK"],  # 벼슬아치: 은꽃을 꽂은 검은 관
+    "kerchief": ["..........", "...hhhh...", ".hhhhhhhH.", "HHHHHHHHHH"],  # 빛바랜 베 수건
     "tufts": ["..........", "..Q....Q..", ".QQQ..QQQ.", ".QQQQQQQQ."],  # 아이의 쌍상투
 }
 FLOWER = ["y.y", "yyy", ".b."]  # 관 앞에 꽂은 금꽃 하나(양옆에 두면 뿔처럼 읽힌다)
@@ -126,6 +128,10 @@ LOOKS = {
     "elder": dict(robe="hHB", trouser="HBK", hair="w", head="band", band="b", beard="long", long=True, stoop=True, hold="cane", belt="H"),
     "child": dict(robe="ysb", trouser="hHB", hair="K", head="tufts", k=.72, belt="r"),
     "soldier": dict(robe="ybB", trouser="HBK", hair="K", head="helm", plume="y", armor="hHK", hold="spear", belt="B"),
+    "myeongrimu": dict(robe="rRR", trouser="RRK", hair="K", head="helm", plume="r", beard="short", armor="hHK", cape="rRR", cape_dk="RRK", wide=1, belt="y"),
+    "jinjeong": dict(robe=PURPLE, trouser="nNN", hair="K", head="silver", beard="thin", long=True, wide=1, belt="y"),
+    "refugee_m": dict(robe="sbB", trouser="HBK", hair="K", head="band", band="H", beard="stubble", stoop=True, belt="H", patch="H", bundle="hHB"),
+    "refugee_f": dict(robe="hHB", trouser="HBK", hair="K", head="kerchief", beard="lips", long=True, skirt="bBK", stoop=True, belt="B", patch="b", bundle="sbB"),
 }
 
 
@@ -155,6 +161,8 @@ def draw(look, facing, f):
         sk = look.get("skirt", robe)
         d.part([("p", [(8 - wd, 18), (15 + wd, 18), (16 + wd + (sw if back else -sw), 27), (6 - wd + (sw if back else -sw), 27)])], sk)
         if not back: d.part([("l", [(12, 19), (13, 26)], 1)], sk[-1] * 3, None)  # 주름
+    if look.get("patch"):  # 덧대어 기운 자국
+        for x, y in (((10, 20), (11, 20), (10, 21), (13, 24), (14, 24), (14, 25))): d.dot(x, y, look["patch"])
     fs = [(14 + wd, 12), (16 + wd, 14), (17 + wd, 19), (17 + wd + sw, 21), (15 + wd + sw, 21), (14 + wd if back else 15 + wd, 16)]
     ns = [(9 - wd, 12), (7 - wd, 13), (4 - wd, 18), (4 - wd - sw, 22), (8 - wd - sw if back else 9 - wd - sw, 22), (9 - wd if back else 10 - wd, 16)]
     cuff = look.get("cuff", "yyy" if look.get("flower") else "hhh" if robe[0] != "w" else "HHH")
@@ -166,24 +174,33 @@ def draw(look, facing, f):
         for q in (fs, ns): d.part([("l", [q[3], q[4]], 1)], cuff, None)
         if look.get("cape"):  # 망토가 등을 덮는다. 가까운 쪽 소매는 옆으로 드러난다. 밑단은 걸음에 따라 흔들린다
             d.part([("p", [(8, 11), (14, 11), (16, 14), (16 + sw, 22), (12, 24), (7 - sw, 22), (7, 14)])], look["cape"])
-            for a, b in (((10, 14), (9, 21)), ((12, 14), (12, 23)), ((15, 14), (15, 21))): d.part([("l", [a, b], 1)], "NNN", None)
+            for a, b in (((10, 14), (9, 21)), ((12, 14), (12, 23)), ((15, 14), (15, 21))): d.part([("l", [a, b], 1)], look.get("cape_dk", "NNN"), None)
             d.part([("l", [(8, 12), (14, 12)], 1)], "yyy", None)
         else:  # 등 가운데 솔기, 띠 매듭과 늘어진 끈
             d.part([("l", [(11, 13), (11, 17)], 1)], robe[-1] * 3, None)
             if not look.get("armor"): d.text([look.get("belt", "b") * 2, "." + look.get("belt", "b")], 11, 17)
+        if look.get("bundle"): bundle(d, look["bundle"], [(7, 12), (14, 12), (17, 15), (16, 19), (8, 20), (6, 16)], (11, 12))
         held(d, look, hand, back, f)
         d.text(head_back(look), 6 + hx, 2 + hy - (len(TOP[look["head"]]) - 4), rm)
     else:
+        if look.get("bundle"): bundle(d, look["bundle"], [(3, 10), (8, 9), (10, 13), (8, 18), (3, 18), (1, 14)], (5, 9))
         d.part([("p", fs)], sleeve); d.part([("l", [fs[3], fs[4]], 1)], cuff, None)
         d.text(["s"], 16 + wd + sw, 22)
         body(d, look, torso, back)
         if look.get("cape"): d.part([("p", [(8, 11), (11, 11), (9, 14), (7, 14)])], look["cape"])  # 가까운 어깨에 걸친 망토
+        if look.get("bundle"): d.part([("l", [(9, 13), (14, 18)], 1)], look["bundle"][-1] * 3, None)  # 가슴을 가로지른 멜끈
         d.part([("p", ns)], sleeve); d.part([("l", [ns[3], ns[4]], 1)], cuff, None)
         d.text(["ss", "bs"], 5 - wd - sw, 22)
         held(d, look, hand, back, f)
         d.text(head_front(look), 7 + hx, 2 + hy - (len(TOP[look["head"]]) - 4), rm)
     if look.get("flower"): d.text(FLOWER, (9 if back else 11) + hx, 0 + hy)
     return d.done()
+
+
+def bundle(d, cols, pts, knot):
+    """등에 진 봇짐과 매듭"""
+    d.part([("p", pts)], cols)
+    d.text([cols[0] + "." + cols[0], "." + cols[1] + "."], knot[0] - 1, knot[1] - 1)
 
 
 def body(d, look, torso, back):

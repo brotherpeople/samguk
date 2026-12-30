@@ -148,11 +148,12 @@ def test_face_size():
 
 
 STORY = ASSETS / "story"
-PEOPLE = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child soldier".split()
-FACES = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child gogugwon goguryeo_soldier".split()
-TILES = "dirt yard grass field wood mat".split()
+PEOPLE = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child soldier myeongrimu jinjeong refugee_m refugee_f".split()
+FACES = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child gogugwon goguryeo_soldier myeongrimu jinjeong refugee_m refugee_f".split()
+TILES = "dirt yard grass field wood mat tent".split()
 PROPS = ("pillar dais daebed curtain screen lamp banner choga pit_house office earth_wall mud_wall gate fence well jar jars_row tree "
-         "shop_front shelf chest cloth iron_bars counter tent stockade").split()
+         "shop_front shelf chest cloth iron_bars counter tent stockade "
+         "tent_wall_l tent_wall_r banner_stand_red brazier map_table").split()
 
 
 def story_json(name):
@@ -242,7 +243,7 @@ def test_props_layout():
 
 def test_long_walls_are_one_cell_pieces():
     props = story_json("props")
-    for name in "earth_wall earth_wall_y earth_wall_corner mud_wall mud_wall_y fence fence_y stockade stockade_y curtain curtain_y".split():
+    for name in "earth_wall earth_wall_y earth_wall_corner mud_wall mud_wall_y fence fence_y stockade stockade_y curtain curtain_y tent_wall_l tent_wall_r".split():
         assert props[name]["footprint"] == [[0, 0]], name
 
 

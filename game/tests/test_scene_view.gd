@@ -193,6 +193,12 @@ func test_grass_and_field_are_not_walkable():
 	eq([g.walkable(Vector2i(0, 0)), g.walkable(Vector2i(1, 0)), g.walkable(Vector2i(2, 0)),
 			g.walkable(Vector2i(3, 0))], [true, false, false, true])
 
+func test_tent_is_walkable_indoor():
+	var g := SceneView.grid_for({"size": [2, 1], "floor": ["tg"],
+			"floor_keys": {"t": "tent", "g": "grass"}})
+	eq([g.walkable(Vector2i(0, 0)), g.walkable(Vector2i(1, 0))], [true, false])
+	ok("tent" in SceneView.INDOOR)
+
 func test_view_scrolls_inside_the_scene():
 	var bounds := Rect2i(-384, -72, 832, 480)
 	eq(SceneView.clamp_scroll(Vector2i(-999, 999), bounds), Vector2i(-384, 56))
