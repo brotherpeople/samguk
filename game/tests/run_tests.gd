@@ -56,8 +56,8 @@ func _initialize() -> void:
 			var test_name: String = method.name
 			if not test_name.begins_with("test_"):
 				continue
-			_isolate_game()
 			errors.messages.clear()
+			_isolate_game()
 			var t = script.new()
 			if t.has_method("before_each"):
 				t.before_each()

@@ -181,8 +181,10 @@ func test_narration_scene_fades_in_on_its_picture():
 	var v: SceneView = load("res://view/scene.tscn").instantiate()
 	v.no_scene_change = true
 	Engine.get_main_loop().root.add_child(v)
-	while v._data.is_empty():
+	var frames := 0
+	while v._data.is_empty() and frames < 60:
 		await Engine.get_main_loop().physics_frame
+		frames += 1
 	ok(v._fading, "fading in")
 	ok(v.dialog.visible, "the picture is up")
 	ok(v.dialog.has_picture(), "with its picture")
