@@ -213,6 +213,8 @@
 - 마을(한성): 아지와 거칠의 말다툼, 상인(가야 철), 사관
 
 ### 3장 「붉은 깃발을 꺾어라」 **[사용자]** (치양)
+- 장면 순서(대사는 `docs/story/chapter3-dialogue.md`): 서막 `prologue` → 고구려 왕의 군막 `goguryeo_camp` → 한성 궁 `hanseong_palace` → 한성 마을 `hanseong_town`(⇄ 도구상 `hanseong_shop`) → 도시 지도 → 사기의 귀순 `chiyang_camp` → 고구려 진 `goguryeo_front` → 치양 전투 → 퇴각 `goguryeo_retreat`(이겼을 때만) → 싸운 뒤 `chiyang_after` → 끝 `ending`
+
 | 전투 | 상대(부장) | 일기토 | 엮이는 이야기 |
 |---|---|---|---|
 | 7 치양 | 고국원왕, 명림우(깃발 부대) | 근구수 대 명림우 | 전투 전 대화에서 사기가 사연을 말하고 붉은 깃발을 알린다. 사기 부대가 퇴각하지 않으면 살아남아 합류한다. 시제품 전투 |
