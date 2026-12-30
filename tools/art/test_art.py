@@ -263,6 +263,14 @@ def test_story_ui_layout():
         assert sheet.crop((x, y, x + w, y + h)).getbbox(), name
 
 
+def test_cursors():
+    ui, sheet = story_json("story_ui"), load("story/story_ui.png")
+    for name in "cursor_arrow cursor_hand cursor_next".split():
+        x, y, w, h = ui[name]
+        assert (w, h) == (32, 32) and y + h <= sheet.height and x + w <= sheet.width, name
+        assert sheet.crop((x, y, x + w, y + h)).getbbox(), name
+
+
 def test_dialog_band_is_thin():
     import story_ui
     assert story_ui.BAND == 7

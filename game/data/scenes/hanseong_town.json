@@ -162,11 +162,11 @@
   {"kind": "earth_wall_y", "cell": [0, 23]}
  ],
  "doors": [
-  {"cell": [17, 16], "to": "hanseong_shop", "at": [8, 6], "prop": "shop_front"}
+  {"cell": [17, 16], "to": "hanseong_shop", "at": [8, 6], "prop": "shop_front", "name": "도구상"}
  ],
  "exits": [
-  {"cell": [13, 1], "to": "world", "prop": "gate"},
-  {"cell": [14, 1], "to": "world", "prop": "gate"}
+  {"cell": [13, 1], "to": "world", "prop": "gate", "name": "성문"},
+  {"cell": [14, 1], "to": "world", "prop": "gate", "name": "성문"}
  ],
  "player": {"id": "geunchogo", "cell": [6, 10], "facing": "dr"},
  "actors": [

@@ -36,6 +36,8 @@ var scroll := Vector2i.ZERO  # scene pixel at the window's top left
 var grid: SceneGrid
 var dialog := DialogBox.new()
 var shop: ShopView
+# Where the mouse is on screen; tests replace it.
+var mouse := func() -> Vector2: return get_viewport().get_mouse_position()
 
 var _slots := TalkSlots.new()
 var _data := {}
@@ -44,6 +46,10 @@ var _frame := FrameUi.new()
 var _officers := ListMenu.new()
 var _func := FuncMenu.new()
 var _fx := Fx.new()
+var _tag := Cursors.NameTag.new()
+var _glows: Array[Sprite2D] = []  # the outlines over the pictures of doors and exits
+var _lit_prop := ""  # the prop kind under the mouse
+var _lit_frames := 0
 var _actors: Array[ActorSprite] = []
 var _residents := {}  # ActorSprite -> {wander, pause}
 var _doors := {}  # cell -> door or exit entry
@@ -65,6 +71,7 @@ func _init() -> void:
 	_world.draw.connect(_draw_floor)
 	add_child(_world)
 	add_child(_frame)
+	add_child(_tag)
 	add_child(dialog)
 	add_child(_officers)
 	add_child(_func)
@@ -80,6 +87,9 @@ func _init() -> void:
 
 func _ready() -> void:
 	_start.call_deferred()
+
+func _exit_tree() -> void:
+	Cursors.set_kind("arrow")
 
 # As the game's current scene, nobody else calls load_scene.
 func _start() -> void:
@@ -209,10 +219,28 @@ func actors() -> Array[ActorSprite]:
 func busy() -> bool:
 	return _menu_open or _leaving or _fading or _talking
 
+# The mouse marks figures and doors only while a click on them would be taken.
+func hoverable() -> bool:
+	return not (busy() or dialog.waiting() or (player != null and player.walking() and _doors.has(_goal)))
+
+# The door or exit entry at a cell, {} if none.
+func door_at(c: Vector2i) -> Dictionary:
+	return _doors.get(c, {})
+
+func is_exit(door: Dictionary) -> bool:
+	return _data.get("exits", []).has(door)
+
+# The outline of a door's picture, null if it has none.
+func glow(kind: String) -> Sprite2D:
+	for g in _glows:
+		if g.get_meta("glow") == kind:
+			return g
+	return null
+
 func click_cell(c: Vector2i) -> void:
 	if busy() or player == null:
 		return
-	var other := _other_at(c)
+	var other := other_at(c)
 	var to := c
 	if other != null:
 		other.stop_after_step()
@@ -283,7 +311,9 @@ static func _rect(a: Array) -> Rect2:
 
 func _build_props() -> void:
 	var sheet := _prop_sheet()
+	var doorways := _doors.values().map(func(door): return door.get("prop", ""))
 	for prop: Dictionary in _data.get("props", []):
+		var front := 0  # z of the nearest piece
 		# Each cell of a prop is its own piece, so figures sort in front of or behind it.
 		for part: Dictionary in sheet.get(prop.kind, {}).get("parts", []):
 			var c := _cell(prop.cell) + _cell(part.cell)
@@ -296,7 +326,23 @@ func _build_props() -> void:
 			piece.offset = -Vector2(_cell(part.anchor))
 			piece.position = Iso.to_px(c)
 			piece.z_index = ActorSprite.order(c)
+			front = maxi(front, piece.z_index)
 			_world.add_child(piece)
+		if prop.kind in doorways:
+			_add_glow(prop, sheet[prop.kind], front)
+
+# One outline around the whole picture: the pieces' own would show where they are cut.
+func _add_glow(prop: Dictionary, art: Dictionary, z: int) -> void:
+	var g := Sprite2D.new()
+	g.set_meta("glow", prop.kind)
+	g.texture = ActorSprite.outline(PROPS, _rect(art.rect))
+	g.centered = false
+	g.offset = -Vector2(_cell(art.anchor)) - Vector2.ONE
+	g.position = Iso.to_px(_cell(prop.cell))
+	g.z_index = z
+	g.visible = false
+	_world.add_child(g)
+	_glows.append(g)
 
 func _build_actors() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -354,7 +400,8 @@ func _forbidden() -> Array[Vector2i]:
 func _can_enter(c: Vector2i, a: ActorSprite) -> bool:
 	return grid.walkable(c, _occupied(a)) and not (a in _residents and c in _forbidden())
 
-func _other_at(c: Vector2i) -> ActorSprite:
+# The figure on a cell, the hero aside.
+func other_at(c: Vector2i) -> ActorSprite:
 	for a in _actors:
 		if a != player and a.cell == c:
 			return a
@@ -572,7 +619,7 @@ func _on_prop(kind: String, at: Vector2) -> bool:
 		_props_image = PROPS.get_image()
 	for node in _world.get_children():
 		var piece := node as Sprite2D
-		if piece == null or piece.get_meta("kind") != kind:
+		if piece == null or piece.get_meta("kind", "") != kind:
 			continue
 		var local := Vector2i((at - piece.position - piece.offset).floor())
 		if Rect2i(Vector2i.ZERO, Vector2i(piece.region_rect.size)).has_point(local) \
@@ -589,6 +636,42 @@ func _physics_process(_delta: float) -> void:
 	_follow()
 	_place_world()
 	_aim_tails()
+	_point()
+
+# The pointer, the blinking and the name tag, for what is under the mouse this frame.
+func _point() -> void:
+	var pos: Vector2 = mouse.call()
+	var on := Hover.at(self, pos)
+	for a in _actors:
+		a.highlight = a == on.target
+	var target := on.target as Sprite2D
+	var kind: String = "" if target == null else target.get_meta("glow")
+	_lit_frames = _lit_frames + 1 if kind == _lit_prop else 0
+	_lit_prop = kind
+	for g in _glows:
+		g.visible = g.get_meta("glow") == kind and ActorSprite.lit(_lit_frames)
+	if on.name == "":
+		_tag.visible = false
+	else:
+		_tag.show_over(on.name, _head(on, pos), FrameUi.WINDOW)
+	var listing := not (shop.list.lines.is_empty() and _func.list.lines.is_empty() and _officers.lines.is_empty())
+	if dialog.waiting() and not listing:
+		Cursors.set_kind("next" if dialog.finished_page() else "arrow")
+	else:
+		Cursors.set_kind("arrow" if on.kind == "" else "hand")
+
+# The middle of the top of a hovered thing, on screen: a figure's picture, a door's, or else the
+# cell's mark on the floor.
+func _head(on: Dictionary, pos: Vector2) -> Vector2:
+	var at: Vector2
+	if on.target is ActorSprite:
+		at = on.target.position - Vector2(0, ActorSprite.FEET.y)
+	elif on.target != null:
+		var g: Sprite2D = on.target
+		at = g.position + g.offset + Vector2(g.texture.get_width() / 2, 1)
+	else:
+		at = Vector2(Iso.to_px(cell_at(pos))) - Vector2(0, Iso.TILE_H / 2)
+	return at + FrameUi.WINDOW.position - Vector2(scroll)
 
 func _wander() -> void:
 	for a: ActorSprite in _residents:

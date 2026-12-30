@@ -162,6 +162,26 @@ def tail():
     return im
 
 
+# 마우스 커서 32×32. 끝(화살표 촉, 집게손가락 끝)이 가리키는 점이다(view/cursors.gd의 HOTSPOTS)
+ARROW = ["K", "KK", "KwK", "KwwK", "KwwwK", "KwwwwK", "KwwwwhK", "KwwwwwhK", "KwwwwwwhK", "KwwwwwwwhK",
+         "KwwwwwwwwhK", "KwwwwwhHKKKK", "KwwwHwhK", "KwwHKwwhK", "KwHK.KwhK", "KHK..KwwhK", "KK....KwhK",
+         "......KwhK", ".......KK"]
+HAND = ["........KK", ".......KwhK", ".......KwhK", ".......KwhK", ".......KwhK", ".......KwhK",
+        ".......KwhKKK", ".......KwhKwhKKK", ".......KwhKwhKwhKK", "..KKK..KwhKwhKwhKwhK", "..KwhK.KwwwwwwwhKwhK",
+        "..KwwhKKwwwwwwwwwwhK", "...KwwhKwwwwwwwwwwhK", "....KwwwwwwwwwwwwwhK", ".....KwwwwwwwwwwwhK",
+        "......KwwwwwwwwwwhK", "......KwwwwwwwwwhK", ".......KwwwwwwwwhK", ".......KHHHHHHHHHK",
+        ".......KKKKKKKKKKK"]
+BELOW = ["KKKKKKKKK", "KyyyyyyyK", ".KyyyyyK.", "..KyyyK..", "...KyK...", "....K...."]  # 손 곁의 작은 ▼
+
+
+def cursor(rows, mark=False):
+    im = Image.new("RGBA", (32, 32))
+    paint(im, rows, 0, 0)
+    if mark:
+        paint(im, BELOW, 21, 18)
+    return im
+
+
 def sheet():
     """story_ui.png와 이름 → [x, y, w, h]"""
     pieces = {"dialog": dialog_frame(*DIALOG), "icon_officers": plaque(g_officers), "icon_items": plaque(g_items),
@@ -169,9 +189,11 @@ def sheet():
     marker = Image.new("RGBA", (len(MARKER[0]), len(MARKER)))
     paint(marker, MARKER, 0, 0)
     pieces.update(marker=marker, tail_down=tail(), tail_up=tail().transpose(Image.Transpose.FLIP_TOP_BOTTOM))
+    pieces.update(cursor_arrow=cursor(ARROW), cursor_hand=cursor(HAND), cursor_next=cursor(HAND, True))
     out = Image.new("RGBA", (DIALOG[0], DIALOG[1] + 36)); layout = {}; x = 0
     out.alpha_composite(pieces["dialog"], (0, 0)); layout["dialog"] = [0, 0, *DIALOG]
-    for name in ("icon_officers", "icon_items", "icon_map", "icon_func", "title", "exit", "marker", "tail_down", "tail_up"):
+    for name in ("icon_officers", "icon_items", "icon_map", "icon_func", "title", "exit", "marker", "tail_down", "tail_up",
+                 "cursor_arrow", "cursor_hand", "cursor_next"):
         im = pieces[name]; out.alpha_composite(im, (x, DIALOG[1] + 2)); layout[name] = [x, DIALOG[1] + 2, im.width, im.height]; x += im.width + 2
     return out, layout
 
