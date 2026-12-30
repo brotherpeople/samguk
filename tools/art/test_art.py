@@ -150,7 +150,7 @@ def test_face_size():
 
 
 STORY = ASSETS / "story"
-PEOPLE = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child soldier myeongrimu jinjeong refugee_m refugee_f".split()
+PEOPLE = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child soldier myeongrimu jinjeong refugee_m refugee_f gogugwon goguryeo_soldier".split()
 FACES = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child gogugwon goguryeo_soldier myeongrimu jinjeong refugee_m refugee_f".split()
 TILES = "dirt yard grass field wood mat tent".split()
 PROPS = ("pillar dais daebed curtain screen lamp banner choga pit_house office earth_wall mud_wall gate fence well jar jars_row tree "

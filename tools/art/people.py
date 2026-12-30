@@ -76,6 +76,8 @@ TOP = {
     "hood": ["...nnnn...", "..ncnnnN..", ".ncnnnnNN.", ".nnnnnnNNN"],  # 두건
     "silver": ["....wh....", "...KhwKK..", "..KhKwKKK.", ".KHKKKKKHK"],  # 벼슬아치: 은꽃을 꽂은 검은 관
     "kerchief": ["..........", "...hhhh...", ".hhhhhhhH.", "HHHHHHHHHH"],  # 빛바랜 베 수건
+    "white_crown": ["...wwww...", "..wwwwwh..", ".wwwwwwwh.", ".yyyyyyyy."],  # 고구려 왕의 흰 비단 관과 금테
+    "feather": [".w.....w..", ".w.....w..", "..wrrrrw..", "..rrrrrR..", ".rrrrrrRR.", ".yyyyyyyyR"],  # 새 깃 둘을 꽂은 절풍
     "tufts": ["..........", "..Q....Q..", ".QQQ..QQQ.", ".QQQQQQQQ."],  # 아이의 쌍상투
 }
 FLOWER = ["y.y", "yyy", ".b."]  # 관 앞에 꽂은 금꽃 하나(양옆에 두면 뿔처럼 읽힌다)
@@ -132,6 +134,8 @@ LOOKS = {
     "jinjeong": dict(robe=PURPLE, trouser="nNN", hair="K", head="silver", beard="thin", long=True, wide=1, belt="y"),
     "refugee_m": dict(robe="sbB", trouser="HBK", hair="K", head="band", band="H", beard="stubble", stoop=True, belt="H", patch="H", bundle="hHB"),
     "refugee_f": dict(robe="hHB", trouser="HBK", hair="K", head="kerchief", beard="lips", long=True, skirt="bBK", stoop=True, belt="B", patch="b", bundle="sbB"),
+    "gogugwon": dict(robe="rRR", trouser="RRK", hair="K", head="white_crown", beard="long", cape="rRR", cape_dk="RRK", wide=1, belt="y"),
+    "goguryeo_soldier": dict(robe="rRR", trouser="HBK", hair="K", head="feather", armor="rRK", hold="spear", belt="B"),
 }
 
 
