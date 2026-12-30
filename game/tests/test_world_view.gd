@@ -45,7 +45,7 @@ func test_walk_locks_input_and_ends_in_the_city_scene():
 	await v.arrived
 	eq(Game.state.city, "chiyang")
 	eq(v.last_goto, "chiyang_camp")
-	eq(v.hero_at, Vector2i(186, 415))
+	eq(v.hero_at, Vector2i(144, 150))
 	ok(v.busy(), "leaving")
 	v.queue_free()
 
@@ -54,7 +54,7 @@ func test_current_city_enters_at_once():
 	v.click_city("hanseong")
 	await v.arrived
 	eq(v.last_goto, "hanseong_town")
-	eq(v.hero_at, Vector2i(249, 457), "no walk")
+	eq(v.hero_at, Vector2i(311, 244), "no walk")
 	v.queue_free()
 
 func test_closed_city_sounds_blocked_and_menu_locks():
@@ -68,7 +68,7 @@ func test_closed_city_sounds_blocked_and_menu_locks():
 	v._on_icon("func")
 	v.click_city("chiyang")
 	await _frames(3)
-	eq(v.hero_at, Vector2i(249, 457), "busy")
+	eq(v.hero_at, Vector2i(311, 244), "busy")
 	v._func.list.right_click()
 	ok(not v.busy())
 	v.queue_free()
@@ -92,7 +92,7 @@ func test_only_enemy_land_is_darkened_and_view_starts_on_the_hero():
 	var shaded := v._map.get_children().filter(func(n): return n is Polygon2D)
 	eq(shaded.size(), 1)
 	eq(shaded[0].uv, shaded[0].polygon)
-	eq(v.scroll, Vector2i(25, 281))  # hanseong (249, 457) centred: x 249 - 224, y 457 - 176
+	eq(v.scroll, Vector2i(87, 68))  # hanseong (311, 244) centred: x 311 - 224, y 244 - 176
 	v.queue_free()
 
 func test_as_the_current_scene_it_fades_in_locked():
@@ -123,5 +123,80 @@ func test_a_city_that_is_not_on_the_map_falls_back_to_hanseong():
 	Game.state.city = "atlantis"
 	var v := _view()
 	eq(Game.state.city, "hanseong")
-	eq(v.hero_at, Vector2i(249, 457))
+	eq(v.hero_at, Vector2i(311, 244))
 	v.queue_free()
+
+func test_opens_map_of_city():
+	var v := _view()
+	eq(v.map_id, "han")
+	eq(v._art.resource_path, "res://assets/story/world_han.png")
+	v.queue_free()
+	Game.state.city = "geumseong"
+	v = _view()
+	eq(v.map_id, "southeast")
+	eq(v._art.resource_path, "res://assets/story/world_southeast.png")
+	eq(v.hero_at, Vector2i(436, 205))
+	eq(v.city_at(_screen(v, "geumseong")), "geumseong")
+	eq(v._map.get_children().filter(func(n): return n is Polygon2D).size(), 0, "no enemy there")
+	v.queue_free()
+
+func test_flags_fly_for_every_land_but_our_own():
+	for id in WorldMap.MAPS:
+		var m := WorldMap.load(FileAccess.get_file_as_string("res://data/world/%s.json" % id))
+		for t: Dictionary in m.territories:
+			eq(WorldView.NATIONS.has(t.nation), t.kind != "own", "%s %s" % [id, t.nation])
+
+func test_city_hover():
+	var v := _view()
+	var at := {"mouse": _screen(v, "chiyang")}
+	v.mouse = func() -> Vector2: return at.mouse
+	await _frames(2)
+	eq(Cursors.kind, "hand")
+	eq(v._name_color("chiyang"), Hud.Y)
+	eq(v._name_color("hanseong"), Hud.W)
+	ok(v._ring.visible, "outlined")
+	eq(v._ring.position, Vector2(144, 150) - WorldView.CASTLE_AT - Vector2.ONE)
+	ok(v._tag.visible)
+	eq(v._tag.text, "치양")
+	await _frames(ActorSprite.BLINK_FRAMES)
+	ok(not v._ring.visible, "plain")
+	await _frames(ActorSprite.BLINK_FRAMES)
+	ok(v._ring.visible, "outlined again")
+	at.mouse += Vector2(0, 80)  # empty land
+	await _frames(2)
+	eq(Cursors.kind, "arrow")
+	ok(not v._ring.visible)
+	ok(not v._tag.visible)
+	eq(v._name_color("chiyang"), Hud.W)
+	Game.state.open_cities = ["hanseong"] as Array[String]
+	at.mouse = _screen(v, "chiyang")
+	await _frames(2)
+	eq(Cursors.kind, "arrow", "a closed city")
+	ok(not v._ring.visible)
+	ok(not v._tag.visible)
+	eq(v._name_color("chiyang"), WorldView.NAME_DIM)
+	v.queue_free()
+
+func test_no_hover_behind_the_menu_and_the_arrow_is_left_behind():
+	var v := _view()
+	var at := _screen(v, "chiyang")
+	v.mouse = func() -> Vector2: return at
+	await _frames(2)
+	v._on_icon("func")
+	await _frames(2)
+	eq(Cursors.kind, "arrow")
+	ok(not v._ring.visible)
+	v._func.list.right_click()
+	await _frames(2)
+	eq(Cursors.kind, "hand")
+	v.queue_free()
+	await _frames(2)
+	eq(Cursors.kind, "arrow")
+
+func test_a_save_in_a_city_of_either_map_loads():
+	for city in ["sugok", "geumseong"]:
+		Game.state.city = city
+		var back := GameState.from_dict(JSON.parse_string(JSON.stringify(Game.state.to_dict())))
+		ok(back != null and back.city == city, city)
+	Game.state.city = "atlantis"
+	eq(GameState.from_dict(Game.state.to_dict()), null)

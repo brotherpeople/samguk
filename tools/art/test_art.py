@@ -24,12 +24,11 @@ def cell(sheet, row, col):
 STORY_PNGS = ["tiles", "props", "people", "faces", "cities", "cities_dim_", "story_ui", "art_chiyang",
               "cut_1", "cut_2", "cut_3", "cut_4",
               "world_han", "world_han_dark_", "world_southeast", "world_southeast_dark_"]
-OLD_PNGS = {"world", "world_dark_"}  # 시제품 2의 지도. 도시 지도 화면이 새 지도로 옮기면 지운다
 
 
 def test_all_assets_in_palette():
-    assert len([p for p in ASSETS.rglob("*.png") if p.stem not in OLD_PNGS]) == 7 + len(STORY_PNGS)
-    assert {p.stem for p in (ASSETS / "story").glob("*.png")} - OLD_PNGS == set(STORY_PNGS)
+    assert len([p for p in ASSETS.rglob("*.png")]) == 7 + len(STORY_PNGS)
+    assert {p.stem for p in (ASSETS / "story").glob("*.png")} == set(STORY_PNGS)
     assert check_palette.check(ASSETS) == []
 
 

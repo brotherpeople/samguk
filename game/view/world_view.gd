@@ -1,15 +1,15 @@
 class_name WorldView
 extends Node2D
 
-# The city travel map: the peninsula under the story frame, the cities and the roads between them.
+# The city travel map: the region of the hero's city under the story frame, its cities and the roads
+# between them.
 
 signal arrived(id: String)  # the hero is in city `id` and the screen has gone dark
 
-const MAP := preload("res://assets/story/world.png")
-const MAP_DARK := preload("res://assets/story/world_dark_.png")
 const CITIES := preload("res://assets/story/cities.png")  # plain castle, ringed castle
 const CITIES_DIM := preload("res://assets/story/cities_dim_.png")
 const CASTLE := Vector2(16, 16)
+const RINGED := Rect2(Vector2(16, 0), CASTLE)  # in CITIES
 const CASTLE_AT := Vector2(8, 12)  # the city's position within its picture
 const NAME_DROP := 4  # from the city's position down to its name
 const NAME_DIM := Color(102 / 255.0, 95 / 255.0, 82 / 255.0)  # w at 0.4
@@ -18,7 +18,9 @@ const NATIONS := {"goguryeo": Hud.RED, "silla": Hud.C, "gaya": Hud.BLUE}
 const HERO := "geunchogo"
 const HERO_FRAMES := 8  # per walk frame
 
-var map := WorldMap.load(FileAccess.get_file_as_string("res://data/world.json"))
+var map_id: String  # which region, from the hero's city
+var map: WorldMap
+var mouse := func() -> Vector2: return get_viewport().get_mouse_position()  # tests replace it
 var no_scene_change := false  # tests: only record where the scene would go
 var last_goto := ""
 var scroll := Vector2i.ZERO  # map pixel at the window's top left
@@ -27,6 +29,9 @@ var hero_at: Vector2i  # his feet, in map pixels
 var _map := Node2D.new()  # moves with the scroll; children: enemy shade, marks, hero
 var _marks := Node2D.new()
 var _hero := Node2D.new()
+var _ring := Sprite2D.new()  # the outline that blinks over the hovered castle, above the hero
+var _tag := Cursors.NameTag.new()
+var _art: Texture2D  # the region's picture
 var _frame := FrameUi.new()
 var _officers := ListMenu.new()
 var _func := FuncMenu.new()
@@ -36,6 +41,7 @@ var _to := ""  # the city the hero walks to
 var _facing := "dr"
 var _walked := 0  # frames, for the two walk frames
 var _hover := ""
+var _lit_frames := 0  # since the mouse came to _hover
 var _menu_open := false
 var _fading := false  # in; fading out is _leaving
 var _leaving := false
@@ -44,20 +50,18 @@ var _hero_row: int = JSON.parse_string(FileAccess.get_file_as_string("res://asse
 
 func _init() -> void:
 	_map.z_index = SceneView.BACK
-	_map.draw.connect(func(): _map.draw_texture(MAP, Vector2.ZERO))
-	for t: Dictionary in map.territories:
-		if t.kind == "enemy":
-			var shade := Polygon2D.new()
-			shade.polygon = PackedVector2Array(t.polygon.map(_point))
-			shade.uv = shade.polygon
-			shade.texture = MAP_DARK
-			_map.add_child(shade)
+	_map.draw.connect(func(): _map.draw_texture(_art, Vector2.ZERO))
 	_marks.draw.connect(_draw_marks)
 	_hero.draw.connect(_draw_hero)
 	_map.add_child(_marks)
 	_map.add_child(_hero)
+	_ring.texture = ActorSprite.outline(CITIES, RINGED)
+	_ring.centered = false
+	_ring.visible = false
+	_map.add_child(_ring)
 	add_child(_map)
 	add_child(_frame)
+	add_child(_tag)
 	add_child(_officers)
 	add_child(_func)
 	_func.sound.connect(_fx.sound)
@@ -67,6 +71,7 @@ func _init() -> void:
 	_frame.icon_pressed.connect(_on_icon)
 
 func _ready() -> void:
+	_load_map()
 	if not map.cities.has(Game.state.city):
 		Game.state.city = "hanseong"
 	_put_hero(Vector2i(_point(map.cities[Game.state.city].pos)))
@@ -75,6 +80,24 @@ func _ready() -> void:
 	_frame.show_info(HERO, Game.items.officer_names[HERO], Game.state.gold, Game.state.place,
 			Game.state.chapter, "")
 	_start.call_deferred()
+
+func _exit_tree() -> void:
+	Cursors.set_kind("arrow")
+
+# The picture and data of the city's region, with the enemy's land darkened.
+func _load_map() -> void:
+	map_id = WorldMap.map_of(Game.state.city)
+	map = WorldMap.load(FileAccess.get_file_as_string("res://data/world/%s.json" % map_id))
+	_art = load("res://assets/story/world_%s.png" % map_id)
+	var dark: Texture2D = load("res://assets/story/world_%s_dark_.png" % map_id)
+	for t: Dictionary in map.territories:
+		if t.kind == "enemy":
+			var shade := Polygon2D.new()
+			shade.polygon = PackedVector2Array(t.polygon.map(_point))
+			shade.uv = shade.polygon
+			shade.texture = dark
+			_map.add_child(shade)
+			_map.move_child(shade, _marks.get_index())
 
 # Only as the game's current scene; a test drives the map as soon as it is added.
 func _start() -> void:
@@ -103,7 +126,6 @@ func click_city(id: String) -> void:
 		_enter(id)
 		return
 	_to = id
-	_hover = ""
 	_path = map.walk_points(Game.state.city, id, Game.move_px())
 	_marks.queue_redraw()
 
@@ -155,11 +177,34 @@ func _physics_process(_delta: float) -> void:
 		_walk_frame()
 	elif not busy():
 		_push()
-	var hover := "" if busy() else city_at(get_viewport().get_mouse_position())
-	if hover != _hover:
-		_hover = hover
-		_marks.queue_redraw()
 	_place_map()
+	_mark_hover()
+
+# The pointer, the blinking outline and the name tag, for the city under the mouse this frame.
+func _mark_hover() -> void:
+	var id := "" if busy() else city_at(mouse.call())
+	if id != "" and not reachable(id):
+		id = ""
+	_lit_frames = _lit_frames + 1 if id == _hover else 0
+	if id != _hover:
+		_hover = id
+		_marks.queue_redraw()
+	_ring.visible = id != "" and ActorSprite.lit(_lit_frames)
+	Cursors.set_kind("arrow" if id == "" else "hand")
+	if id == "":
+		_tag.visible = false
+		return
+	var at := _point(map.cities[id].pos)
+	_ring.position = at - CASTLE_AT - Vector2.ONE
+	# Over his head in his own city, else over the castle.
+	var top := ActorSprite.FEET.y if id == Game.state.city else CASTLE_AT.y
+	_tag.show_over(map.cities[id].name,
+			FrameUi.WINDOW.position + at - Vector2(scroll) - Vector2(0, top), FrameUi.WINDOW)
+
+func _name_color(id: String) -> Color:
+	if not reachable(id):
+		return NAME_DIM
+	return Hud.Y if id == _hover else Hud.W
 
 func _walk_frame() -> void:
 	var next: Vector2i = _path.pop_front()
@@ -177,7 +222,7 @@ func _push() -> void:
 	_push_wait = maxi(_push_wait - 1, 0)
 	if _push_wait > 0:
 		return
-	var way := SceneView.push_dir(get_viewport().get_mouse_position())
+	var way := SceneView.push_dir(mouse.call())
 	if way != Vector2i.ZERO:
 		scroll = _clamp(scroll + way * SceneView.PUSH)
 		_push_wait = SceneView.PUSH_FRAMES
@@ -204,7 +249,8 @@ func _draw_marks() -> void:
 		_marks.draw_polyline(PackedVector2Array(road.points.map(
 				func(p): return _point(p) + Vector2(0.5, 0.5))), ROAD)
 	for t: Dictionary in map.territories:
-		_draw_flag(_point(t.flag), NATIONS[t.nation])
+		if t.kind != "own":  # our own land needs no flag
+			_draw_flag(_point(t.flag), NATIONS[t.nation])
 	for f: Dictionary in map.flags:
 		_draw_flag(_point(f.pos), NATIONS[f.nation])
 	for id: String in map.cities:
@@ -214,14 +260,11 @@ func _draw_marks() -> void:
 			_marks.draw_texture_rect_region(CITIES, Rect2(at, CASTLE), Rect2(Vector2(CASTLE.x, 0), CASTLE))
 		else:
 			_marks.draw_texture(CITIES_DIM, at)
-		var color := NAME_DIM
-		if open:
-			color = Hud.Y if id == _hover else Hud.W
 		var corner := _name_rect(id).position
 		for x in [-1, 0, 1]:
 			for y in [-1, 0, 1]:
 				Hud.text(_marks, corner + Vector2(x, y), map.cities[id].name, Hud.K)
-		Hud.text(_marks, corner, map.cities[id].name, color)
+		Hud.text(_marks, corner, map.cities[id].name, _name_color(id))
 
 # A small pennant on a pole whose foot is at `foot`.
 func _draw_flag(foot: Vector2, color: Color) -> void:

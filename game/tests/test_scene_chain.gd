@@ -111,7 +111,7 @@ func test_chain_reaches_battle():
 	ok(_scene("hanseong_palace").script.any(func(c): return c.cmd == "open" and "chiyang" in c.cities))
 	eq(_scene("hanseong_palace").script[-1], {"cmd": "goto", "scene": "hanseong_town"})
 	ok(_scene("hanseong_town").exits.any(func(e): return e.to == "world"))
-	var w: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
+	var w: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/han.json"))
 	eq(w.cities.chiyang.scene, "chiyang_camp")
 	eq(w.cities.hanseong.scene, "hanseong_town")
 	eq(_scene("chiyang_camp").script[-1], {"cmd": "battle", "map": "chiyang", "win": "chiyang_after"})

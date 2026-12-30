@@ -71,7 +71,9 @@ static func _valid(d: Dictionary) -> bool:
 	for key in ["scene", "city", "chapter", "place"]:
 		if not d[key] is String:
 			return false
-	var cities: Dictionary = SaveStore.read_json("res://data/world.json").cities
+	var cities := {}
+	for id in WorldMap.MAPS:
+		cities.merge(SaveStore.read_json("res://data/world/%s.json" % id).cities)
 	if not (cities.has(d.city) and d.open_cities.all(func(id): return cities.has(id))):
 		return false
 	return d.equip.values().all(func(x): return x is String) and d.bag.values().all(SaveStore.is_strings)
