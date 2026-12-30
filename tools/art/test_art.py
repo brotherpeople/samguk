@@ -331,3 +331,12 @@ def test_faces_have_no_enclosed_holes():
             for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
                 if q in clear and q not in seen: seen.add(q); todo.append(q)
         assert clear == seen, (name, sorted(clear - seen))
+
+
+def test_field_does_not_read_as_a_path():
+    """A blocked field is a crop field: mostly leaves and shadow, none of the paths' tans."""
+    index = story_json("tiles")
+    i = index["field"]
+    px = [p[:3] for p in load("story/tiles.png").crop((i * 32, 0, i * 32 + 32, 16)).get_flattened_data() if p[3]]
+    assert sum(p in (MIX["g"], MIX["l"], MIX["G"]) for p in px) > len(px) / 2
+    assert not any(p in (MIX["s"], MIX["b"], MIX["h"]) for p in px)

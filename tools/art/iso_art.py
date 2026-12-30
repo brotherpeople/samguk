@@ -83,10 +83,12 @@ def pattern_tile(kind):
         for x in range(TW):
             if not inside(x, y): continue
             X, Y = cell_xy(x, y); X, Y = X % 1, Y % 1
-            if kind == "field":  # 밭: X 방향 이랑. 이랑 등은 밝은 흙, 고랑은 그늘, 이랑 위에 싹
+            if kind == "field":  # 밭: X 방향으로 줄지어 선 푸른 작물과 짙은 고랑. 흙길의 갈색과 헷갈리지 않는다
                 f = (Y * 4) % 1
-                c = ("s" if dith(x, y, .5) else "b") if f < .3 else "b" if f < .55 else "B" if f < .85 else "K" if dith(x, y, .3) else "B"
-                if f < .3 and int(X * 8 + int(Y * 4) * .5) % 2 == 0 and abs((X * 8) % 1 - .5) < .2: c = "g" if f > .12 else "l"
+                leaf = abs((X * 6 + int(Y * 4) * .5) % 1 - .5) < .32  # 포기
+                if f >= .66: c = "K" if dith(x, y, .5) else "B"
+                elif leaf: c = "l" if f < .36 else "g"
+                else: c = "g" if f < .36 else "G"
             elif kind == "wood":  # 마루: X 방향 널. 널마다 색을 바꾸고 이음매는 엇갈린다
                 k = int(Y * 4); f = (Y * 4) % 1
                 c = "B" if f < .12 or ((X + k * .37) * 2) % 1 < .05 else ("b" if k % 2 else "s") if dith(x, y, .75) else "b" if k % 2 == 0 else "B"
@@ -541,9 +543,9 @@ def p_shop_front():
     for X, cols in ((.85, "cnN"), (1.02, "rRR")):  # 천 묶음
         box(p, X - .08, X + .08, 1.5, 1.8, 6, 12, lambda u, v, x, y, c=cols: c[0] if v > .5 else c[1], lambda u, v, x, y, c=cols: c[2])
         p.face([(X - .08, 1.5, 12), (X + .08, 1.5, 12), (X + .08, 1.8, 12), (X - .08, 1.8, 12)], lambda u, v, x, y, c=cols: c[0])
-    # 천 깃발: 문 곁 장대에 늘어뜨린 긴 천
-    box(p, 1.86, 1.92, 1.82, 1.88, 0, 46, lambda u, v, x, y: "b", lambda u, v, x, y: "B")
-    p.face([(1.9, 1.85, 44), (1.9, 1.85, 24), (1.9, 1.62, 22), (1.9, 1.62, 44)], lambda u, v, x, y: "w" if abs(v - .5) < .12 else "y" if u > .15 else "b", ((1.9, 1.85, 24), (1.9, 1.62, 24), (1.9, 1.85, 44)))
+    # 천 깃발: 문 곁 장대에 늘어뜨린 천. 처마 밑에 다 들어가 지붕 위로 나오지 않는다
+    box(p, 1.86, 1.92, 1.82, 1.88, 0, 18, lambda u, v, x, y: "b", lambda u, v, x, y: "B")
+    p.face([(1.9, 1.85, 18), (1.9, 1.85, 6), (1.9, 1.62, 5), (1.9, 1.62, 18)], lambda u, v, x, y: "w" if abs(v - .5) < .12 else "y" if u > .15 else "b", ((1.9, 1.85, 5), (1.9, 1.62, 5), (1.9, 1.85, 18)))
     return p.done([(0, 0), (1, 0), (0, 1), (1, 1)])
 
 
