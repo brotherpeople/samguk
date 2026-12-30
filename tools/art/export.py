@@ -4,6 +4,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+import cutscene
 import faces
 import iso_art
 import nations
@@ -190,6 +191,8 @@ def story_assets(out):
     cities = Image.new("RGBA", (32, 16)); cities.alpha_composite(world_art.castle(), (0, 0)); cities.alpha_composite(world_art.castle(True), (16, 0))
     cities.save(out / "cities.png"); dim(world_art.castle()).save(out / "cities_dim_.png")
     story_ui.chiyang_art().save(out / "art_chiyang.png")
+    for n, cut in cutscene.CUTS.items():
+        cutscene.convert(**cut).save(out / f"cut_{n}.png")
 
 
 TOWN = ["ggggggdddggggg", "gyyyyydddyyyyg", "gyyyyydddyyyyg", "gyyyyydddyyyyg", "gggggddddddggg", "gyyygddddyyyyg",

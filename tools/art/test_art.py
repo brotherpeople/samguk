@@ -20,7 +20,8 @@ def cell(sheet, row, col):
     return sheet.crop((col * 32, row * 32, col * 32 + 32, row * 32 + 32))
 
 
-STORY_PNGS = ["tiles", "props", "people", "faces", "world", "world_dark_", "cities", "cities_dim_", "story_ui", "art_chiyang"]
+STORY_PNGS = ["tiles", "props", "people", "faces", "world", "world_dark_", "cities", "cities_dim_", "story_ui", "art_chiyang",
+              "cut_1", "cut_2", "cut_3", "cut_4"]
 
 
 def test_all_assets_in_palette():
@@ -340,3 +341,41 @@ def test_field_does_not_read_as_a_path():
     px = [p[:3] for p in load("story/tiles.png").crop((i * 32, 0, i * 32 + 32, 16)).get_flattened_data() if p[3]]
     assert sum(p in (MIX["g"], MIX["l"], MIX["G"]) for p in px) > len(px) / 2
     assert not any(p in (MIX["s"], MIX["b"], MIX["h"]) for p in px)
+
+
+CUT_DIGEST = """
+import hashlib, sys
+sys.path.insert(0, sys.argv[1])
+import cutscene
+print(hashlib.sha256(b"".join(cutscene.convert(**c).tobytes() for c in cutscene.CUTS.values())).hexdigest())
+"""
+
+
+def test_cutscenes():
+    """네 장이 416×224의 16색이고, 다른 PYTHONHASHSEED 두 번에서 같으며 game/assets/story의 그림과 같다"""
+    import hashlib, os, subprocess, sys
+    import cutscene
+    assert list(cutscene.CUTS) == [1, 2, 3, 4]
+    cuts = [load(f"story/cut_{n}.png") for n in cutscene.CUTS]
+    assert [im.size for im in cuts] == [(416, 224)] * 4
+    allowed = {c + (255,) for c in MIX.values()}
+    assert all(set(im.get_flattened_data()) <= allowed for im in cuts)
+    art = str(Path(__file__).resolve().parent)
+    runs = {subprocess.run([sys.executable, "-c", CUT_DIGEST, art], env=os.environ | {"PYTHONHASHSEED": seed},
+                           capture_output=True, text=True, check=True).stdout.strip() for seed in ("1", "2")}
+    assert runs == {hashlib.sha256(b"".join(im.tobytes() for im in cuts)).hexdigest()}
+
+
+def test_cutscene_touch_layer(tmp_path):
+    """원본 크기의 손질층은 같은 범위로 잘려 맨 위에 덮인다. 투명한 곳은 그대로다"""
+    import cutscene
+    src, touch = tmp_path / "src.png", tmp_path / "touch.png"
+    Image.new("RGB", (832, 464), MIX["n"]).save(src)
+    layer = Image.new("RGBA", (832, 464))
+    layer.paste(MIX["r"] + (255,), (0, 16, 416, 464))  # 자른 범위의 왼쪽 반
+    layer.save(touch)
+    crop = (0, 16, 832, 464)
+    plain, touched = cutscene.convert(src, crop, None), cutscene.convert(src, crop, touch)
+    assert touched.size == (416, 224)
+    assert touched.crop((0, 0, 208, 224)).getcolors() == [(208 * 224, MIX["r"] + (255,))]
+    assert touched.crop((208, 0, 416, 224)).tobytes() == plain.crop((208, 0, 416, 224)).tobytes()
