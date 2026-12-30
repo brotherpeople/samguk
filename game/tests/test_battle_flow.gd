@@ -65,7 +65,7 @@ func test_defeat_restarts_same_battle_and_keeps_items():
 	eq(v.last_action, "restart"); eq(g.state.gold, 123)
 	v.battle.result = 1
 	v.after_result()
-	eq(v.last_action, "goto chiyang_after")
+	eq(v.last_action, "goto goguryeo_retreat")
 	ok(v.fx.result_clicked.is_connected(v.after_result), "the result screen's click")
 	v.queue_free()
 
@@ -82,7 +82,7 @@ func test_func_menu_opens_once_from_idle_and_closes_to_idle():
 	v.state = v.State.IDLE
 	v.hud.func_pressed.emit()
 	eq(v.state, v.State.MENU); ok(not v.cursor.active)
-	eq(v.func_menu.battle_save, {"map": "chiyang", "win": "chiyang_after", "state": v.battle.to_dict()})
+	eq(v.func_menu.battle_save, {"map": "chiyang", "win": "goguryeo_retreat", "state": v.battle.to_dict()})
 	var lines: Array = v.func_menu.list.lines.duplicate()
 	v.func_menu.list.click_line(2)  # speed: the list under the menu
 	v._on_func_pressed()

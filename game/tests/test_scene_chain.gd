@@ -71,7 +71,7 @@ func test_every_script_id_and_cell_is_sound():
 				"say":
 					ok(ids.has(c.who) or c.has("face"), "%s speaker %s" % [id, c.who])
 					ok(c.get("to") == null or ids.has(c.to), "%s listener %s" % [id, c.get("to")])
-				"look", "hide":
+				"look", "show", "hide":
 					ok(ids.has(c.who), "%s %s %s" % [id, c.cmd, c.who])
 				"walk":
 					ok(ids.has(c.who), "%s walker %s" % [id, c.who])
@@ -132,6 +132,40 @@ func test_chain_reaches_battle():
 	eq(_scene("goguryeo_front").script[-1], {"cmd": "battle", "map": "chiyang", "win": "goguryeo_retreat"})
 	ok(_scene("ending").script.any(func(c): return c.cmd == "narrate" and "SIL Open Font License 1.1" in c.text))
 
+# Losing the battle the front leads to and clicking the result screen is the retry: the same battle
+# again, not the retreat that follows a victory.
+func test_retry_after_defeat_skips_the_retreat():
+	var battle: Dictionary = _scene("goguryeo_front").script[-1]
+	eq(battle.win, "goguryeo_retreat")
+	var g: Node = Engine.get_main_loop().root.get_node("Game")
+	g.goto_battle(battle.map, battle.win)
+	await Engine.get_main_loop().physics_frame  # until then nodes added to the root do not get ready
+	var v = load("res://view/battle.tscn").instantiate()
+	Engine.get_main_loop().root.add_child(v)
+	g.last_change = ""
+	g.pending_win = ""
+	v.battle.result = -1
+	v.after_result()
+	eq(v.last_action, "restart")
+	eq(g.last_change, "res://view/battle.tscn", "the battle again")
+	eq(g.pending_win, "goguryeo_retreat", "which still has the retreat ahead of it")
+	ok(g.state.scene != "goguryeo_retreat", "not there yet")
+	v.queue_free()
+
+func test_soldier_runs_into_the_tent():
+	Game.new_game_state_only()
+	var v: SceneView = load("res://view/scene.tscn").instantiate()
+	v.no_scene_change = true
+	Engine.get_main_loop().root.add_child(v)
+	v._fading = true  # hold the script back to see the scene as it opens
+	v.load_scene("goguryeo_front")
+	ok(not v.actor("goguryeo_soldier").visible, "not in the tent yet")
+	v._fading = false
+	v._play()
+	await Engine.get_main_loop().physics_frame
+	ok(v.actor("goguryeo_soldier").visible, "he comes running in")
+	v.queue_free()
+
 # The enemy's scenes only play: nobody walks about and there is no hero.
 func test_enemy_scenes_only_play():
 	for id in ["goguryeo_camp", "goguryeo_front", "goguryeo_retreat"]:
@@ -139,31 +173,37 @@ func test_enemy_scenes_only_play():
 		ok(not d.has("player") and not d.has("once"), id)
 		ok(d.script.all(func(c): return c.cmd != "free"), id)
 
-# Every row of the approved dialogue is in the scenes, word for word and in order.
+# Every row of the approved dialogue is in the scenes, with its speaker, word for word and in order.
 func test_dialogue_is_the_approved_one():
 	var path := ProjectSettings.globalize_path("res://").path_join("../docs/story/chapter3-dialogue.md")
-	var rows := {}  # scene number -> texts
+	var ids := {"서술": ""}  # name -> id, from the rows that give it in brackets
+	var rows := {}  # scene number -> [name, text]
 	for line in FileAccess.get_file_as_string(path).split("\n"):
 		var cells := Array(line.split("|")).map(func(c): return c.strip_edges())
 		if cells.size() < 6 or not cells[1].contains("-") or not cells[1].split("-")[0].is_valid_int():
 			continue
 		var number := int(cells[1].split("-")[0])
 		var text: String = cells[3] if cells.size() == 6 else cells[4]  # the residents' table has no listener
+		var speaker: String = cells[2].get_slice(" (", 0)
+		if " (" in cells[2]:
+			ids[speaker] = cells[2].get_slice(" (", 1).trim_suffix(")")
 		if not rows.has(number):
 			rows[number] = []
-		rows[number].append(text)
+		rows[number].append([speaker, text])
 	var scenes := {1: "prologue", 2: "goguryeo_camp", 3: "hanseong_palace", 4: "hanseong_town", 6: "chiyang_camp",
 			7: "goguryeo_front", 9: "goguryeo_retreat", 10: "chiyang_after"}
 	var total := 0
 	for number: int in scenes:
 		var d := _scene(scenes[number])
-		var said: Array = _commands(d).filter(func(c): return c.has("text")).map(func(c): return c.text)
-		if number == 4:
-			for a in d.actors:
-				said.append_array(a.get("lines", []))
+		var said: Array = _commands(d).filter(func(c): return c.has("text")).map(
+				func(c): return [c.get("who", ""), c.text])
+		for a in d.get("actors", []):
+			said.append_array(a.get("lines", []).map(func(text): return [a.id, text]))
+		var approved: Array = rows[number].map(func(row): return [ids.get(row[0], row[0]), row[1]])
+		if number == 4:  # the residents' talk is not in one order
 			said.sort()
-			rows[number].sort()
-		eq(said, rows[number], scenes[number])
+			approved.sort()
+		eq(said, approved, scenes[number])
 		total += said.size()
 	eq(total, 162)
 
@@ -314,6 +354,10 @@ func test_ending_narrates_on_black():
 	ok(box.visible, "the black stays while the scene goes on")
 	box.queue_free()
 
+# The two approved lines that exclaim (9-2, 10-12).
+const EXCLAIMED := ["대왕, 말을 멈추지 마십시오! 백제 기병이 바짝 따라옵니다.",
+		"하하하! 박사의 붓 앞에서는 왕도 숨을 곳이 없다. 너도 단념하거라."]
+
 func test_speech_rules():
 	var speech: Array = []
 	for id in SCENES:
@@ -323,6 +367,7 @@ func test_speech_rules():
 			speech.append_array(a.get("lines", []))
 	for text: String in speech:
 		ok(not ("근초고왕" in text or "고국원왕" in text), "posthumous title in speech: " + text)
+		ok(not "!" in text or text in EXCLAIMED, "exclamation: " + text)
 
 func test_palace_dialogue():
 	var says := _says("hanseong_palace")

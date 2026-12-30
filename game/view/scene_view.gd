@@ -405,6 +405,7 @@ func _build_actors() -> void:
 		if entry.has("after") and entry.after.flag in Game.state.flags:
 			entry = entry.merged(entry.after, true)
 		var a := _add_actor(entry, entry.sprite)
+		a.visible = not entry.get("hidden", false)  # until a "show"
 		if not entry.get("still", true):
 			var z: Array = entry.zone
 			a.slow = true
@@ -543,6 +544,8 @@ func _run_command(c: Dictionary) -> void:
 				_walk(actor(c.who), _cell(c.to))
 		"look":
 			await _show(actor(c.who))
+		"show":  # comes into the scene, such as into the tent
+			actor(c.who).visible = true
 		"hide":  # gone from the scene, such as out of the tent
 			actor(c.who).visible = false
 		"face":

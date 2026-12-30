@@ -39,7 +39,7 @@ func _ready() -> void:
 	var battle_json := FileAccess.get_file_as_string("res://data/maps/%s.json" % MAP)
 	_info = JSON.parse_string(battle_json)
 	battle_name = _info.name
-	win = Game.pending_win if Game.pending_win != "" else "chiyang_after"
+	win = Game.pending_win if Game.pending_win != "" else "goguryeo_retreat"
 	var restored := _load_battle(battle_json)
 	add_child(map_view)
 	map_view.map_size = battle.map.size

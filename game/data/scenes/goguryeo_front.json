@@ -51,9 +51,10 @@
  "actors": [
   {"id": "gogugwon", "sprite": "gogugwon", "face": "gogugwon", "name": "고국원왕", "cell": [5, 3], "facing": "dl", "still": true},
   {"id": "myeongrimu", "sprite": "myeongrimu", "face": "myeongrimu", "name": "명림우", "cell": [3, 5], "facing": "dr", "still": true},
-  {"id": "goguryeo_soldier", "sprite": "goguryeo_soldier", "face": "goguryeo_soldier", "name": "고구려 병사", "cell": [11, 6], "facing": "ul", "still": true}
+  {"id": "goguryeo_soldier", "sprite": "goguryeo_soldier", "face": "goguryeo_soldier", "name": "고구려 병사", "cell": [11, 6], "facing": "ul", "still": true, "hidden": true}
  ],
  "script": [
+  {"cmd": "show", "who": "goguryeo_soldier"},
   {"cmd": "walk", "who": "goguryeo_soldier", "to": [7, 5]},
   {"cmd": "say", "who": "goguryeo_soldier", "to": "gogugwon", "text": "대왕, 백제군입니다. 남쪽 고개를 넘어 벌써 들판에 진을 쳤습니다."},
   {"cmd": "say", "who": "myeongrimu", "to": "goguryeo_soldier", "text": "벌써? 큰길에는 아무 기척도 없었다."},
