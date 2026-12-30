@@ -2,7 +2,7 @@
 
 > **확정 2026-12-30 (사용자):** 대사 확정. 근초고왕은 몸소 출진한다. 사기 합류 조건(퇴각하지 않으면 합류)은 시제품 3에서 붙인다. 서막은 그림 두 장에 서술 10장.
 
-- 상태: **초안, 사용자 확인 전.** 확정되면 Task 9가 「대사」 칸을 그대로 장면 JSON으로 옮긴다.
+- 상태: **확정.** Task 9가 「대사」 칸을 그대로 장면 JSON으로 옮긴다.
 - 근거 설계: `docs/superpowers/specs/2026-12-30-prototype2-feedback-story-design.md` 4절, 5.1절
 - 인물과 말투: `docs/superpowers/specs/2026-12-28-baekje-characters-design.md`
 
