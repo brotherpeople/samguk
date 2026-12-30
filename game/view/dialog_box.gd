@@ -35,6 +35,7 @@ class Box extends Node2D:
 	var speaker := ""
 	var words := ""  # as far as typed
 	var tail_x := -1  # of the speaker's figure, inside the scene window; -1 for no tail
+	var figure: ActorSprite  # the scene keeps tail_x on it; null for none
 
 var _boxes: Array[Box] = [Box.new(), Box.new()]  # by TalkSlots.TOP, BOTTOM
 var _live := _boxes[TalkSlots.BOTTOM]
@@ -154,6 +155,7 @@ func _start(face: String, speaker: String, text: String, slot: int, tail_x: int)
 		_live.face = face
 		_live.speaker = speaker
 		_live.tail_x = tail_x
+		_live.figure = null  # the caller says who, after
 		for window in _boxes:
 			window.modulate = Color.WHITE if window == _live else DIM
 			window.queue_redraw()

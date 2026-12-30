@@ -452,6 +452,7 @@ func _say(who: String, to: Variant, text: String, box := "") -> void:
 	var speaker_name := ""
 	var speaker_y := -1
 	var tail_x := -1
+	var goes_on := speaker != null and speaker.speaking  # the line before was theirs too
 	_mark(speaker)
 	if speaker != null:
 		var listener := actor(to) if to is String else null
@@ -459,19 +460,32 @@ func _say(who: String, to: Variant, text: String, box := "") -> void:
 			speaker.face_to(listener.cell)
 			listener.face_to(speaker.cell)
 		await _show(speaker)
-		if not dialog.fast:
+		if not (goes_on or dialog.fast):
 			await speaker.hop()
 		tail_x = _tail_x(speaker)
 		face = speaker.data.get("face", who)
 		speaker_name = speaker.data.get("name", Game.items.officer_names.get(who, ""))
 		speaker_y = int(speaker.position.y) - scroll.y
-	await dialog.say(face, speaker_name, text,
-			_slots.slot_for(who, speaker_y, int(FrameUi.WINDOW.size.y), box, dialog.has_picture()), tail_x)
+	var slot := _slots.slot_for(who, speaker_y, int(FrameUi.WINDOW.size.y), box, dialog.has_picture())
+	var passed := dialog.say(face, speaker_name, text, slot, tail_x)
+	dialog.box(slot).figure = speaker
+	await passed
 
 # Only this figure wears the speaking marker; null for none.
 func _mark(speaker: ActorSprite) -> void:
 	for a in _actors:
 		a.speaking = a == speaker
+
+# A window that stays up keeps its tail on its figure, through walks and scrolls.
+func _aim_tails() -> void:
+	for slot in 2:
+		var window := dialog.box(slot)
+		if not window.visible or window.figure == null:
+			continue
+		var x := _tail_x(window.figure)
+		if x != window.tail_x:
+			window.tail_x = x
+			window.queue_redraw()
 
 # A figure's x inside the window, -1 if there is none or it is out of sight.
 func _tail_x(a: ActorSprite) -> int:
@@ -574,6 +588,7 @@ func _physics_process(_delta: float) -> void:
 		_push()
 	_follow()
 	_place_world()
+	_aim_tails()
 
 func _wander() -> void:
 	for a: ActorSprite in _residents:

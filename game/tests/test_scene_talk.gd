@@ -401,3 +401,63 @@ func test_narration_is_centred():
 	box.next()
 	eq(box.shown_text(), "가".repeat(21) + "\n가", "speech keeps its own width")
 	box.queue_free()
+
+func test_same_speaker_does_not_hop_again():
+	var v := _view()
+	await _skip(v)
+	v.run_script([_say("elder", "첫 말"), _say("elder", "둘째 말"), _say("villager", "셋째 말")])
+	await _up(v)
+	_pass(v)
+	ok(v.dialog.waiting(), "no hop before the second line")
+	eq(v.actor("elder").hop_y, 0)
+	_pass(v)
+	ok(not v.dialog.waiting(), "another speaker hops")
+	await _skip(v)
+	v.talk(v.actor("elder"))
+	ok(not v.dialog.waiting(), "a new talk hops")
+	await _skip(v)
+	v.queue_free()
+
+# The window of the first of two speakers, both windows up.
+func _first_of_two(v: SceneView, between: Array) -> DialogBox.Box:
+	v.run_script([_say("elder", "첫 말")] + between + [_say("villager", "둘째 말")])
+	await _up(v)
+	var slot := TalkSlots.TOP if v.dialog.at.y == 8.0 else TalkSlots.BOTTOM
+	_pass(v)
+	await _up(v)
+	return v.dialog.box(slot)
+
+func test_tail_follows_a_walk():
+	var v := _view()
+	await _skip(v)
+	var elder := v.actor("elder")
+	var from := int(elder.position.x) - v.scroll.x
+	var window: DialogBox.Box = await _first_of_two(v, [{"cmd": "walk", "who": "elder", "to": [4, 5]}])
+	await _frames(2)
+	ok(window.visible)
+	ok(window.tail_x != from, "not at the empty spot")
+	eq(window.tail_x, int(elder.position.x) - v.scroll.x)
+	await _skip(v)
+	v.queue_free()
+
+func test_tail_goes_while_the_figure_is_off_screen():
+	var v := _view()
+	await _skip(v)
+	var window: DialogBox.Box = await _first_of_two(v, [])
+	var elder := v.actor("elder")
+	var other := v.dialog.box(TalkSlots.TOP if window == v.dialog.box(TalkSlots.BOTTOM) else TalkSlots.BOTTOM)
+	await _frames(2)
+	ok(window.tail_x >= 0 and other.tail_x >= 0, "both windows have tails")
+	var before := v.scroll
+	var side := signf(elder.position.x - v.actor("villager").position.x)
+	ok(side != 0)
+	# The elder just past one side, the villager still in the window.
+	v.scroll.x = int(elder.position.x) - (SceneView.VIEW.x + 1 if side > 0 else -1)
+	await _frames(2)
+	eq(window.tail_x, -1)
+	ok(other.tail_x >= 0)
+	v.scroll = before
+	await _frames(2)
+	eq(window.tail_x, int(elder.position.x) - v.scroll.x, "back in sight")
+	await _skip(v)
+	v.queue_free()
