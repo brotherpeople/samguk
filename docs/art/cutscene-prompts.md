@@ -1,6 +1,6 @@
 # 3장 컷씬 생성 문장 (나노바나나)
 
-- 사용자가 나노바나나로 만든다. 결과는 `tools/art/src/cutscene_N_*.png`로 넣는다. 고른 문장과 날짜는 같은 이름의 `.txt`에 적는다.
+- 사용자가 나노바나나로 만든다. 결과는 `tools/art/src/cutscene_N_*.jpeg`로 넣는다. 고른 문장과 날짜는 같은 이름의 `.txt`에 적는다.
 - 네 장 모두 맨 끝에 같은 **공통 꼬리**를 붙인다. 그림체를 맞추려는 것이다.
 - 가로로 넓은 그림(16:9)으로 뽑는다. 게임은 416×224(약 1.86:1)로 잘라 16색으로 줄인다. 그래서 주인공은 가운데 띠 안에 둔다.
 - 원작 게임, 제작사, 화가, 드라마의 이름은 넣지 않는다.
@@ -17,7 +17,7 @@ A wide view of an ancient Korean riverside capital in autumn. A broad calm river
 
 ## 그림 2: 고구려 왕의 군막
 ```
-A Goguryeo king in his late thirties stands on a low rise in front of a vast army, seen from slightly behind and to the side so his face is in three-quarter view. He wears lamellar armour of small iron plates, a red cloak and a helmet with a tall feather plume; stern, proud, weary eyes. Below him, rows of heavy cavalry: riders and horses both covered in lamellar armour, long spears, many tall red banners on poles fluttering in the wind. Dust in the air, grey autumn sky, a burned village faintly smoking in the far distance.
+A Goguryeo king in his late fifties, greying hair and beard stands on a low rise in front of a vast army, seen from slightly behind and to the side so his face is in three-quarter view. He wears lamellar armour of small iron plates, a red cloak and a helmet with a tall feather plume; stern, proud, weary eyes. Below him, rows of heavy cavalry: riders and horses both covered in lamellar armour, long spears, many tall red banners on poles fluttering in the wind. Dust in the air, grey autumn sky, a burned village faintly smoking in the far distance.
 ```
 
 ## 그림 3: 사기의 귀순

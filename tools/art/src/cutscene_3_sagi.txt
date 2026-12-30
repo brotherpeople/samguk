@@ -1,3 +1,11 @@
 생성: Google Gemini(나노바나나), 사용자가 만듦, 2026-12-30.
 문장: docs/art/cutscene-prompts.md의 「그림 3」 + 공통 꼬리.
 원래 크기 2688x1512, 저장소 크기 때문에 1344x756으로 줄여 둠.
+
+실제로 쓴 문장 전문(docs/art/cutscene-prompts.md, 커밋 9d46978):
+At the edge of a Baekje army camp at dusk, a thin man in a worn, plain hemp tunic and trousers kneels on the bare earth, head bowed, hands on the ground; he looks like a former stable groom who has travelled far. In front of him stands a young crown prince in his twenties in lamellar armour with a yellow-brown cloak, one hand on his sword hilt, looking down at him with suspicion. Two Baekje spearmen with round shields stand behind the prince. Yellow banners, wooden palisade and campfires in the background.
+Style: hand-painted historical illustration, Korea in the 4th century AD (Three Kingdoms period). Flat, painterly shading with few large areas of colour, strong dark outlines and clear silhouettes, muted earthy palette (ochre, rust red, olive green, slate blue, dark brown), soft overcast light. Readable when reduced to a small 16-colour image. Widescreen 16:9 composition, main subject in the middle band. No text, no letters, no watermark, no modern objects, no Chinese or Japanese palace architecture.
+
+모델 이름과 버전: 사용자 확인 필요
+요금제(무료·유료): 사용자 확인 필요
+이용 약관 확인일: 사용자 확인 필요
