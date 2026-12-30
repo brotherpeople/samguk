@@ -26,6 +26,7 @@ const LIST_AT := Vector2i(12, 12)
 const NOWHERE := Vector2i(-1, -1)
 # Commands before which a narration's picture stays up, so the scene behind does not flash by.
 const KEEPS_PICTURE: Array[String] = ["narrate", "goto", "battle", "title"]
+const LEAVES: Array[String] = ["goto", "battle", "title"]  # no window stays up through their fade
 
 var player: ActorSprite
 var rng_seed: int = randi()  # for the residents' walks
@@ -36,6 +37,7 @@ var grid: SceneGrid
 var dialog := DialogBox.new()
 var shop: ShopView
 
+var _slots := TalkSlots.new()
 var _data := {}
 var _world := Node2D.new()
 var _frame := FrameUi.new()
@@ -147,6 +149,8 @@ func load_scene(id: String) -> void:
 				Game.goto_title()
 			return
 	_data = d
+	_slots.reset()
+	dialog.clear()
 	Game.state.scene = id
 	Game.state.chapter = d.get("chapter", Game.state.chapter)
 	Game.state.place = d.get("place", Game.state.place)
@@ -175,13 +179,17 @@ func _show_info() -> void:
 func run_script(commands: Array) -> void:
 	var runner := ScriptRunner.new(commands)
 	_talking = true
+	dialog.keeps = true
 	_stop_all()
 	while not (runner.finished() or _leaving or runner.current().cmd == "free"):
 		var command := runner.current()
-		if not command.cmd in KEEPS_PICTURE:
+		if command.cmd in LEAVES:
+			dialog.close_windows()
+		elif dialog.narrating() and not command.cmd in KEEPS_PICTURE:
 			dialog.clear()
 		await _run_command(command)
 		runner.done()
+	dialog.keeps = false
 	if not _leaving:
 		dialog.clear()
 	_talking = false
@@ -231,6 +239,7 @@ func talk(who: ActorSprite) -> void:
 		return
 	_talking = true
 	_stop_all()
+	_slots.reset()  # a talk in passing is placed by where the speaker stands
 	if not line.is_empty():
 		await _say(who.id, player.id, line)
 	if sells:
@@ -408,7 +417,7 @@ func _run_command(c: Dictionary) -> void:
 		"narrate":
 			await dialog.narrate(c.get("image", ""), c.text)
 		"say":
-			await _say(c.who, c.get("to"), c.text)
+			await _say(c.who, c.get("to"), c.text, c.get("box", ""))
 		"walk":
 			await _walk(actor(c.who), _cell(c.to))
 		"face":
@@ -432,8 +441,8 @@ func _run_command(c: Dictionary) -> void:
 			push_error("unknown script command: %s" % c.cmd)
 
 # A speaker without a figure in the scene, such as a voice, speaks from the bottom without a face.
-# `to` is the listener's id or null.
-func _say(who: String, to: Variant, text: String) -> void:
+# `to` is the listener's id or null; `box` is "top", "bottom" or "" to choose by the speakers.
+func _say(who: String, to: Variant, text: String, box := "") -> void:
 	var speaker := actor(who)
 	var face := ""
 	var speaker_name := ""
@@ -448,7 +457,7 @@ func _say(who: String, to: Variant, text: String) -> void:
 		speaker_name = speaker.data.get("name", Game.items.officer_names.get(who, ""))
 		speaker_y = int(speaker.position.y) - scroll.y
 	await dialog.say(face, speaker_name, text,
-			DialogLayout.box_on_top(speaker_y, int(FrameUi.WINDOW.size.y)))
+			_slots.slot_for(who, speaker_y, int(FrameUi.WINDOW.size.y), box, dialog.has_picture()))
 
 # Moves the view to a figure that is not wholly in the window.
 func _show(a: ActorSprite) -> void:

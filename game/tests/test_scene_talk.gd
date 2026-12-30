@@ -77,7 +77,7 @@ func test_box_types_two_characters_a_frame():
 	var passed := []
 	box.advanced.connect(func(): passed.append(true))
 	await _frames(1)  # to be at a frame's start: physics_frame comes before the nodes step
-	box.say("man", "주민", "가나다라마바사아자차", false).connect(func(): done.append(true))
+	box.say("man", "주민", "가나다라마바사아자차", TalkSlots.BOTTOM).connect(func(): done.append(true))
 	eq(box.at.y, 264.0)
 	await _frames(2)
 	eq(box.shown_text(), "가나다라")
@@ -88,7 +88,7 @@ func test_box_types_two_characters_a_frame():
 	eq(done.size(), 1)
 	eq(passed.size(), 1, "one sound for one line passed")
 	ok(not box.visible)
-	box.say("man", "주민", "말", true)
+	box.say("man", "주민", "말", TalkSlots.TOP)
 	eq(box.at.y, 8.0)
 	box.queue_free()
 
@@ -96,7 +96,7 @@ func test_right_button_held_passes_a_page_a_frame():
 	var box := DialogBox.new()
 	Engine.get_main_loop().root.add_child(box)
 	var done := []
-	box.say("man", "주민", "한 줄\n".repeat(9), false).connect(func(): done.append(true))  # 3 pages
+	box.say("man", "주민", "한 줄\n".repeat(9), TalkSlots.BOTTOM).connect(func(): done.append(true))  # 3 pages
 	await _frames(1)
 	_click(box, MOUSE_BUTTON_RIGHT, true)
 	await _frames(DialogBox.HOLD_FRAMES)
@@ -114,7 +114,7 @@ func test_short_right_click_skips_nothing():
 	Engine.get_main_loop().root.add_child(box)
 	var passed := []
 	box.advanced.connect(func(): passed.append(true))
-	box.say("man", "주민", "한 줄\n".repeat(9), false)
+	box.say("man", "주민", "한 줄\n".repeat(9), TalkSlots.BOTTOM)
 	_click(box, MOUSE_BUTTON_RIGHT, true)
 	await _frames(6)
 	_click(box, MOUSE_BUTTON_RIGHT, false)
@@ -139,7 +139,7 @@ func test_empty_box_is_never_shown():
 	var box := DialogBox.new()
 	Engine.get_main_loop().root.add_child(box)
 	var done := []
-	box.say("man", "주민", "", false).connect(func(): done.append(true))
+	box.say("man", "주민", "", TalkSlots.BOTTOM).connect(func(): done.append(true))
 	await _frames(2)
 	eq(done.size(), 1)
 	ok(not box.visible)
@@ -197,3 +197,95 @@ func test_script_waits_for_the_fade_in():
 	await _frames(40)
 	ok(v.dialog.visible)
 	v.queue_free()
+
+func _say(who: String, text: String) -> Dictionary:
+	return {"cmd": "say", "who": who, "to": null, "text": text}
+
+func _pass(v: SceneView) -> void:
+	v.dialog.next()  # the rest of the page
+	v.dialog.next()  # past it
+
+func test_two_speakers_use_both_boxes():
+	var v := _view()
+	await _skip(v)
+	v.run_script([_say("villager", "첫 말"), _say("elder", "둘째 말"),
+			{"cmd": "wait", "frames": 3}, _say("villager", "셋째 말")])
+	var first := 0 if v.dialog.at.y == 8.0 else 1
+	var second := 1 - first
+	ok(not v.dialog.box(second).visible, "one box for one speaker")
+	_pass(v)
+	ok(v.dialog.box(first).visible and v.dialog.box(second).visible, "both up")
+	near(v.dialog.box(first).modulate.r, 0.7)
+	eq(v.dialog.box(first).words, "첫 말", "the last page stays")
+	eq(v.dialog.box(second).modulate, Color.WHITE)
+	_pass(v)
+	ok(v.dialog.box(first).visible and v.dialog.box(second).visible, "up while the script waits")
+	await _frames(5)
+	eq(v.dialog.box(first).words, "셋째 말", "the first speaker's box again")
+	eq(v.dialog.box(first).modulate, Color.WHITE)
+	near(v.dialog.box(second).modulate.r, 0.7)
+	await _skip(v)
+	ok(not v.dialog.visible, "gone when the script ends")
+	ok(not v.dialog.box(first).visible and not v.dialog.box(second).visible)
+	v.queue_free()
+
+func test_narration_closes_the_other_box():
+	var v := _view()
+	await _skip(v)
+	v.run_script([_say("villager", "첫 말"), _say("elder", "둘째 말"), {"cmd": "narrate", "text": "서술"}])
+	_pass(v)
+	_pass(v)
+	eq(v.dialog.at.y, 264.0)
+	ok(not v.dialog.box(TalkSlots.TOP).visible)
+	ok(v.dialog.box(TalkSlots.BOTTOM).visible)
+	await _skip(v)
+	v.queue_free()
+
+func test_leaving_closes_the_boxes():
+	var v := _view()
+	await _skip(v)
+	v.run_script([_say("villager", "첫 말"), _say("elder", "둘째 말"), {"cmd": "goto", "scene": "test_room"}])
+	_pass(v)
+	_pass(v)
+	ok(not v.dialog.visible, "not left up through the fade out")
+	await _frames(40)
+	v.queue_free()
+
+func test_box_key_picks_the_slot():
+	var v := _view()
+	await _skip(v)
+	var say := _say("villager", "말")
+	for case in [["top", 8.0], ["bottom", 264.0]]:
+		say["box"] = case[0]
+		v.run_script([say])
+		eq(v.dialog.at.y, case[1])
+		await _skip(v)
+	v.queue_free()
+
+func test_each_talk_picks_by_position():
+	var v := _view()
+	await _skip(v)
+	for who in ["villager", "elder", "villager"]:
+		v.talk(v.actor(who))
+		var y := int(v.actor(who).position.y) - v.scroll.y
+		eq(v.dialog.at.y, 8.0 if DialogLayout.box_on_top(y, 352) else 264.0, who)
+		await _skip(v)
+	v.queue_free()
+
+func test_page_end_marker():
+	var box := DialogBox.new()
+	Engine.get_main_loop().root.add_child(box)
+	ok(not box.finished_page(), "nothing up")
+	box.say("man", "주민", "한 줄\n".repeat(4), TalkSlots.BOTTOM)  # 2 pages
+	ok(not box.finished_page(), "typing")
+	ok(not box.last_page())
+	box.next()
+	ok(box.finished_page())
+	box.next()
+	ok(not box.finished_page())
+	ok(box.last_page())
+	box.next()
+	ok(box.finished_page())
+	box.next()
+	ok(not box.finished_page(), "passed")
+	box.queue_free()

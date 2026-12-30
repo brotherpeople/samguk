@@ -1,7 +1,7 @@
 class_name DialogLayout
 extends RefCounted
 
-const MAX_WIDTH := 352
+const MAX_WIDTH := 340  # the box is 448: 92 left of the words, 16 right
 const LINES := 3
 
 # HBIOS-SYS 16px: ASCII is half width.

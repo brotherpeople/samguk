@@ -90,7 +90,7 @@ func _serve(stock: Array) -> void:
 	closed.emit()
 
 func _say(text: String) -> void:
-	await dialog.say(_face, MERCHANT, text, false)
+	await dialog.say(_face, MERCHANT, text, TalkSlots.BOTTOM)
 
 func _decline(text: String) -> void:
 	_fx.sound("blocked")

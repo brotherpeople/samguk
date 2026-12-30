@@ -194,6 +194,26 @@ func test_narration_scene_fades_in_on_its_picture():
 	ok(v.dialog.waiting(), "then the words")
 	v.queue_free()
 
+# 설계 6.3: every line of every scene in the narrower window.
+func test_all_texts_fit_the_box():
+	eq(DialogLayout.MAX_WIDTH, 340)
+	for id in SCENES:
+		var d := _scene(id)
+		var texts: Array = d.script.filter(func(c): return c.has("text")).map(func(c): return c.text)
+		for a in d.get("actors", []):
+			texts.append_array(a.get("lines", []))
+		for text: String in texts:
+			var pages := DialogLayout.pages(text)
+			for page in pages:
+				var lines: PackedStringArray = page.split("\n")
+				ok(lines.size() <= DialogLayout.LINES, page)
+				for line in lines:
+					ok(DialogLayout.text_width(line) <= DialogLayout.MAX_WIDTH, line)
+			for paragraph in text.split("\n"):
+				if DialogLayout._lines(paragraph).size() <= DialogLayout.LINES:
+					ok(Array(pages).any(func(p): return paragraph in p.replace("\n", " ")),
+							"whole on a page: " + paragraph)
+
 # Each credit stays whole on one page.
 func test_credits_are_not_split_across_pages():
 	var credit: String = _scene("ending").script.filter(
