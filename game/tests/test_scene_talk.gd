@@ -432,7 +432,8 @@ func test_tail_follows_a_walk():
 	await _skip(v)
 	var elder := v.actor("elder")
 	var from := int(elder.position.x) - v.scroll.x
-	var window: DialogBox.Box = await _first_of_two(v, [{"cmd": "walk", "who": "elder", "to": [4, 5]}])
+	var window: DialogBox.Box = await _first_of_two(v, [])
+	await elder.walk(v.grid.path(elder.cell, Vector2i(4, 5)))  # a resident passing by, say
 	await _frames(2)
 	ok(window.visible)
 	ok(window.tail_x != from, "not at the empty spot")
@@ -610,3 +611,38 @@ func test_voice_speaks_with_its_face():
 	eq([box.face, box.speaker, box.tail_x], ["myeongrimu", "명림우", -1])
 	await _skip(v)
 	v.queue_free()
+
+func test_left_click_cuts_the_hop_short():
+	var v := _view()
+	await _skip(v)
+	v.run_script([{"cmd": "say", "who": "villager", "text": "가"}])
+	await _frames(3)
+	var who := v.actor("villager")
+	ok(who.hop_y != 0 and not v.dialog.waiting(), "hopping, no words yet")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = Vector2(4, 380)  # below the scene window counts too
+	v._unhandled_input(click)
+	eq(who.hop_y, 0)
+	ok(v.dialog.waiting(), "the words are up at once")
+	eq(v.dialog.shown_text(), "", "and the click did not pass them")
+	await _skip(v)
+	v.queue_free()
+
+func test_windows_close_before_figures_move():
+	for command in [{"cmd": "walk", "who": "villager", "to": [1, 4]}, {"cmd": "hide", "who": "villager"},
+			{"cmd": "show", "who": "villager"}]:
+		var v := _view()
+		await _skip(v)
+		v.run_script([{"cmd": "say", "who": "villager", "text": "가"}, command, {"cmd": "wait", "frames": 30}])
+		while not v.dialog.waiting():
+			await Engine.get_main_loop().physics_frame
+		v.dialog.next()
+		v.dialog.next()
+		await _frames(2)
+		ok(v.busy(), "still in the script")
+		ok(not v.dialog.visible, command.cmd)
+		ok(not v.actor("villager").speaking, "unmarked")
+		await _skip(v)
+		v.queue_free()

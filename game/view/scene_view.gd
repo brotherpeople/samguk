@@ -30,6 +30,7 @@ const ARROW_FRAMES := 32  # bright and dimmed, in turn
 # A "picture" command's stays up before any of them, until "unpicture" or the end of the script.
 const KEEPS_PICTURE: Array[String] = ["narrate", "say", "goto", "battle", "title"]
 const LEAVES: Array[String] = ["goto", "battle", "title"]  # no window stays up through their fade
+const MOVES: Array[String] = ["walk", "hide", "show"]  # figures come and go: no window stays over them
 
 var player: ActorSprite
 var rng_seed: int = randi()  # for the residents' walks
@@ -223,6 +224,9 @@ func run_script(commands: Array) -> void:
 			dialog.clear()
 		elif command.cmd == "say" and dialog.narrating() and not dialog.has_picture():
 			dialog.clear()  # words on black: the scene is back before the speaker scrolls in and hops
+		elif command.cmd in MOVES and not dialog.has_picture():
+			_mark(null)  # nothing covers the figures while they come and go
+			dialog.close_windows()
 		await _run_command(command)
 		runner.done()
 	_mark(null)
@@ -669,8 +673,14 @@ func _on_icon(which: String) -> void:
 	_menu_open = false
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) \
-			or not FrameUi.WINDOW.has_point(event.position):
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	for a in _actors:  # the words wait for the hop: a click brings them at once, from anywhere
+		if a.hopping():
+			get_viewport().set_input_as_handled()
+			a.end_hop()
+			return
+	if not FrameUi.WINDOW.has_point(event.position):
 		return
 	get_viewport().set_input_as_handled()
 	click_cell(cell_at(event.position))

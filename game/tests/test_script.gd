@@ -18,7 +18,7 @@ func test_pages_wrap_and_split():
 	eq(DialogLayout.pages("하나\n둘"), ["하나\n둘"] as Array[String])
 
 func test_pages_break_long_word_by_characters():
-	# 21 Korean characters fill a line (340 px); the 22nd goes to the next one.
+	# 21 Korean characters fill a line (336 px); the 22nd goes to the next one.
 	eq(DialogLayout.pages("가".repeat(22)), ["가".repeat(21) + "\n가"] as Array[String])
 	# A long word starts on its own line, and the next word may follow its tail.
 	eq(DialogLayout.pages("a " + "가".repeat(22) + " b"), ["a\n" + "가".repeat(21) + "\n가 b"] as Array[String])

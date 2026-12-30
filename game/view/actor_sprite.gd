@@ -106,6 +106,16 @@ func hop() -> Signal:
 	_hop = 0
 	return hopped
 
+func hopping() -> bool:
+	return _hop >= 0
+
+# Lands at once.
+func end_hop() -> void:
+	_hop = -1
+	hop_y = 0
+	queue_redraw()
+	hopped.emit()
+
 func stop_after_step() -> void:
 	_path.clear()
 

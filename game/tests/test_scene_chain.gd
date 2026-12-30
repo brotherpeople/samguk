@@ -196,7 +196,7 @@ func test_dialogue_is_the_approved_one():
 	for number: int in scenes:
 		var d := _scene(scenes[number])
 		var said: Array = _commands(d).filter(func(c): return c.has("text")).map(
-				func(c): return [c.get("who", ""), c.text])
+				func(c): return [c.get("who", ""), c.text.replace("\n", " ")])  # a break is layout, not words
 		for a in d.get("actors", []):
 			said.append_array(a.get("lines", []).map(func(text): return [a.id, text]))
 		var approved: Array = rows[number].map(func(row): return [ids.get(row[0], row[0]), row[1]])
@@ -315,7 +315,7 @@ func test_narration_scene_fades_in_on_its_picture():
 
 # 설계 6.3: every line of every scene in the narrower window.
 func test_all_texts_fit_the_box():
-	eq(DialogLayout.MAX_WIDTH, 340)
+	eq(DialogLayout.MAX_WIDTH, 336)
 	for id in SCENES:
 		var d := _scene(id)
 		var texts: Array = _commands(d).filter(func(c): return c.has("text")).map(func(c): return c.text)
@@ -332,6 +332,13 @@ func test_all_texts_fit_the_box():
 				if DialogLayout._lines(paragraph).size() <= DialogLayout.LINES:
 					ok(Array(pages).any(func(p): return paragraph in p.replace("\n", " ")),
 							"whole on a page: " + paragraph)
+
+func test_sagis_answer_leaves_no_orphan_page():
+	var text: String = _commands(_scene("chiyang_camp")).filter(
+			func(c): return c.get("text", "").begins_with("죄를 씻고"))[0].text
+	var pages := DialogLayout.pages(text)
+	eq(pages.size(), 2)
+	eq(pages[0], "죄를 씻고 싶어 돌아왔습니다.")
 
 # Each credit stays whole on one page.
 func test_credits_are_not_split_across_pages():
