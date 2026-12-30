@@ -184,11 +184,13 @@ func run_script(commands: Array) -> void:
 	while not (runner.finished() or _leaving or runner.current().cmd == "free"):
 		var command := runner.current()
 		if command.cmd in LEAVES:
+			_mark(null)
 			dialog.close_windows()
 		elif dialog.narrating() and not command.cmd in KEEPS_PICTURE:
 			dialog.clear()
 		await _run_command(command)
 		runner.done()
+	_mark(null)
 	dialog.keeps = false
 	if not _leaving:
 		dialog.clear()
@@ -242,6 +244,7 @@ func talk(who: ActorSprite) -> void:
 	_slots.reset()  # a talk in passing is placed by where the speaker stands
 	if not line.is_empty():
 		await _say(who.id, player.id, line)
+		_mark(null)
 	if sells:
 		await shop.run(who.data.shop, who.data.get("face", who.id))
 	_talking = false
@@ -415,6 +418,7 @@ func _leave(to: String, change: Callable) -> void:
 func _run_command(c: Dictionary) -> void:
 	match c.cmd:
 		"narrate":
+			_mark(null)
 			await dialog.narrate(c.get("image", ""), c.text)
 		"say":
 			await _say(c.who, c.get("to"), c.text, c.get("box", ""))
@@ -447,17 +451,33 @@ func _say(who: String, to: Variant, text: String, box := "") -> void:
 	var face := ""
 	var speaker_name := ""
 	var speaker_y := -1
+	var tail_x := -1
+	_mark(speaker)
 	if speaker != null:
 		var listener := actor(to) if to is String else null
 		if listener != null:
 			speaker.face_to(listener.cell)
 			listener.face_to(speaker.cell)
 		await _show(speaker)
+		if not dialog.fast:
+			await speaker.hop()
+		tail_x = _tail_x(speaker)
 		face = speaker.data.get("face", who)
 		speaker_name = speaker.data.get("name", Game.items.officer_names.get(who, ""))
 		speaker_y = int(speaker.position.y) - scroll.y
 	await dialog.say(face, speaker_name, text,
-			_slots.slot_for(who, speaker_y, int(FrameUi.WINDOW.size.y), box, dialog.has_picture()))
+			_slots.slot_for(who, speaker_y, int(FrameUi.WINDOW.size.y), box, dialog.has_picture()), tail_x)
+
+# Only this figure wears the speaking marker; null for none.
+func _mark(speaker: ActorSprite) -> void:
+	for a in _actors:
+		a.speaking = a == speaker
+
+# A figure's x inside the window, -1 if there is none or it is out of sight.
+func _tail_x(a: ActorSprite) -> int:
+	if a == null or not Rect2(Vector2(scroll), Vector2(VIEW)).has_point(a.position):
+		return -1
+	return int(a.position.x) - scroll.x
 
 # Moves the view to a figure that is not wholly in the window.
 func _show(a: ActorSprite) -> void:

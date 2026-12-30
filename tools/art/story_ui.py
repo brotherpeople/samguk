@@ -147,13 +147,31 @@ def exit_mark():
     return im
 
 
+# 말하는 조형 머리 위의 ▼
+MARKER = ["KKKKKKKKK", "KyyyyyyyK", ".KyyyyyK.", "..KyyyK..", "...KyK...", "....K...."]
+
+
+def tail():
+    """창 테두리에서 아래로 뻗는 꼬리 16×10. 위 두 줄은 테두리의 바깥 선을 덮어 띠와 이어지고, 아래 8줄이 삼각형"""
+    im = Image.new("RGBA", (16, 10))
+    for y in range(10):
+        inset = max(y - 2, 0)
+        for x in range(inset, 16 - inset):
+            edge = x - inset if x < 8 else 15 - inset - x
+            im.putpixel((x, y), MIX["K" if edge == 0 else "b" if edge == 1 else "B"] + (255,))
+    return im
+
+
 def sheet():
     """story_ui.png와 이름 → [x, y, w, h]"""
     pieces = {"dialog": dialog_frame(*DIALOG), "icon_officers": plaque(g_officers), "icon_items": plaque(g_items),
               "icon_map": plaque(g_map), "icon_func": plaque(g_func), "title": title(), "exit": exit_mark()}
+    marker = Image.new("RGBA", (len(MARKER[0]), len(MARKER)))
+    paint(marker, MARKER, 0, 0)
+    pieces.update(marker=marker, tail_down=tail(), tail_up=tail().transpose(Image.Transpose.FLIP_TOP_BOTTOM))
     out = Image.new("RGBA", (DIALOG[0], DIALOG[1] + 36)); layout = {}; x = 0
     out.alpha_composite(pieces["dialog"], (0, 0)); layout["dialog"] = [0, 0, *DIALOG]
-    for name in ("icon_officers", "icon_items", "icon_map", "icon_func", "title", "exit"):
+    for name in ("icon_officers", "icon_items", "icon_map", "icon_func", "title", "exit", "marker", "tail_down", "tail_up"):
         im = pieces[name]; out.alpha_composite(im, (x, DIALOG[1] + 2)); layout[name] = [x, DIALOG[1] + 2, im.width, im.height]; x += im.width + 2
     return out, layout
 

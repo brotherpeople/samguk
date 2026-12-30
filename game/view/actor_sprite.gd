@@ -6,14 +6,19 @@ extends Node2D
 
 signal stepped  # a step ended
 signal walked  # the walk ended, also when it was stopped or its way was shut
+signal hopped
 
 const SHEET := preload("res://assets/story/people.png")
 const SIZE := Vector2(24, 32)
 const FEET := Vector2(12, 29)
 const COLUMNS := {"dr": 0, "dl": 2, "ur": 4, "ul": 6}
 const ANIM_FRAMES := 4  # one cell at the middle speed
+const HOP: Array[int] = [-1, -1, -2, -2, -1, -1, 0, 0]  # one hop, frame by frame
+const HOPS := 2
+const UI := preload("res://assets/story/story_ui.png")
 
 static var _rows: Dictionary
+static var _marker: Rect2
 
 var id: String
 var data := {}  # the actor's entry in the scene file
@@ -23,6 +28,11 @@ var facing := "dr":
 		facing = value
 		queue_redraw()
 var can_enter := Callable()  # (cell) -> bool, asked before each step
+var speaking := false:  # a marker stands over the head
+	set(value):
+		speaking = value
+		queue_redraw()
+var hop_y := 0  # the picture is lifted this far; the feet stay where they are
 
 var _row := 0
 var _path: Array[Vector2i] = []  # the cells after the step under way
@@ -30,6 +40,7 @@ var _from: Vector2i  # where that step started
 var _moving := false
 var _empty_walk := false  # walked is still owed for an empty path
 var _frames := 0  # walked so far, for the two walk frames
+var _hop := -1  # frames into the hops; -1 when not hopping
 
 # Draw order: by depth, then by x. Both are small (a scene is at most 32 cells wide).
 static func order(c: Vector2i) -> int:
@@ -38,6 +49,8 @@ static func order(c: Vector2i) -> int:
 func setup(sprite: String, at: Vector2i, toward: String) -> void:
 	if _rows.is_empty():
 		_rows = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/people.json"))
+		var r: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/story_ui.json")).marker
+		_marker = Rect2(r[0], r[1], r[2], r[3])
 	_row = int(_rows.get(sprite, 0))
 	place(at)
 	facing = toward if COLUMNS.has(toward) else "dr"
@@ -53,6 +66,11 @@ func walk(path: Array[Vector2i]) -> Signal:
 	_path = path.duplicate()
 	_empty_walk = _path.is_empty() and not _moving
 	return walked
+
+# Jumps twice on the spot. Await the returned signal.
+func hop() -> Signal:
+	_hop = 0
+	return hopped
 
 func stop_after_step() -> void:
 	_path.clear()
@@ -107,9 +125,24 @@ func _stand() -> void:
 	queue_redraw()
 	walked.emit()
 
+func _hop_frame() -> void:
+	if _hop < 0:
+		return
+	hop_y = HOP[_hop % HOP.size()]
+	_hop += 1
+	queue_redraw()
+	if _hop == HOP.size() * HOPS:
+		_hop = -1
+		hopped.emit()
+
 func _physics_process(_delta: float) -> void:
 	step_frame()
+	_hop_frame()
 
 func _draw() -> void:
 	var column: int = COLUMNS[facing] + frame()
-	draw_texture_rect_region(SHEET, Rect2(-FEET, SIZE), Rect2(Vector2(column, _row) * SIZE, SIZE))
+	var lift := Vector2(0, hop_y)
+	draw_texture_rect_region(SHEET, Rect2(lift - FEET, SIZE), Rect2(Vector2(column, _row) * SIZE, SIZE))
+	if speaking:  # just over the picture's top edge
+		var at := lift - Vector2(int(_marker.size.x) / 2, FEET.y + _marker.size.y)
+		draw_texture_rect_region(UI, Rect2(at, _marker.size), _marker)

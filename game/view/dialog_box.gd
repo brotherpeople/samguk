@@ -21,6 +21,8 @@ const DIM := Color(0.7, 0.7, 0.7)  # the box of whoever spoke before
 const LINE := 20
 const CHARS_PER_FRAME := 2
 const HOLD_FRAMES := 20  # a right button down longer than this is a hold, not a click
+const TAIL_INSET := 24  # the tail's middle stays this far from the window's sides
+const TAIL_LAP := 2  # rows of the tail over the border
 
 var fast := false  # the right button is held: a page a frame
 var _held := -1  # frames the right button has been down; -1 while up
@@ -32,6 +34,7 @@ class Box extends Node2D:
 	var face := ""
 	var speaker := ""
 	var words := ""  # as far as typed
+	var tail_x := -1  # of the speaker's figure, inside the scene window; -1 for no tail
 
 var _boxes: Array[Box] = [Box.new(), Box.new()]  # by TalkSlots.TOP, BOTTOM
 var _live := _boxes[TalkSlots.BOTTOM]
@@ -57,16 +60,17 @@ func _init() -> void:
 		add_child(window)
 
 # Await the returned signal. An unknown face, such as "", leaves its place empty. slot is
-# TalkSlots.TOP or BOTTOM; what the other window said last stays up, darker.
-func say(face: String, speaker: String, text: String, slot: int) -> Signal:
+# TalkSlots.TOP or BOTTOM; what the other window said last stays up, darker. tail_x points the
+# window's tail at a figure.
+func say(face: String, speaker: String, text: String, slot: int, tail_x := -1) -> Signal:
 	if _narration:
 		clear()
-	return _start(face, speaker, text, slot)
+	return _start(face, speaker, text, slot, tail_x)
 
 # Without an image the words stand on black.
 func narrate(image: String, text: String) -> Signal:
 	show_picture(image)
-	return _start("", "", text, TalkSlots.BOTTOM)
+	return _start("", "", text, TalkSlots.BOTTOM, -1)
 
 # A narration's picture alone, before its words; a scene fades in on it.
 func show_picture(image: String) -> void:
@@ -140,8 +144,8 @@ func _typed() -> void:
 	_live.words = shown_text()
 	_live.queue_redraw()
 
-func _start(face: String, speaker: String, text: String, slot: int) -> Signal:
-	_pages = DialogLayout.pages(text)
+func _start(face: String, speaker: String, text: String, slot: int, tail_x: int) -> Signal:
+	_pages = DialogLayout.pages(text, DialogLayout.NARRATION_WIDTH if _narration else DialogLayout.MAX_WIDTH)
 	_page = 0
 	_shown = 0
 	_open = not _pages.is_empty()
@@ -149,6 +153,7 @@ func _start(face: String, speaker: String, text: String, slot: int) -> Signal:
 		_live = _boxes[slot]
 		_live.face = face
 		_live.speaker = speaker
+		_live.tail_x = tail_x
 		for window in _boxes:
 			window.modulate = Color.WHITE if window == _live else DIM
 			window.queue_redraw()
@@ -209,6 +214,8 @@ func _draw() -> void:
 func _draw_box(window: Box) -> void:
 	var r: Array = _rects.dialog
 	window.draw_texture_rect_region(FrameUi.SHEET, Rect2(Vector2.ZERO, SIZE), Rect2(r[0], r[1], r[2], r[3]))
+	if window.tail_x >= 0:
+		_draw_tail(window)
 	if _faces.has(window.face):
 		window.draw_texture_rect_region(FrameUi.FACES, Rect2(FACE_AT, FrameUi.FACE_SIZE),
 				Rect2(Vector2(_faces[window.face] * FrameUi.FACE_SIZE.x, 0), FrameUi.FACE_SIZE))
@@ -219,6 +226,14 @@ func _draw_box(window: Box) -> void:
 		Hud.text(window, body + Vector2(0, i * LINE), lines[i], Hud.W)
 	if window == _live and finished_page() and _blink / BLINK_FRAMES % 2 == 0:
 		_draw_mark(window, last_page())
+
+# Out of the top window's bottom edge, or the bottom window's top edge, toward the scene.
+func _draw_tail(window: Box) -> void:
+	var down := window == _boxes[TalkSlots.TOP]
+	var r: Array = _rects.tail_down if down else _rects.tail_up
+	var x := clampi(window.tail_x, TAIL_INSET, int(SIZE.x) - TAIL_INSET) - int(r[2]) / 2
+	var y := int(SIZE.y) - TAIL_LAP if down else TAIL_LAP - int(r[3])
+	window.draw_texture_rect_region(FrameUi.SHEET, Rect2(x, y, r[2], r[3]), Rect2(r[0], r[1], r[2], r[3]))
 
 # A box at the end of the words, an arrow while more pages follow.
 func _draw_mark(window: Box, end: bool) -> void:

@@ -257,6 +257,10 @@ def test_story_ui_layout():
         assert sheet.crop((x, y, x + w, y + h)).getbbox(), name
     x, y, w, h = ui["exit"]
     assert (w, h) == (32, 16)
+    assert ui["tail_down"][3] == ui["tail_up"][3] == 10  # 테두리와 2줄 겹치고 8픽셀 나온다
+    for name in "marker tail_down tail_up".split():
+        x, y, w, h = ui[name]
+        assert sheet.crop((x, y, x + w, y + h)).getbbox(), name
 
 
 def test_dialog_band_is_thin():

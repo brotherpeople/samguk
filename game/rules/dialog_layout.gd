@@ -2,6 +2,7 @@ class_name DialogLayout
 extends RefCounted
 
 const MAX_WIDTH := 340  # the box is 448: 92 left of the words, 16 right
+const NARRATION_WIDTH := 384  # no face: 32 on each side
 const LINES := 3
 
 # HBIOS-SYS 16px: ASCII is half width.
@@ -13,10 +14,10 @@ static func text_width(s: String) -> int:
 
 # Lines break at spaces, or inside a word too long for one line; "\n" always breaks. A paragraph
 # that fits on one page is not split across two.
-static func pages(text: String) -> Array[String]:
+static func pages(text: String, width := MAX_WIDTH) -> Array[String]:
 	var lines: Array[String] = []
 	for paragraph in text.split("\n"):
-		var own := _lines(paragraph)
+		var own := _lines(paragraph, width)
 		var room := LINES - lines.size() % LINES
 		if own.size() <= LINES and own.size() > room and room < LINES:
 			for i in room:
@@ -30,19 +31,19 @@ static func pages(text: String) -> Array[String]:
 	return result
 
 # One paragraph broken into lines.
-static func _lines(paragraph: String) -> Array[String]:
+static func _lines(paragraph: String, width := MAX_WIDTH) -> Array[String]:
 	var lines: Array[String] = []
 	var line := ""
 	for word in paragraph.split(" ", false):
 		var joined: String = word if line.is_empty() else line + " " + word
-		if text_width(joined) <= MAX_WIDTH:
+		if text_width(joined) <= width:
 			line = joined
 			continue
 		if not line.is_empty():
 			lines.append(line)
 		line = ""
 		for character in word:
-			if text_width(line + character) > MAX_WIDTH:
+			if text_width(line + character) > width:
 				lines.append(line)
 				line = ""
 			line += character

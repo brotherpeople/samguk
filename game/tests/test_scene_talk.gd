@@ -61,6 +61,7 @@ func test_talking_in_free_movement_locks_until_passed():
 	v.click_cell(v.actor("elder").cell)
 	await v.arrived
 	ok(v.busy(), "talking")
+	await _up(v)
 	ok(v.dialog.visible)
 	var at := v.player.cell
 	v.click_cell(Vector2i(0, 5))
@@ -201,6 +202,11 @@ func test_script_waits_for_the_fade_in():
 func _say(who: String, text: String) -> Dictionary:
 	return {"cmd": "say", "who": who, "to": null, "text": text}
 
+# A figure hops before its words.
+func _up(v: SceneView) -> void:
+	while not v.dialog.waiting():
+		await Engine.get_main_loop().physics_frame
+
 func _pass(v: SceneView) -> void:
 	v.dialog.next()  # the rest of the page
 	v.dialog.next()  # past it
@@ -210,16 +216,19 @@ func test_two_speakers_use_both_boxes():
 	await _skip(v)
 	v.run_script([_say("villager", "첫 말"), _say("elder", "둘째 말"),
 			{"cmd": "wait", "frames": 3}, _say("villager", "셋째 말")])
+	await _up(v)
 	var first := 0 if v.dialog.at.y == 8.0 else 1
 	var second := 1 - first
 	ok(not v.dialog.box(second).visible, "one box for one speaker")
 	_pass(v)
+	await _up(v)
 	ok(v.dialog.box(first).visible and v.dialog.box(second).visible, "both up")
 	near(v.dialog.box(first).modulate.r, 0.7)
 	eq(v.dialog.box(first).words, "첫 말", "the last page stays")
 	eq(v.dialog.box(second).modulate, Color.WHITE)
 	_pass(v)
 	ok(v.dialog.box(first).visible and v.dialog.box(second).visible, "up while the script waits")
+	await _up(v)
 	await _frames(5)
 	eq(v.dialog.box(first).words, "셋째 말", "the first speaker's box again")
 	eq(v.dialog.box(first).modulate, Color.WHITE)
@@ -233,7 +242,9 @@ func test_narration_closes_the_other_box():
 	var v := _view()
 	await _skip(v)
 	v.run_script([_say("villager", "첫 말"), _say("elder", "둘째 말"), {"cmd": "narrate", "text": "서술"}])
+	await _up(v)
 	_pass(v)
+	await _up(v)
 	_pass(v)
 	eq(v.dialog.at.y, 264.0)
 	ok(not v.dialog.box(TalkSlots.TOP).visible)
@@ -245,7 +256,9 @@ func test_leaving_closes_the_boxes():
 	var v := _view()
 	await _skip(v)
 	v.run_script([_say("villager", "첫 말"), _say("elder", "둘째 말"), {"cmd": "goto", "scene": "test_room"}])
+	await _up(v)
 	_pass(v)
+	await _up(v)
 	_pass(v)
 	ok(not v.dialog.visible, "not left up through the fade out")
 	await _frames(40)
@@ -258,6 +271,7 @@ func test_box_key_picks_the_slot():
 	for case in [["top", 8.0], ["bottom", 264.0]]:
 		say["box"] = case[0]
 		v.run_script([say])
+		await _up(v)
 		eq(v.dialog.at.y, case[1])
 		await _skip(v)
 	v.queue_free()
@@ -267,6 +281,7 @@ func test_each_talk_picks_by_position():
 	await _skip(v)
 	for who in ["villager", "elder", "villager"]:
 		v.talk(v.actor(who))
+		await _up(v)
 		var y := int(v.actor(who).position.y) - v.scroll.y
 		eq(v.dialog.at.y, 8.0 if DialogLayout.box_on_top(y, 352) else 264.0, who)
 		await _skip(v)
@@ -288,4 +303,101 @@ func test_page_end_marker():
 	ok(box.finished_page())
 	box.next()
 	ok(not box.finished_page(), "passed")
+	box.queue_free()
+
+func test_speaker_hops_then_talks():
+	var v := _view()
+	await _skip(v)
+	var elder := v.actor("elder")
+	var feet := elder.position
+	v.run_script([_say("elder", "말")])
+	var heights: Array[int] = []
+	while not v.dialog.waiting() and heights.size() < 40:
+		heights.append(elder.hop_y)
+		await Engine.get_main_loop().physics_frame
+	eq(heights, [0, -1, -1, -2, -2, -1, -1, 0, 0, -1, -1, -2, -2, -1, -1, 0] as Array[int], "two hops of 8 frames")
+	eq(elder.hop_y, 0)
+	eq(elder.position, feet, "the figure itself stays put")
+	await _frames(2)
+	eq(v.dialog.shown_text(), "말")
+	await _skip(v)
+	v.queue_free()
+
+func test_fast_forward_does_not_hop():
+	var v := _view()
+	await _skip(v)
+	v.dialog.fast = true
+	v.run_script([_say("elder", "말")])
+	eq(v.actor("elder").hop_y, 0)
+	await _frames(3)
+	ok(not v.busy())
+	v.queue_free()
+
+func _speakers(v: SceneView) -> Array:
+	return v.actors().filter(func(a): return a.speaking).map(func(a): return a.id)
+
+func test_marker_only_on_speaker():
+	var v := _view()
+	await _skip(v)
+	v.run_script([_say("villager", "첫 말"), _say("elder", "둘째 말"), _say("sagwan_voice", "셋째 말")])
+	eq(_speakers(v), ["villager"], "from the start of the hop")
+	await _up(v)
+	_pass(v)
+	await _up(v)
+	eq(_speakers(v), ["elder"])
+	_pass(v)
+	eq(_speakers(v), [], "a voice has no figure")
+	await _skip(v)
+	v.queue_free()
+
+func test_marker_goes_with_the_box():
+	var v := _view()
+	await _skip(v)
+	for script in [[_say("elder", "말")], [_say("elder", "말"), {"cmd": "narrate", "text": "서술"}]]:
+		v.run_script(script)
+		await _up(v)
+		eq(_speakers(v), ["elder"])
+		_pass(v)
+		eq(_speakers(v), [])
+		await _skip(v)
+	v.talk(v.actor("elder"))
+	await _up(v)
+	eq(_speakers(v), ["elder"])
+	await _skip(v)
+	eq(_speakers(v), [], "after a talk in passing")
+	v.queue_free()
+
+func test_tail_points_at_the_figure():
+	var v := _view()
+	await _skip(v)
+	v.run_script([_say("elder", "말")])
+	await _up(v)
+	var slot := TalkSlots.TOP if v.dialog.at.y == 8.0 else TalkSlots.BOTTOM
+	eq(v.dialog.box(slot).tail_x, int(v.actor("elder").position.x) - v.scroll.x)
+	await _skip(v)
+	v.queue_free()
+
+func test_no_tail_without_figure():
+	var v := _view()
+	await _skip(v)
+	v.run_script([_say("sagwan_voice", "말")])
+	eq(v.dialog.box(TalkSlots.BOTTOM).tail_x, -1, "a voice")
+	await _skip(v)
+	var elder := v.actor("elder")
+	ok(v._tail_x(elder) >= 0)
+	v.scroll.x = int(elder.position.x) + 1  # left of the window
+	eq(v._tail_x(elder), -1, "off screen")
+	eq(v._tail_x(null), -1)
+	v.queue_free()
+
+func test_narration_is_centred():
+	eq(DialogBox.NARRATION_AT.x * 2 + DialogLayout.NARRATION_WIDTH, DialogBox.SIZE.x)
+	var box := DialogBox.new()
+	Engine.get_main_loop().root.add_child(box)
+	box.narrate("", "가".repeat(25))  # 400 wide
+	box.next()
+	eq(box.shown_text(), "가".repeat(24) + "\n가")
+	box.say("man", "주민", "가".repeat(22), TalkSlots.BOTTOM)
+	box.next()
+	eq(box.shown_text(), "가".repeat(21) + "\n가", "speech keeps its own width")
 	box.queue_free()

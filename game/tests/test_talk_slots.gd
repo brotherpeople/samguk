@@ -43,3 +43,9 @@ func test_reset_forgets():
 	s.slot_for("a", LOW, H, "", false)
 	s.reset()
 	eq(s.slot_for("b", LOW, H, "", false), TalkSlots.TOP)
+
+func test_override_is_one_off():
+	var s := TalkSlots.new()
+	eq(s.slot_for("a", LOW, H, "", false), TalkSlots.TOP)
+	eq(s.slot_for("a", LOW, H, "bottom", false), TalkSlots.BOTTOM)
+	eq(s.slot_for("a", LOW, H, "", false), TalkSlots.TOP, "back to its own slot")
