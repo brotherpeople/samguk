@@ -24,6 +24,8 @@ const PUSH_FRAMES := 8
 const BACK := -2000  # z of the floor; keeps every prop and figure under the frame
 const LIST_AT := Vector2i(12, 12)
 const NOWHERE := Vector2i(-1, -1)
+const ARROW_LIFT := 8  # an exit's arrow stands this far above its cell
+const ARROW_FRAMES := 32  # bright and dimmed, in turn
 # Commands before which a narration's picture stays up, so the scene behind does not flash by.
 const KEEPS_PICTURE: Array[String] = ["narrate", "goto", "battle", "title"]
 const LEAVES: Array[String] = ["goto", "battle", "title"]  # no window stays up through their fade
@@ -53,6 +55,8 @@ var _lit_frames := 0
 var _actors: Array[ActorSprite] = []
 var _residents := {}  # ActorSprite -> {wander, pause}
 var _doors := {}  # cell -> door or exit entry
+var _arrows: Array[Sprite2D] = []  # over the exits
+var _arrow_frames := 0
 var _goal := NOWHERE  # of the hero's walk; NOWHERE once it is called off
 var _talk_to: ActorSprite  # who the hero is walking to; stands still until then
 var _menu_open := false
@@ -170,6 +174,7 @@ func load_scene(id: String) -> void:
 		_doors[_cell(door.cell)] = door
 	_build_props()
 	_build_actors()
+	_build_arrows()
 	_world.queue_redraw()
 	var start := Vector2i.ZERO
 	if player != null:
@@ -222,6 +227,13 @@ func busy() -> bool:
 # The mouse marks figures and doors only while a click on them would be taken.
 func hoverable() -> bool:
 	return not (busy() or dialog.waiting() or (player != null and player.walking() and _doors.has(_goal)))
+
+# The arrows over the ways out: [{"cell", "facing"}].
+func exit_arrows() -> Array[Dictionary]:
+	var arrows: Array[Dictionary] = []
+	for exit: Dictionary in _data.get("exits", []):
+		arrows.append({"cell": _cell(exit.cell), "facing": exit.facing})
+	return arrows
 
 # The door or exit entry at a cell, {} if none.
 func door_at(c: Vector2i) -> Dictionary:
@@ -344,6 +356,27 @@ func _add_glow(prop: Dictionary, art: Dictionary, z: int) -> void:
 	_world.add_child(g)
 	_glows.append(g)
 
+func _build_arrows() -> void:
+	var rects: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/story_ui.json"))
+	for arrow in exit_arrows():
+		var s := Sprite2D.new()
+		s.texture = UI
+		s.region_enabled = true
+		s.region_rect = _rect(rects["exit_" + arrow.facing])
+		s.position = Iso.to_px(arrow.cell) - Vector2i(0, ARROW_LIFT)
+		s.z_index = ActorSprite.order(arrow.cell)
+		_world.add_child(s)
+		_arrows.append(s)
+
+# Stands a hero who comes in or out by a door: outward before the door, inward before the way out.
+func _face_from_way() -> void:
+	for door: Dictionary in _data.get("doors", []):
+		if door.has("facing") and player.cell == _cell(door.cell) + Iso.ahead(door.facing):
+			player.facing = door.facing
+	for exit: Dictionary in _data.get("exits", []):
+		if exit.has("facing") and player.cell == _cell(exit.cell) - Iso.ahead(exit.facing):
+			player.facing = Iso.facing(_cell(exit.cell), player.cell)
+
 func _build_actors() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = rng_seed
@@ -351,6 +384,7 @@ func _build_actors() -> void:
 		var a := _add_actor(entry, entry.sprite)
 		if not entry.get("still", true):
 			var z: Array = entry.zone
+			a.slow = true
 			var wander := Wander.new(Rect2i(z[0], z[1], z[2], z[3]), rng)
 			_residents[a] = {"wander": wander, "pause": wander.pause_frames()}
 	if not _data.has("player"):
@@ -362,6 +396,7 @@ func _build_actors() -> void:
 			func(a): return a == player or a in _residents or a.cell != saved):
 		player.place(saved)
 	Game.state.player_cell = player.cell
+	_face_from_way()
 	# A resident starting where the hero was saved makes room.
 	for a: ActorSprite in _residents:
 		if a.cell == player.cell:
@@ -605,6 +640,9 @@ func cell_at(pos: Vector2) -> Vector2i:
 			hit = a
 	if hit != null:
 		return hit.cell
+	for arrow in _arrows:
+		if arrow.get_rect().has_point(at - arrow.position):
+			return Iso.to_cell(Vector2i(arrow.position) + Vector2i(0, ARROW_LIFT))
 	var floor_cell := Iso.to_cell(Vector2i(at.floor()))
 	if _doors.has(floor_cell):
 		return floor_cell
@@ -633,10 +671,17 @@ func _physics_process(_delta: float) -> void:
 	if not busy():
 		_wander()
 		_push()
+	_blink_arrows()
 	_follow()
 	_place_world()
 	_aim_tails()
 	_point()
+
+func _blink_arrows() -> void:
+	_arrow_frames += 1
+	var shade := Color.WHITE if _arrow_frames / ARROW_FRAMES % 2 == 0 else Color(0.7, 0.7, 0.7)
+	for arrow in _arrows:
+		arrow.modulate = shade
 
 # The pointer, the blinking and the name tag, for what is under the mouse this frame.
 func _point() -> void:
@@ -732,11 +777,6 @@ func _draw_floor() -> void:
 				if not grid.walkable(next) \
 						and not (kind in INDOOR and Rect2i(Vector2i.ZERO, grid.size).has_point(next)):
 					_draw_tile(c, edge)
-	var ui: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/story_ui.json")).exit
-	for c: Vector2i in _doors:
-		if _data.get("exits", []).has(_doors[c]) and _doors[c].to != Game.WORLD:
-			_world.draw_texture_rect_region(UI, Rect2(Vector2(Iso.to_px(c)) - TILE / 2, TILE), _rect(ui))
-
 func _draw_tile(c: Vector2i, key: String) -> void:
 	_world.draw_texture_rect_region(TILES, Rect2(Vector2(Iso.to_px(c)) - TILE / 2, TILE),
 			Rect2(Vector2(_tiles[key] * TILE.x, 0), TILE))

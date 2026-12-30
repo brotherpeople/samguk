@@ -252,11 +252,12 @@ def test_story_ui_layout():
     for name in "icon_officers icon_items icon_map icon_func".split():
         assert ui[name][2:] == [32, 32], name
     assert ui["dialog"][2:] == [448, 96]
-    for name in "dialog title exit icon_officers icon_items icon_map icon_func".split():
+    for name in "dialog title exit_dl exit_dr exit_ul exit_ur icon_officers icon_items icon_map icon_func".split():
         x, y, w, h = ui[name]
         assert sheet.crop((x, y, x + w, y + h)).getbbox(), name
-    x, y, w, h = ui["exit"]
-    assert (w, h) == (32, 16)
+    for name in "exit_dl exit_dr exit_ul exit_ur".split():
+        x, y, w, h = ui[name]
+        assert (w, h) == (16, 16) and x + w <= sheet.width and y + h <= sheet.height, name
     assert ui["tail_down"][3] == ui["tail_up"][3] == 10  # 테두리와 2줄 겹치고 8픽셀 나온다
     for name in "marker tail_down tail_up".split():
         x, y, w, h = ui[name]

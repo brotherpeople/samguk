@@ -28,7 +28,7 @@ static func new_game(items: Dictionary) -> GameState:
 		state.bag[officer] = empty
 	state.scene = "prologue"
 	state.city = "hanseong"
-	state.chapter = "제3장 치양"
+	state.chapter = "제3장 붉은 깃발을 꺾어라"
 	state.place = "한성"
 	return state
 

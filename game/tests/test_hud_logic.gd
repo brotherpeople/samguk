@@ -14,3 +14,21 @@ func test_terrain_box_values():
 
 func test_minimap_scale():
 	eq(Hud.minimap_size(Vector2i(24, 16)), Vector2i(96, 64))
+
+func _width(line: String) -> float:
+	return Hud.FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.FONT_SIZE).x
+
+func test_band_fits_longest_chapter():
+	for chapter in ["제3장 붉은 깃발을 꺾어라", "제6장 왕의 마지막 싸움"]:
+		var cells := FrameUi.band_cells(chapter, "도구상", 103.0)
+		eq(cells.chapter.position, FrameUi.BAND.position)
+		eq(cells.chapter.size.x, _width(chapter) + 24, chapter)
+		eq(cells.building.size.x, _width("도구상") + 24)
+		eq(cells.building.position.x, cells.chapter.end.x)
+		ok(FrameUi.BAND.encloses(cells.building), str(cells.building))
+		eq(cells.title.position.x, cells.building.end.x)
+		eq(cells.title.end.x, FrameUi.BAND.end.x)
+	var crowded := FrameUi.band_cells("가".repeat(20), "가".repeat(10), 103.0)
+	ok(not crowded.has("title"), "no room for the game title")
+	ok(FrameUi.BAND.encloses(crowded.building))
+	ok(not FrameUi.band_cells("제3장", "", 103.0).has("building"), "no empty box")

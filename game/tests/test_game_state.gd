@@ -13,7 +13,7 @@ func test_new_game_starts_with_equipment():
 	eq(s.city, "hanseong")
 	eq(s.player_cell, Vector2i(-1, -1), "the scene's default")
 	eq(s.open_cities, [] as Array[String])
-	eq([s.chapter, s.place], ["제3장 치양", "한성"])
+	eq([s.chapter, s.place], ["제3장 붉은 깃발을 꺾어라", "한성"])
 	for id in s.officers:
 		eq(s.bag[id], [] as Array[String], id)
 

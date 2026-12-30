@@ -1,9 +1,9 @@
 class_name Wander
 extends RefCounted
 
-const REACH := 3  # longest walk, in grid steps
-const PAUSE_MIN := 30
-const PAUSE_MAX := 90
+const REACH := 2  # longest walk, in grid steps
+const PAUSE_MIN := 60
+const PAUSE_MAX := 180
 
 var _zone: Rect2i
 var _rng: RandomNumberGenerator

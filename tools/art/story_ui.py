@@ -139,12 +139,18 @@ def title():
     return im.crop(im.getbbox())
 
 
-def exit_mark():
-    """바닥 출구 표식 32×16: 칸 가운데에 납작한 돌 넷을 마름모로 놓았다"""
-    im = Image.new("RGBA", (32, 16))
-    for x, y in ((16, 3), (24, 7), (16, 11), (8, 7)):
-        paint(im, [".hw.", "hhhh", ".KK."], x - 2, y - 1)
-    return im
+# 출구 화살표 16×16. 남서(왼쪽 아래)를 가리키는 그림 하나를 뒤집어 네 방향을 만든다
+EXIT = ["................", "..........KKK...", ".........KyyyK..", "........KyyyyK..", ".......KyyyyK...",
+        "..KK..KyyyyK....", "..KyKKyyyyK.....", "..KyyyyyyK......", "..KyyyyyK.......", "..KyyyyyK.......",
+        "..KyyyyyyK......", "..KyyyyyyyK.....", "..KKKKKKKKK....."]
+
+
+def exit_arrows():
+    """바닥 출구 위에 띄우는 화살표. 이름의 방향은 조형이 보는 방향(dl, dr, ul, ur)과 같다"""
+    dl = Image.new("RGBA", (16, 16))
+    paint(dl, EXIT, 0, 1)
+    lr, tb = Image.Transpose.FLIP_LEFT_RIGHT, Image.Transpose.FLIP_TOP_BOTTOM
+    return {"exit_dl": dl, "exit_dr": dl.transpose(lr), "exit_ul": dl.transpose(tb), "exit_ur": dl.transpose(lr).transpose(tb)}
 
 
 # 말하는 조형 머리 위의 ▼
@@ -185,16 +191,19 @@ def cursor(rows, mark=False):
 def sheet():
     """story_ui.png와 이름 → [x, y, w, h]"""
     pieces = {"dialog": dialog_frame(*DIALOG), "icon_officers": plaque(g_officers), "icon_items": plaque(g_items),
-              "icon_map": plaque(g_map), "icon_func": plaque(g_func), "title": title(), "exit": exit_mark()}
+              "icon_map": plaque(g_map), "icon_func": plaque(g_func), "title": title()}
     marker = Image.new("RGBA", (len(MARKER[0]), len(MARKER)))
     paint(marker, MARKER, 0, 0)
     pieces.update(marker=marker, tail_down=tail(), tail_up=tail().transpose(Image.Transpose.FLIP_TOP_BOTTOM))
     pieces.update(cursor_arrow=cursor(ARROW), cursor_hand=cursor(HAND), cursor_next=cursor(HAND, True))
     out = Image.new("RGBA", (DIALOG[0], DIALOG[1] + 36)); layout = {}; x = 0
     out.alpha_composite(pieces["dialog"], (0, 0)); layout["dialog"] = [0, 0, *DIALOG]
-    for name in ("icon_officers", "icon_items", "icon_map", "icon_func", "title", "exit", "marker", "tail_down", "tail_up",
+    for name in ("icon_officers", "icon_items", "icon_map", "icon_func", "title", "marker", "tail_down", "tail_up",
                  "cursor_arrow", "cursor_hand", "cursor_next"):
         im = pieces[name]; out.alpha_composite(im, (x, DIALOG[1] + 2)); layout[name] = [x, DIALOG[1] + 2, im.width, im.height]; x += im.width + 2
+    for i, (name, im) in enumerate(exit_arrows().items()):  # 시트 끝에 2×2로
+        at = (x + i % 2 * 18, DIALOG[1] + 2 + i // 2 * 18)
+        out.alpha_composite(im, at); layout[name] = [*at, *im.size]
     return out, layout
 
 

@@ -318,3 +318,23 @@ func test_shop_merchant_sells():
 	ok(v.shop.item_list_open(), "the goods are up")
 	ok(v.busy())
 	v.queue_free()
+
+# A building's door in town and the way out of its room point the same way.
+func test_door_and_exit_face_alike():
+	var doors := 0
+	for id in SCENES:
+		var d := _scene(id)
+		for way in d.get("doors", []) + d.get("exits", []):
+			ok(way.get("facing", "") in FACINGS, "%s way %s has a facing" % [id, way.cell])
+		for door in d.get("doors", []):
+			var back: Array = _scene(door.to).exits.filter(func(x): return x.to == id)
+			ok(not back.is_empty(), "%s no way back" % door.to)
+			for out in back:
+				eq(out.get("facing"), door.get("facing"), "%s and %s" % [id, door.to])
+				doors += 1
+	ok(doors > 0)
+
+func test_chapter_three_name():
+	for id in SCENES:
+		eq(_scene(id).chapter, "제3장 붉은 깃발을 꺾어라", id)
+	eq(Game.state.chapter, "제3장 붉은 깃발을 꺾어라")

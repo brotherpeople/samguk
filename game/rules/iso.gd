@@ -18,6 +18,10 @@ static func to_cell(p: Vector2i) -> Vector2i:
 static func depth(c: Vector2i) -> int:
 	return c.x + c.y
 
+# One cell toward a facing.
+static func ahead(toward: String) -> Vector2i:
+	return {"dr": Vector2i.RIGHT, "dl": Vector2i.DOWN, "ul": Vector2i.LEFT, "ur": Vector2i.UP}[toward]
+
 static func facing(from: Vector2i, to: Vector2i) -> String:
 	var d := to - from
 	if absi(d.x) >= absi(d.y):

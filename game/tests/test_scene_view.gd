@@ -254,3 +254,54 @@ func test_clicking_door_art_goes_through_the_door():
 					frames += 1
 				eq(v.last_goto, case[2], "%s %s" % [case[0], part.cell])
 			v.queue_free()
+
+func _loaded(id: String, at := Vector2i(-1, -1)) -> SceneView:
+	Game.new_game_state_only()
+	Game.state.player_cell = at
+	var v: SceneView = load("res://view/scene.tscn").instantiate()
+	v.no_scene_change = true
+	v.rng_seed = 1
+	Engine.get_main_loop().root.add_child(v)
+	v.load_scene(id)
+	return v
+
+func test_enter_and_leave_stand_right():
+	var door: Dictionary = SceneView.read_scene("hanseong_town").doors[0]
+	var exit: Dictionary = SceneView.read_scene("hanseong_shop").exits[0]
+	var inside := SceneView._cell(door.at)
+	var outside := SceneView._cell(exit.at)
+	eq(inside, SceneView._cell(exit.cell) - Iso.ahead(exit.facing), "in front of the way out")
+	eq(outside, SceneView._cell(door.cell) + Iso.ahead(door.facing), "in front of the door")
+	var v := _loaded("hanseong_shop", inside)
+	eq(v.player.cell, inside)
+	eq(v.player.facing, Iso.facing(SceneView._cell(exit.cell), inside), "looks into the room")
+	v.queue_free()
+	v = _loaded("hanseong_town", outside)
+	eq(v.player.cell, outside)
+	eq(v.player.facing, door.facing, "looks out of the door")
+	v.queue_free()
+
+func test_exit_arrows_shown():
+	var v := _loaded("hanseong_shop")
+	eq(v.exit_arrows(), [{"cell": Vector2i(5, 7), "facing": "dl"}] as Array[Dictionary])
+	v.queue_free()
+	v = _loaded("hanseong_town")
+	eq(v.exit_arrows(), [{"cell": Vector2i(13, 1), "facing": "ur"},
+			{"cell": Vector2i(14, 1), "facing": "ur"}] as Array[Dictionary])
+	v.queue_free()
+
+# The arrow stands above its cell; a click on any of it takes the way out.
+func test_click_on_the_arrow_means_its_cell():
+	var v := _loaded("hanseong_shop")
+	var at := Vector2(Iso.to_px(Vector2i(5, 7))) + Vector2(0, -15)
+	eq(v.cell_at(FrameUi.WINDOW.position + at - Vector2(v.scroll)), Vector2i(5, 7))
+	v.queue_free()
+
+func test_exit_arrows_blink():
+	var v := _loaded("hanseong_shop")
+	var seen := {}
+	for i in 70:
+		await Engine.get_main_loop().physics_frame
+		seen[v._arrows[0].modulate] = true
+	eq(seen.size(), 2)
+	v.queue_free()

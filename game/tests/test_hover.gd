@@ -165,7 +165,7 @@ func test_no_hover_while_busy():
 func test_no_hover_in_the_shop():
 	var v := _view("hanseong_shop")
 	var merchant := v.actor("merchant")
-	eq(_hover(v, _floor(v, Vector2i(9, 7))), ["exit", "나가기"])
+	eq(_hover(v, _floor(v, Vector2i(5, 7))), ["exit", "나가기"])
 	v.talk(merchant)
 	v.shop.skip_talk()
 	await _point(_on(v, "merchant"))

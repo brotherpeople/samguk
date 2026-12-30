@@ -29,6 +29,7 @@ var facing := "dr":
 	set(value):
 		facing = value
 		queue_redraw()
+var slow := false  # walks at the slow step whatever the speed setting
 var can_enter := Callable()  # (cell) -> bool, asked before each step
 var speaking := false:  # a marker stands over the head
 	set(value):
@@ -142,7 +143,7 @@ func step_frame() -> void:
 		# Drawn with the nearer of the two cells until the step ends.
 		z_index = maxi(order(_from), order(cell))
 	var target := Vector2(Iso.to_px(cell))
-	var step := Game.iso_step()
+	var step := Iso.step_px(0) if slow else Game.iso_step()
 	position = Vector2(move_toward(position.x, target.x, step.x), move_toward(position.y, target.y, step.y))
 	_frames += 1
 	queue_redraw()

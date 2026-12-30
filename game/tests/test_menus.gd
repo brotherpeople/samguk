@@ -112,7 +112,7 @@ func test_save_then_read_slot():
 	g.new_game_state_only()
 	ok(g.read_slot(2))
 	eq(g.state.gold, 123); eq(g.battle_dict, {})
-	ok(g.store.summary(2).begins_with("제3장 치양 / 한성 / "), g.store.summary(2))
+	ok(g.store.summary(2).begins_with("제3장 붉은 깃발을 꺾어라 / 한성 / "), g.store.summary(2))
 	var battle := BattleState.load_battle(FileAccess.get_file_as_string("res://data/maps/chiyang.txt"),
 		FileAccess.get_file_as_string("res://data/maps/chiyang.json"), RulesData.load_default(), 5)
 	g.save(2, {"map": "chiyang", "win": "chiyang_after", "state": battle.to_dict()})
