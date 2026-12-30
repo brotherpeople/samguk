@@ -325,7 +325,7 @@ func _draw_top_bar() -> void:
 	text(self, Vector2(maxf(14, FUNC_BUTTON.end.x + 7), 11), _battle_name, Y)
 	text(self, Vector2(184, 11), "제 %d / %d 턴" % [_turn, _max_turns], W)
 	text(self, Vector2(300, 11), "아군 차례" if _phase == 0 else "적군 차례", C)
-	_draw_button(END_TURN, "차례 끝", 6)
+	_draw_button(END_TURN, "턴 종료", 6)
 
 func _draw_button(rect: Rect2, label: String, pad: int) -> void:
 	_box(rect, B)

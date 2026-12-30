@@ -53,7 +53,7 @@ func test_chiyang_names_faces_and_conditions():
 	eq(names.goguryeo_leader, "고국원왕"); eq(names.baekje_scholar, "고흥")
 	eq([faces.geunchogo, faces.geungusu, faces.makgohae, faces.baekje_scholar, faces.goguryeo_leader],
 		["geunchogo", "geungusu", "makgohae", "goheung", "gogugwon"])
-	eq(d.victory, "고국원왕을 물리치거나 적을 모두 무찌른다")
+	eq(d.victory, "고구려 왕 고국원왕을 물리치거나 적을 모두 무찌른다")
 	eq(d.defeat, "근초고왕이 물러나거나 20턴이 지난다")
 
 func test_defeat_restarts_same_battle_and_keeps_items():
@@ -99,7 +99,7 @@ func test_conditions_wait_for_a_click():
 	var closed := []
 	v.start_conditions().connect(func(): closed.append(true))
 	eq(v.state, v.State.NOTICE); ok(not v.cursor.active)
-	eq(v.hud.conditions, ["고국원왕을 물리치거나 적을 모두 무찌른다", "근초고왕이 물러나거나 20턴이 지난다"] as Array[String])
+	eq(v.hud.conditions, ["고구려 왕 고국원왕을 물리치거나 적을 모두 무찌른다", "근초고왕이 물러나거나 20턴이 지난다"] as Array[String])
 	v.notice._close()
 	eq(closed, [true]); eq(v.hud.conditions.size(), 0)
 	v.queue_free()
