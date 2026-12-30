@@ -7,7 +7,7 @@ import math
 import random
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from kit import rim
 from palette import MIX, scaled
@@ -59,8 +59,8 @@ def _han():
         ],
         highlands=[(127.4, 37.8, 128.4, 38.6, 34, .9), (127.7, 37.1, 128.4, 37.7, 22, .9), (126.9, 38.3, 128.0, 38.7, 14, .8),
                    (126.7, 36.2, 127.8, 37.3, 14, .6)],  # 고원과 구릉: (경위도 상자, 수, 크기)
-        territories={"goguryeo": [(124.9, 39.2)] + east[:2] + north,
-                     "baekje": north[::-1][:-1] + side[1:] + west + [(124.9, 37.96)]},
+        territories={"goguryeo": [[(124.9, 39.2)] + east[:2], north],
+                     "baekje": [("rev", north[1:]), side, west + [(124.9, 37.96)]]},
         borders=[north, side])
 
 
@@ -71,8 +71,9 @@ def _southeast():
     silla_coast = [(129.25, 35.25), (129.34, 35.36), (129.37, 35.46), (129.44, 35.49), (129.46, 35.65), (129.5, 35.8), (129.5, 35.94),
                    (129.57, 36.08), (129.45, 36.05), (129.37, 36.0), (129.36, 36.08), (129.4, 36.17), (129.43, 36.25)]
     coast = south + [(129.05, 35.08), (129.13, 35.15), (129.21, 35.17)] + silla_coast + [(129.45, 36.6), (127.7, 36.6)]
-    silla = [(129.43, 36.25), (129.15, 36.27), (128.85, 36.15), (128.6, 36.12), (128.55, 35.9), (128.65, 35.6), (128.9, 35.48), (129.05, 35.3), (129.25, 35.25)]
-    gaya = [(128.97, 35.06), (129.0, 35.28), (128.78, 35.48), (128.45, 35.62), (128.32, 35.88), (128.08, 36.0), (127.8, 36.0)]
+    shared = [(128.65, 35.6), (128.9, 35.48), (129.05, 35.3), (129.13, 35.15)]  # 신라 ↔ 가야
+    silla = [(129.43, 36.25), (129.15, 36.27), (128.85, 36.15), (128.6, 36.12), (128.55, 35.9)] + shared
+    gaya = [(128.65, 35.6), (128.45, 35.62), (128.32, 35.88), (128.08, 36.0), (127.8, 36.0)]
     return dict(
         bounds=[128.0, 35.0, 129.6, 36.4], coast=coast,
         islands=[[(128.6, 34.98), (128.68, 35.05), (128.74, 35.0), (128.74, 34.85), (128.6, 34.85)],  # 거제
@@ -82,7 +83,7 @@ def _southeast():
             (4, [(128.52, 35.4), (128.3, 35.33), (128.16, 35.2), (127.9, 35.16)]),  # 남강
             (3, [(128.88, 35.38), (128.76, 35.5), (128.8, 35.62), (128.95, 35.7)]),  # 밀양강
             (3, [(128.42, 35.92), (128.6, 35.88), (128.82, 35.93), (129.0, 36.05), (129.05, 36.2)]),  # 금호강
-            (3, [(129.37, 36.0), (129.33, 35.92), (129.31, 35.84), (129.3, 35.74), (129.24, 35.68)]),  # 형산강
+            (3, [(129.37, 36.0), (129.3, 35.98), (129.18, 35.89), (129.155, 35.83), (129.155, 35.76), (129.14, 35.68)]),  # 형산강
             (3, [(129.37, 35.47), (129.27, 35.55), (129.12, 35.57), (129.03, 35.55)]),  # 태화강
         ],
         ranges=[
@@ -94,8 +95,8 @@ def _southeast():
             (1.3, [(128.08, 36.42), (128.1, 36.12), (128.08, 35.82), (128.02, 35.55), (128.0, 35.3)]),  # 가야산
         ],
         highlands=[(128.6, 36.15, 129.3, 36.4, 14, .8), (128.0, 35.5, 128.3, 36.3, 14, .9), (128.1, 35.2, 128.45, 35.3, 6, .6)],
-        territories={"silla": silla[:-1] + silla_coast,
-                     "gaya": gaya + [(127.7, 36.0), (127.7, 34.9)] + south[1:]},
+        territories={"silla": [silla, [(129.21, 35.17)] + silla_coast],
+                     "gaya": [gaya, [(127.7, 36.0), (127.7, 34.9)] + south[1:] + [(129.05, 35.08), (129.13, 35.15)], ("rev", shared)]},
         borders=[silla, gaya])
 
 
@@ -140,9 +141,13 @@ def clip(poly):
 
 
 def territory(name, nation):
-    """영토 다각형(그림 픽셀). game/data/world/<id>.json의 territories에 이 점들을 적는다"""
-    ring = MAPS[name]["territories"][nation]
-    return [list(p) for p in clip(px(name, ring + ring[:1]))]
+    """영토 다각형(그림 픽셀). game/data/world/<id>.json의 territories에 이 점들을 적는다.
+    MAPS의 영토는 토막의 목록이다. 국경은 그은 방향대로 한 번만 꺾고, 반대로 도는 쪽은 ("rev", 토막)으로 그 점들을 뒤집어 쓴다.
+    그래서 국경선과 두 영토가 같은 길을 쓴다"""
+    ring = []
+    for part in MAPS[name]["territories"][nation]:
+        ring += px(name, part[1])[::-1] if part[0] == "rev" else px(name, part)
+    return [list(p) for p in clip(octi(ring + ring[:1]))]
 
 
 def land_mask(name):
@@ -241,13 +246,22 @@ def world(name, dark=False):
                 if yy >= gy - 1: c = "G"
                 p[xx, yy] = MIX[c] + (255,)
         if 0 <= int(gx) < W and 0 <= int(gy - ht) < H: p[int(gx), int(gy - ht)] = MIX["w" if s > 2 else "s"] + (255,)
-    for t in info["territories"]:  # 영토: 땅에만 나라 색을 4×4 칸에 한 점씩 깐다
+    # 영토: 땅에만 나라 색을 2px 간격 점으로 깔고, 국경 안쪽에 3px 띠를 두른다
+    edge = Image.new("L", (W, H)); ed = ImageDraw.Draw(edge)  # 점선이 지나는 2px 자리
+    for border in m["borders"]:
+        q = px(name, border)
+        for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            ed.line([(x + dx, y + dy) for x, y in q], fill=255)
+    near = edge.filter(ImageFilter.MaxFilter(7))
+    for t in info["territories"]:
         area = Image.new("1", (W, H))
         ImageDraw.Draw(area).polygon([tuple(q) for q in t["polygon"]], fill=1)
-        for y in range(1, H, 4):
-            for x in range((y // 4 % 2) * 2 + 1, W, 4):
-                if area.getpixel((x, y)) and L[x, y] and not water.getpixel((x, y)):
-                    p[x, y] = MIX[NATIONS[t["nation"]][1]] + (255,)
+        color = MIX[NATIONS[t["nation"]][1]] + (255,)
+        for y in range(H):
+            for x in range(W):
+                if not area.getpixel((x, y)) or not L[x, y] or water.getpixel((x, y)): continue
+                band = near.getpixel((x, y)) and not edge.getpixel((x, y))
+                if band or x % 2 == 0 and y % 2 == 0: p[x, y] = color
     for border in m["borders"]:
         dashes(p, land, px(name, border))
     for t in info["territories"]:

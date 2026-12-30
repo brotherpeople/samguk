@@ -324,6 +324,19 @@ def test_territories_are_land_and_match_art(name):
         assert inside and sea <= len(inside) * 0.01, (t["nation"], sea, len(inside))
 
 
+@pytest.mark.parametrize("name", MAPS)
+def test_territories_do_not_overlap(name):
+    from PIL import ImageChops, ImageDraw
+    inner = []  # 테두리 1px를 뺀 안쪽
+    for t in map_json(name)["territories"]:
+        area = Image.new("1", tuple(map_json(name)["size"]))
+        ImageDraw.Draw(area).polygon([tuple(p) for p in t["polygon"]], fill=1, outline=0)
+        inner.append(area)
+    for i, a in enumerate(inner):
+        for b in inner[i + 1:]:
+            assert ImageChops.logical_and(a, b).getbbox() is None
+
+
 def test_mud_wall_is_low():
     props = story_json("props")
     assert props["mud_wall"]["rect"][3] < props["earth_wall"]["rect"][3] - 12
