@@ -221,6 +221,8 @@ func run_script(commands: Array) -> void:
 			dialog.close_windows()
 		elif dialog.narrating() and _pinned == "" and not command.cmd in KEEPS_PICTURE:
 			dialog.clear()
+		elif command.cmd == "say" and dialog.narrating() and not dialog.has_picture():
+			dialog.clear()  # words on black: the scene is back before the speaker scrolls in and hops
 		await _run_command(command)
 		runner.done()
 	_mark(null)
@@ -399,6 +401,9 @@ func _build_actors() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = rng_seed
 	for entry: Dictionary in _data.get("actors", []):
+		# "after": {"flag", "cell", "facing"} is where the figure stands once the flag is set.
+		if entry.has("after") and entry.after.flag in Game.state.flags:
+			entry = entry.merged(entry.after, true)
 		var a := _add_actor(entry, entry.sprite)
 		if not entry.get("still", true):
 			var z: Array = entry.zone
@@ -519,7 +524,10 @@ func _run_command(c: Dictionary) -> void:
 	match c.cmd:
 		"narrate":
 			_mark(null)
-			await dialog.narrate(c.get("image", _pinned), c.text)
+			if c.get("over", false):  # over the scene, not on black
+				await dialog.tell(c.text)
+			else:
+				await dialog.narrate(c.get("image", _pinned), c.text)
 		"picture":
 			_pinned = c.image
 			dialog.show_picture(_pinned)
@@ -527,9 +535,16 @@ func _run_command(c: Dictionary) -> void:
 			_pinned = ""
 			dialog.clear()
 		"say":
-			await _say(c.who, c.get("to"), c.text, c.get("box", ""))
+			await _say(c.who, c.get("to"), c.text, c.get("box", ""), c)
 		"walk":
-			await _walk(actor(c.who), _cell(c.to))
+			if c.get("wait", true):
+				await _walk(actor(c.who), _cell(c.to))
+			else:  # the next command starts while this figure is still on its way
+				_walk(actor(c.who), _cell(c.to))
+		"look":
+			await _show(actor(c.who))
+		"hide":  # gone from the scene, such as out of the tent
+			actor(c.who).visible = false
 		"face":
 			var other := actor(c.to)
 			if other != null:
@@ -550,12 +565,13 @@ func _run_command(c: Dictionary) -> void:
 		_:
 			push_error("unknown script command: %s" % c.cmd)
 
-# A speaker without a figure in the scene, such as a voice, speaks from the bottom without a face.
-# `to` is the listener's id or null; `box` is "top", "bottom" or "" to choose by the speakers.
-func _say(who: String, to: Variant, text: String, box := "") -> void:
+# A speaker without a figure in the scene, such as a voice, speaks from the bottom, with the "face"
+# and "name" `voice` gives, if any. `to` is the listener's id or null; `box` is "top", "bottom" or ""
+# to choose by the speakers.
+func _say(who: String, to: Variant, text: String, box := "", voice := {}) -> void:
 	var speaker := actor(who)
-	var face := ""
-	var speaker_name := ""
+	var face: String = voice.get("face", "")
+	var speaker_name: String = voice.get("name", "")
 	var speaker_y := -1
 	var tail_x := -1
 	var goes_on := speaker != null and speaker.speaking  # the line before was theirs too
@@ -597,7 +613,7 @@ func _aim_tails() -> void:
 
 # A figure's x inside the window, -1 if there is none or it is out of sight.
 func _tail_x(a: ActorSprite) -> int:
-	if a == null or not Rect2(Vector2(scroll), Vector2(VIEW)).has_point(a.position):
+	if a == null or not a.visible or not Rect2(Vector2(scroll), Vector2(VIEW)).has_point(a.position):
 		return -1
 	return int(a.position.x) - scroll.x
 

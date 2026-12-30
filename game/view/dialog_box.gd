@@ -67,11 +67,18 @@ func _init() -> void:
 func say(face: String, speaker: String, text: String, slot: int, tail_x := -1) -> Signal:
 	if _narration and _picture == null:  # words on black; a picture stays up
 		clear()
+	elif not _narration and _boxes[TalkSlots.BOTTOM].plain:
+		_boxes[TalkSlots.BOTTOM].visible = false  # narration told over the scene does not linger
 	return _start(face, speaker, text, slot, tail_x, false)
 
 # Without an image the words stand on black.
 func narrate(image: String, text: String) -> Signal:
 	show_picture(image)
+	return _start("", "", text, TalkSlots.BOTTOM, -1, true)
+
+# Narration over the scene as it is: the bottom window alone.
+func tell(text: String) -> Signal:
+	clear()
 	return _start("", "", text, TalkSlots.BOTTOM, -1, true)
 
 # A picture alone, or black for "", before any words; a scene fades in on it.

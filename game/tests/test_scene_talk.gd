@@ -571,3 +571,42 @@ func test_speech_clears_a_narration_on_black():
 	box.say("man", "주민", "말", TalkSlots.TOP)
 	ok(not box.narrating())
 	box.queue_free()
+
+# Words on black are gone as soon as the next command is speech, not only once the speaker hopped.
+func test_black_clears_before_the_speaker_hops():
+	var v := _view()
+	await _skip(v)
+	v.run_script([{"cmd": "narrate", "text": "가"}, {"cmd": "say", "who": "villager", "text": "나"}])
+	await _frames(2)
+	v.dialog.next()
+	v.dialog.next()
+	await _frames(2)
+	ok(not v.dialog.waiting(), "still hopping")
+	ok(not v.dialog.narrating(), "with the scene in view")
+	await _skip(v)
+	v.queue_free()
+
+func test_narration_over_the_scene():
+	var v := _view()
+	await _skip(v)
+	v.run_script([{"cmd": "narrate", "over": true, "text": "가"}, {"cmd": "say", "who": "villager", "text": "나", "box": "top"}])
+	await _frames(2)
+	ok(v.dialog.waiting() and not v.dialog.narrating(), "no black behind it")
+	ok(v.dialog.box(TalkSlots.BOTTOM).plain and v.dialog.box(TalkSlots.BOTTOM).visible)
+	v.dialog.next()
+	v.dialog.next()
+	await _frames(20)
+	ok(v.dialog.box(TalkSlots.TOP).visible)
+	ok(not v.dialog.box(TalkSlots.BOTTOM).visible, "the narration does not linger under the talk")
+	await _skip(v)
+	v.queue_free()
+
+func test_voice_speaks_with_its_face():
+	var v := _view()
+	await _skip(v)
+	v.run_script([{"cmd": "say", "who": "myeongrimu", "face": "myeongrimu", "name": "명림우", "text": "가"}])
+	await _frames(2)
+	var box := v.dialog.box(TalkSlots.BOTTOM)
+	eq([box.face, box.speaker, box.tail_x], ["myeongrimu", "명림우", -1])
+	await _skip(v)
+	v.queue_free()
