@@ -6,6 +6,7 @@ var _mouse := AWAY
 
 func before_each():
 	Game.new_game_state_only()
+	Game.state.flags = ["hanseong_refugees"] as Array[String]  # the town has had its one-time script
 
 func _view(id := "hanseong_town") -> SceneView:
 	var v: SceneView = load("res://view/scene.tscn").instantiate()

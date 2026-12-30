@@ -56,18 +56,32 @@
  "actors": [
   {"id": "makgohae", "sprite": "makgohae", "face": "makgohae", "name": "막고해", "cell": [3, 6], "facing": "ur", "still": true},
   {"id": "goheung", "sprite": "goheung", "face": "goheung", "name": "고흥", "cell": [8, 5], "facing": "ul", "still": true},
-  {"id": "geungusu", "sprite": "geungusu", "face": "geungusu", "name": "근구수", "cell": [6, 9], "facing": "ur", "still": true}
+  {"id": "geungusu", "sprite": "geungusu", "face": "geungusu", "name": "근구수", "cell": [6, 9], "facing": "ur", "still": true},
+  {"id": "jinjeong", "sprite": "jinjeong", "face": "jinjeong", "name": "진정", "cell": [3, 4], "facing": "dr", "still": true}
  ],
  "script": [
   {"cmd": "walk", "who": "geungusu", "to": [6, 6]},
   {"cmd": "say", "who": "geunchogo", "to": "geungusu", "text": "태자, 숨이 찬 모양이구나. 무슨 일이냐."},
   {"cmd": "say", "who": "geungusu", "to": "geunchogo", "text": "대왕, 북쪽에서 급한 소식입니다. 고구려 왕이 군사 2만을 이끌고 치양에 진을 쳤습니다. 둘레의 민가를 털고 있다 합니다."},
+  {"cmd": "say", "who": "jinjeong", "to": "geunchogo", "text": "2만이라 해도 걱정하실 것 없습니다. 남쪽을 거둘 때 군량을 모은 것도 저였지요."},
+  {"cmd": "say", "who": "jinjeong", "to": "geunchogo", "text": "이번에도 제게 맡겨 주십시오. 북쪽 군사쯤은 금방 흩어질 겁니다."},
+  {"cmd": "say", "who": "geunchogo", "to": "jinjeong", "text": "좌평, 말은 그만하면 되었다."},
   {"cmd": "say", "who": "geunchogo", "to": "makgohae", "text": "장군은 어찌 보는가."},
   {"cmd": "say", "who": "makgohae", "to": "geunchogo", "text": "먼 길을 온 군사는 지쳐 있습니다. 저들이 뿌리를 내리기 전에 치셔야 합니다."},
+  {"cmd": "say", "who": "makgohae", "to": "geunchogo", "text": "다만 고구려 기병은 빠릅니다. 들판에서 흩어지면 당하니, 방진을 단단히 짜야 합니다."},
   {"cmd": "say", "who": "geungusu", "to": "goheung", "text": "박사, 붓은 잠시 내려놓으시지요. 지금은 칼을 들 때입니다."},
   {"cmd": "say", "who": "goheung", "to": "geungusu", "text": "적어 두는 것도 싸움입니다. 고구려 왕은 북쪽에서 잃은 위신을 남쪽에서 찾으려는 것이니, 쉽게 물러서지 않을 겁니다."},
+  {"cmd": "say", "who": "geungusu", "to": "goheung", "text": "북쪽에서 잃은 위신이라니요?"},
+  {"cmd": "say", "who": "goheung", "to": "geungusu", "text": "스물일곱 해 전, 연의 군사가 고구려의 도읍 환도성을 짓밟았습니다."},
+  {"cmd": "say", "who": "goheung", "to": "geungusu", "text": "선왕의 시신과 왕의 어머니까지 끌려갔지요. 그 수모를 아직 다 씻지 못한 왕입니다."},
+  {"cmd": "say", "who": "jinjeong", "to": "geunchogo", "text": "딱한 사정이군요. 허나 그 덕에 우리가 대방 땅까지 얻을 기회가 아니겠습니까."},
+  {"cmd": "say", "who": "makgohae", "to": "jinjeong", "text": "좌평, 이기기도 전에 땅부터 나누는 법은 없습니다."},
+  {"cmd": "say", "who": "geunchogo", "to": "geungusu", "text": "저쪽 사정이 어떻든, 치양의 백성은 내 백성이다. 털리는 것을 두고 볼 수는 없다."},
   {"cmd": "say", "who": "geungusu", "to": "geunchogo", "text": "그러니 더욱 제가 가겠습니다. 선봉을 맡겨 주십시오. 앞장서서 저들의 진을 깨뜨리겠습니다."},
   {"cmd": "say", "who": "geunchogo", "to": "geungusu", "text": "좋다. 선봉은 네가 맡아라. 이번에는 나도 함께 간다."},
+  {"cmd": "say", "who": "jinjeong", "to": "geunchogo", "text": "대왕께서 몸소 나서십니까? 그럼 한성은…."},
+  {"cmd": "say", "who": "geunchogo", "to": "jinjeong", "text": "한성은 좌평이 지켜라. 다만 곳간은 함부로 열지 마라."},
+  {"cmd": "say", "who": "goheung", "to": "geunchogo", "text": "저는 따라가겠습니다. 싸움터의 일은 싸움터에서 적어야 합니다."},
   {"cmd": "say", "who": "geunchogo", "to": "makgohae", "text": "성문으로 나가 치양으로 간다. 떠나기 전에 저자를 둘러보고 채비를 갖추어라."},
   {"cmd": "open", "cities": ["hanseong", "chiyang"]},
   {"cmd": "goto", "scene": "hanseong_town"}

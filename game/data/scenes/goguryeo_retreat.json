@@ -1,0 +1,25 @@
+{
+ "name": "퇴각",
+ "chapter": "제3장 붉은 깃발을 꺾어라",
+ "place": "치양",
+ "city": "chiyang",
+ "building": "",
+ "script": [
+  {"cmd": "picture", "image": "cut_4"},
+  {"cmd": "narrate", "text": "붉은 깃발이 꺾이자 고구려군은 무너졌다. 살아남은 군사들이 북으로 달아났다."},
+  {"cmd": "say", "who": "myeongrimu", "box": "bottom", "face": "myeongrimu", "name": "명림우", "text": "대왕, 말을 멈추지 마십시오! 백제 기병이 바짝 따라옵니다."},
+  {"cmd": "say", "who": "gogugwon", "box": "bottom", "face": "gogugwon", "name": "고국원왕", "text": "깃발은…. 붉은 깃발은 어찌 되었느냐."},
+  {"cmd": "say", "who": "myeongrimu", "box": "bottom", "face": "myeongrimu", "name": "명림우", "text": "꺾였습니다. 그 마부가 저들에게 일러바친 것이 틀림없습니다."},
+  {"cmd": "say", "who": "gogugwon", "box": "bottom", "face": "gogugwon", "name": "고국원왕", "text": "마부 탓이 아니다. 내가 백제를 얕보았다."},
+  {"cmd": "say", "who": "gogugwon", "box": "bottom", "face": "gogugwon", "name": "고국원왕", "text": "저들은 지름길로 와서 우리가 숨 고를 틈도 주지 않았다."},
+  {"cmd": "say", "who": "myeongrimu", "box": "bottom", "face": "myeongrimu", "name": "명림우", "text": "저를 벌하십시오. 깃발을 지키지 못했습니다."},
+  {"cmd": "say", "who": "gogugwon", "box": "bottom", "face": "gogugwon", "name": "고국원왕", "text": "벌은 돌아가서 받아라. 지금은 살아서 북으로 가는 것이 네 일이다."},
+  {"cmd": "narrate", "text": "뒤에서는 노란 깃발이 들판을 따라 올라오고 있었다."},
+  {"cmd": "say", "who": "myeongrimu", "box": "bottom", "face": "myeongrimu", "name": "명림우", "text": "이대로 돌아가면 사람들이 또 수군댈 것입니다."},
+  {"cmd": "say", "who": "gogugwon", "box": "bottom", "face": "gogugwon", "name": "고국원왕", "text": "수군대게 두어라. 진 것은 진 것이다."},
+  {"cmd": "say", "who": "gogugwon", "box": "bottom", "face": "gogugwon", "name": "고국원왕", "text": "그러나 이것으로 끝나지 않는다. 나는 다시 남쪽으로 온다."},
+  {"cmd": "say", "who": "myeongrimu", "box": "bottom", "face": "myeongrimu", "name": "명림우", "text": "그때는 붉은 깃발을 두 배로 세우겠습니다."},
+  {"cmd": "narrate", "text": "고구려 왕은 뒤를 돌아보지 않았다. 두 나라의 싸움은 이제 막 시작이었다."},
+  {"cmd": "goto", "scene": "chiyang_after"}
+ ]
+}

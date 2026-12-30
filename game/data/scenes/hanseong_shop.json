@@ -39,7 +39,7 @@
  ],
  "doors": [],
  "exits": [
-  {"cell": [5, 7], "to": "hanseong_town", "at": [17, 17], "facing": "dl", "name": "나가기"}
+  {"cell": [5, 7], "to": "hanseong_town", "at": [18, 17], "facing": "dl", "name": "나가기"}
  ],
  "player": {"id": "geunchogo", "cell": [5, 6], "facing": "ur"},
  "actors": [

@@ -162,7 +162,7 @@
   {"kind": "earth_wall_y", "cell": [0, 23]}
  ],
  "doors": [
-  {"cell": [17, 16], "to": "hanseong_shop", "at": [5, 6], "facing": "dl", "prop": "shop_front", "name": "도구상"}
+  {"cell": [18, 16], "to": "hanseong_shop", "at": [5, 6], "facing": "dl", "prop": "shop_front", "name": "도구상"}
  ],
  "exits": [
   {"cell": [13, 1], "to": "world", "facing": "ur", "prop": "gate", "name": "성문"},
@@ -170,13 +170,39 @@
  ],
  "player": {"id": "geunchogo", "cell": [6, 10], "facing": "dr"},
  "actors": [
-  {"id": "old_soldier", "sprite": "old_soldier", "face": "old_soldier", "name": "늙은 병사", "cell": [12, 2], "facing": "dr", "still": true, "lines": ["젊어서 싸움터를 돌며 배운 게 하나 있습니다. 혼자 뛰쳐나간 놈이 먼저 쓰러지고, 어깨를 붙이고 선 놈들은 덜 다치지요. 방패 옆에 방패가 있으면 화살도 창도 반은 비껴갑니다. 젊은 놈들은 그걸 꼭 한 번 다쳐 보고서야 압니다.", "치양 길이요? 성문으로 나가시면 그 길입니다."]},
-  {"id": "merchant", "sprite": "merchant", "face": "merchant", "name": "상인", "cell": [19, 15], "facing": "dl", "still": true, "lines": ["물건을 찾으시면 안으로 드시지요. 안에 내어놓았습니다.", "이 덩이쇠는 가야에서 들어왔습니다. 대장간에 가면 칼도 되고 보습도 되지요.", "이 푸른 그릇은 바다 건너에서 왔습니다. 몇 사람 손을 거쳐 여기까지 왔는지 저도 모릅니다."]},
-  {"id": "sagwan", "sprite": "sagwan", "face": "sagwan", "name": "사관", "cell": [7, 6], "facing": "dl", "still": true, "lines": ["올해는 적을 일이 많겠습니다.", "제 이름 말씀입니까. 붓을 쥔 사람의 이름은 그리 오래 남지 않습니다."]},
+  {"id": "old_soldier", "sprite": "old_soldier", "face": "old_soldier", "name": "늙은 병사", "cell": [12, 2], "facing": "dr", "still": true, "lines": ["젊어서 싸움터를 돌며 배운 게 하나 있습니다. 혼자 뛰쳐나간 놈이 먼저 쓰러지고, 어깨를 붙이고 선 놈들은 덜 다치지요. 방패 옆에 방패가 있으면 화살도 창도 반은 비껴갑니다. 젊은 놈들은 그걸 꼭 한 번 다쳐 보고서야 압니다.", "고구려 기병은 치고 빠집니다. 쫓아가면 안 됩니다. 제자리를 지키는 쪽이 이깁니다.", "치양 길이요? 성문으로 나가시면 그 길입니다."]},
+  {"id": "merchant", "sprite": "merchant", "face": "merchant", "name": "상인", "cell": [19, 15], "facing": "dl", "still": true, "lines": ["물건을 찾으시면 안으로 드시지요. 안에 내어놓았습니다.", "싸움 소문이 돌자 곡식값이 하루가 다르게 오릅니다. 다들 쌓아 두려고만 하니까요.", "이 덩이쇠는 가야에서 들어왔습니다. 대장간에 가면 칼도 되고 보습도 되지요.", "이 푸른 그릇은 바다 건너에서 왔습니다. 몇 사람 손을 거쳐 여기까지 왔는지 저도 모릅니다."]},
+  {"id": "sagwan", "sprite": "sagwan", "face": "sagwan", "name": "사관", "cell": [7, 6], "facing": "dl", "still": true, "lines": ["올해는 적을 일이 많겠습니다.", "치양에서 온 사람들의 이야기도 적어 두었습니다. 이긴 쪽의 기록에는 잘 남지 않는 이야기지요.", "제 이름 말씀입니까. 붓을 쥔 사람의 이름은 그리 오래 남지 않습니다."]},
   {"id": "farmer", "sprite": "man", "face": "man", "name": "농부", "cell": [5, 17], "facing": "ur", "still": false, "zone": [2, 13, 10, 5], "lines": ["올해는 벼가 잘 여물어서 가을걷이에 손이 모자랄 지경입니다.", "그런데 치양 쪽에는 고구려 군사가 진을 치고 민가를 털었다더군요. 거기 사람들은 거둔 걸 다 빼앗겼겠지요."]},
   {"id": "woman", "sprite": "woman", "face": "woman", "name": "아낙", "cell": [18, 6], "facing": "dl", "still": false, "zone": [15, 4, 12, 3], "lines": ["아침에 한강에서 잡아 온 물고기예요. 오늘 저녁은 이걸로 국을 끓이려고요.", "콩을 삶아 장을 담가 두었어요. 장이 잘 익어야 겨울이 든든하답니다."]},
-  {"id": "child", "sprite": "child", "face": "child", "name": "아이", "cell": [20, 11], "facing": "dr", "still": false, "zone": [15, 11, 12, 2], "lines": ["노란 깃발 놀이 하는 중이에요. 깃발을 제일 높이 든 사람이 대장이에요.", "나중에 진짜 노란 깃발이 길게 늘어선 걸 보고 싶어요."]}
+  {"id": "child", "sprite": "child", "face": "child", "name": "아이", "cell": [20, 11], "facing": "dr", "still": false, "zone": [15, 11, 12, 2], "lines": ["노란 깃발 놀이 하는 중이에요. 깃발을 제일 높이 든 사람이 대장이에요.", "나중에 진짜 노란 깃발이 길게 늘어선 걸 보고 싶어요."]},
+  {"id": "refugee_elder", "sprite": "refugee_m", "face": "refugee_m", "name": "피난민 노인", "cell": [13, 1], "facing": "dl", "still": true, "after": {"flag": "hanseong_refugees", "cell": [4, 5], "facing": "dl"}, "lines": ["관청에서 죽을 얻어먹었습니다. 치양을 되찾아 주시면 봄에는 돌아가 씨를 뿌리겠습니다."]},
+  {"id": "refugee_woman", "sprite": "refugee_f", "face": "refugee_f", "name": "피난민 아낙", "cell": [14, 1], "facing": "dl", "still": true, "after": {"flag": "hanseong_refugees", "cell": [6, 5], "facing": "dl"}, "lines": ["아이 아버지는 마을에 남았어요. 집을 지키겠다고요. 무사해야 할 텐데요."]}
  ],
+ "once": {
+  "flag": "hanseong_refugees",
+  "script": [
+   {"cmd": "look", "who": "old_soldier"},
+   {"cmd": "walk", "who": "refugee_elder", "to": [13, 3], "wait": false},
+   {"cmd": "walk", "who": "refugee_woman", "to": [14, 3]},
+   {"cmd": "say", "who": "old_soldier", "to": "refugee_elder", "text": "거기, 어디서들 오는 길이오?"},
+   {"cmd": "say", "who": "refugee_elder", "to": "old_soldier", "text": "치양에서 왔습니다. 고구려 군사가 마을에 들어와 곡식을 죄다 실어 갔습니다."},
+   {"cmd": "say", "who": "refugee_woman", "to": "old_soldier", "text": "소도 끌어가고 장독도 깼어요. 우리는 밤에 산을 넘어 도망쳤어요."},
+   {"cmd": "say", "who": "old_soldier", "to": "refugee_elder", "text": "치양이라니. 벌써 거기까지 내려왔단 말이오."},
+   {"cmd": "walk", "who": "geunchogo", "to": [13, 4]},
+   {"cmd": "say", "who": "geunchogo", "to": "refugee_elder", "text": "다친 사람은 없느냐."},
+   {"cmd": "say", "who": "refugee_elder", "to": "geunchogo", "text": "곡식 자루를 붙들던 이웃이 다쳤습니다. 나머지는 이렇게 살아서 왔습니다."},
+   {"cmd": "say", "who": "refugee_woman", "to": "geunchogo", "text": "그 군사들이 그러더군요. 이 땅은 곧 자기네 땅이 된다고요."},
+   {"cmd": "say", "who": "geunchogo", "to": "refugee_woman", "text": "그렇게 되지는 않는다. 내가 곧 치양으로 간다."},
+   {"cmd": "say", "who": "geunchogo", "to": "old_soldier", "text": "이 사람들을 관청으로 데려가 먹을 것을 주어라."},
+   {"cmd": "say", "who": "old_soldier", "to": "geunchogo", "text": "예, 대왕."},
+   {"cmd": "walk", "who": "refugee_woman", "to": [6, 5], "wait": false},
+   {"cmd": "wait", "frames": 16},
+   {"cmd": "walk", "who": "refugee_elder", "to": [4, 5]},
+   {"cmd": "face", "who": "refugee_woman", "to": "dl"},
+   {"cmd": "face", "who": "refugee_elder", "to": "dl"}
+  ]
+ },
  "script": [
   {"cmd": "free"}
  ]

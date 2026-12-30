@@ -4,9 +4,18 @@
  "place": "한성",
  "building": "",
  "script": [
-  {"cmd": "narrate", "image": "art_chiyang", "text": "369년 가을. 한강 남쪽의 도읍 한성에서 백제 왕 근초고왕이 나라를 다스리고 있었다."},
-  {"cmd": "narrate", "image": "art_chiyang", "text": "그해 9월, 고구려 왕이 군사 2만을 이끌고 남쪽으로 내려왔다. 치양에 진을 친 군사들은 둘레의 민가를 털었다."},
-  {"cmd": "narrate", "image": "art_chiyang", "text": "그 소식이 한성의 궁에 닿았다."},
-  {"cmd": "goto", "scene": "hanseong_palace"}
+  {"cmd": "picture", "image": "cut_1"},
+  {"cmd": "narrate", "text": "369년 가을. 한강 남쪽의 도읍 한성에서 백제 왕 근초고왕이 나라를 다스리고 있었다."},
+  {"cmd": "narrate", "text": "왕이 자리에 오른 지 스물네 해. 그사이 백제는 남쪽 마한의 땅을 아우르며 크게 자랐다."},
+  {"cmd": "narrate", "text": "들판은 넓어지고 곳간은 찼다. 그러나 북쪽 하늘은 늘 흐렸다."},
+  {"cmd": "narrate", "text": "북쪽에는 고구려가 있었다. 두 나라는 옛 대방 땅을 사이에 두고 오래 서로를 살폈다."},
+  {"cmd": "picture", "image": "cut_2"},
+  {"cmd": "narrate", "text": "고구려의 왕은 북쪽에서 많은 것을 잃은 사람이었다."},
+  {"cmd": "narrate", "text": "그해 9월, 고구려 왕이 군사 2만을 이끌고 남쪽으로 내려왔다."},
+  {"cmd": "narrate", "text": "치양에 진을 친 군사들은 둘레의 민가를 털었다."},
+  {"cmd": "narrate", "text": "거둔 곡식을 빼앗긴 사람들이 남쪽으로, 한성으로 걸어왔다."},
+  {"cmd": "narrate", "text": "나는 이 해의 일을 적어 두었다. 누가, 왜 싸웠는지를."},
+  {"cmd": "narrate", "text": "그 소식이 한성의 궁에 닿았다."},
+  {"cmd": "goto", "scene": "goguryeo_camp"}
  ]
 }

@@ -2,6 +2,7 @@ extends "res://tests/t.gd"
 
 func before_each():
 	Game.new_game_state_only()
+	Game.state.flags = ["hanseong_refugees"] as Array[String]  # the town has had its one-time script
 
 func _view() -> SceneView:
 	var v: SceneView = load("res://view/scene.tscn").instantiate()
@@ -245,6 +246,7 @@ func test_clicking_door_art_goes_through_the_door():
 	for case in [["gate", Vector2i(13, 0), "world"], ["shop_front", Vector2i(17, 14), "hanseong_shop"]]:
 		for part: Dictionary in sheet[case[0]].parts:
 			Game.new_game_state_only()
+			Game.state.flags = ["hanseong_refugees"] as Array[String]
 			var v: SceneView = load("res://view/scene.tscn").instantiate()
 			v.no_scene_change = true
 			Engine.get_main_loop().root.add_child(v)
@@ -263,6 +265,7 @@ func test_clicking_door_art_goes_through_the_door():
 
 func _loaded(id: String, at := Vector2i(-1, -1)) -> SceneView:
 	Game.new_game_state_only()
+	Game.state.flags = ["hanseong_refugees"] as Array[String]
 	Game.state.player_cell = at
 	var v: SceneView = load("res://view/scene.tscn").instantiate()
 	v.no_scene_change = true

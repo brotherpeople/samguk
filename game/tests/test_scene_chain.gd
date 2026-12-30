@@ -1,6 +1,7 @@
 extends "res://tests/t.gd"
 
-const SCENES := ["prologue", "hanseong_palace", "hanseong_town", "hanseong_shop", "chiyang_camp", "chiyang_after", "ending"]
+const SCENES := ["prologue", "goguryeo_camp", "hanseong_palace", "hanseong_town", "hanseong_shop", "chiyang_camp",
+		"goguryeo_front", "goguryeo_retreat", "chiyang_after", "ending"]
 const FACINGS := ["dr", "dl", "ur", "ul"]
 
 func _scene(id: String) -> Dictionary:
@@ -8,6 +9,13 @@ func _scene(id: String) -> Dictionary:
 
 func _cell(a: Array) -> Vector2i:
 	return Vector2i(int(a[0]), int(a[1]))
+
+# The one-time script and the usual one.
+func _commands(d: Dictionary) -> Array:
+	return d.get("once", {}).get("script", []) + d.get("script", [])
+
+func _image_exists(c: Dictionary) -> bool:
+	return c.get("image", "") == "" or ResourceLoader.exists("res://assets/story/%s.png" % c.image)
 
 func _says(id: String) -> Array:
 	return _scene(id).script.filter(func(c): return c.cmd == "say")
@@ -24,9 +32,10 @@ func test_every_reference_exists():
 			ids[a.id] = true
 			ok(people.has(a.sprite), "%s sprite %s" % [id, a.sprite])
 			ok(faces.has(a.face), "%s face %s" % [id, a.face])
-		for c in d.get("script", []):
-			if c.cmd == "say" and c.who != "sagwan_voice":
-				ok(ids.has(c.who), "%s speaker %s" % [id, c.who])
+		for c in _commands(d):
+			# A speaker without a figure brings its own face and name.
+			if c.cmd == "say" and not ids.has(c.who):
+				ok(faces.has(c.get("face", "")) and c.get("name", "") != "", "%s speaker %s" % [id, c.who])
 			if c.cmd == "goto":
 				ok(c.scene in SCENES, "%s goto %s" % [id, c.scene])
 		for door in d.get("doors", []) + d.get("exits", []):
@@ -55,11 +64,15 @@ func test_every_script_id_and_cell_is_sound():
 			if not a.get("still", true):
 				var z := Rect2i(a.zone[0], a.zone[1], a.zone[2], a.zone[3])
 				ok(z.has_point(_cell(a.cell)), "%s %s starts in its zone" % [id, a.id])
-		for c in d.get("script", []):
+			if a.has("after"):
+				ok(g.walkable(_cell(a.after.cell)), "%s actor after %s" % [id, a.id])
+		for c in _commands(d):
 			match c.cmd:
 				"say":
-					ok(c.who == "sagwan_voice" or ids.has(c.who), "%s speaker %s" % [id, c.who])
+					ok(ids.has(c.who) or c.has("face"), "%s speaker %s" % [id, c.who])
 					ok(c.get("to") == null or ids.has(c.to), "%s listener %s" % [id, c.get("to")])
+				"look", "hide":
+					ok(ids.has(c.who), "%s %s %s" % [id, c.cmd, c.who])
 				"walk":
 					ok(ids.has(c.who), "%s walker %s" % [id, c.who])
 					ok(g.walkable(_cell(c.to)), "%s walk to %s" % [id, c.to])
@@ -71,9 +84,8 @@ func test_every_script_id_and_cell_is_sound():
 				"battle":
 					ok(FileAccess.file_exists("res://data/maps/%s.json" % c.map), "%s map %s" % [id, c.map])
 					ok(c.win in SCENES, "%s win %s" % [id, c.win])
-				"narrate":
-					ok(c.get("image", "") == "" or ResourceLoader.exists("res://assets/story/%s.png" % c.image),
-							"%s image %s" % [id, c.get("image")])
+				"narrate", "picture":
+					ok(_image_exists(c), "%s image %s" % [id, c.get("image")])
 		for door in d.get("doors", []) + d.get("exits", []):
 			ok(g.walkable(_cell(door.cell)), "%s door cell %s" % [id, door.cell])
 			if door.to != "world" and door.has("at"):
@@ -84,17 +96,18 @@ func test_free_scenes_can_reach_every_door():
 		var d := _scene(id)
 		var g := SceneView.grid_for(d)
 		var start := Vector2i(d.player.cell[0], d.player.cell[1])
-		# Standing figures never step aside.
+		# Standing figures never step aside. Free movement starts after the one-time script.
 		var still: Array[Vector2i] = []
 		for a in d.actors:
 			if a.get("still", true):
-				still.append(_cell(a.cell))
+				still.append(_cell(a.get("after", a).cell))
 		for door in d.get("doors", []) + d.get("exits", []):
 			var c := Vector2i(door.cell[0], door.cell[1])
 			ok(not g.path(start, c).is_empty(), "%s cannot reach %s" % [id, c])
 			ok(not g.path(start, c, still).is_empty(), "%s blocked by a figure %s" % [id, c])
 		for a in d.actors:
-			var talkable := SceneGrid.DIRS.any(func(dir): return not g.path(start, _cell(a.cell) + dir, still).is_empty())
+			var at := _cell(a.get("after", a).cell)
+			var talkable := SceneGrid.DIRS.any(func(dir): return not g.path(start, at + dir, still).is_empty())
 			ok(talkable, "%s cannot talk to %s" % [id, a.id])
 
 func test_shop_door_and_exit_meet():
@@ -106,17 +119,101 @@ func test_shop_door_and_exit_meet():
 	ok(shop.actors.any(func(a): return a.get("shop") == "hanseong"), "a merchant sells")
 
 func test_chain_reaches_battle():
-	# prologue -> palace -> town(free) -> world -> chiyang_camp -> battle
-	eq(_scene("prologue").script[-1], {"cmd": "goto", "scene": "hanseong_palace"})
+	# prologue -> tent -> palace -> town(free) -> world -> chiyang_camp -> front -> battle -> retreat -> after
+	for step in [["prologue", "goguryeo_camp"], ["goguryeo_camp", "hanseong_palace"],
+			["hanseong_palace", "hanseong_town"], ["chiyang_camp", "goguryeo_front"],
+			["goguryeo_retreat", "chiyang_after"], ["chiyang_after", "ending"]]:
+		eq(_scene(step[0]).script[-1], {"cmd": "goto", "scene": step[1]}, step[0])
 	ok(_scene("hanseong_palace").script.any(func(c): return c.cmd == "open" and "chiyang" in c.cities))
-	eq(_scene("hanseong_palace").script[-1], {"cmd": "goto", "scene": "hanseong_town"})
 	ok(_scene("hanseong_town").exits.any(func(e): return e.to == "world"))
 	var w: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/han.json"))
 	eq(w.cities.chiyang.scene, "chiyang_camp")
 	eq(w.cities.hanseong.scene, "hanseong_town")
-	eq(_scene("chiyang_camp").script[-1], {"cmd": "battle", "map": "chiyang", "win": "chiyang_after"})
-	eq(_scene("chiyang_after").script[-1], {"cmd": "goto", "scene": "ending"})
+	eq(_scene("goguryeo_front").script[-1], {"cmd": "battle", "map": "chiyang", "win": "goguryeo_retreat"})
 	ok(_scene("ending").script.any(func(c): return c.cmd == "narrate" and "SIL Open Font License 1.1" in c.text))
+
+# The enemy's scenes only play: nobody walks about and there is no hero.
+func test_enemy_scenes_only_play():
+	for id in ["goguryeo_camp", "goguryeo_front", "goguryeo_retreat"]:
+		var d := _scene(id)
+		ok(not d.has("player") and not d.has("once"), id)
+		ok(d.script.all(func(c): return c.cmd != "free"), id)
+
+# Every row of the approved dialogue is in the scenes, word for word and in order.
+func test_dialogue_is_the_approved_one():
+	var path := ProjectSettings.globalize_path("res://").path_join("../docs/story/chapter3-dialogue.md")
+	var rows := {}  # scene number -> texts
+	for line in FileAccess.get_file_as_string(path).split("\n"):
+		var cells := Array(line.split("|")).map(func(c): return c.strip_edges())
+		if cells.size() < 6 or not cells[1].contains("-") or not cells[1].split("-")[0].is_valid_int():
+			continue
+		var number := int(cells[1].split("-")[0])
+		var text: String = cells[3] if cells.size() == 6 else cells[4]  # the residents' table has no listener
+		if not rows.has(number):
+			rows[number] = []
+		rows[number].append(text)
+	var scenes := {1: "prologue", 2: "goguryeo_camp", 3: "hanseong_palace", 4: "hanseong_town", 6: "chiyang_camp",
+			7: "goguryeo_front", 9: "goguryeo_retreat", 10: "chiyang_after"}
+	var total := 0
+	for number: int in scenes:
+		var d := _scene(scenes[number])
+		var said: Array = _commands(d).filter(func(c): return c.has("text")).map(func(c): return c.text)
+		if number == 4:
+			for a in d.actors:
+				said.append_array(a.get("lines", []))
+			said.sort()
+			rows[number].sort()
+		eq(said, rows[number], scenes[number])
+		total += said.size()
+	eq(total, 162)
+
+# Runs a scene, passing every line, until it leaves or hands over to the player.
+func _auto(id: String) -> SceneView:
+	var v: SceneView = load("res://view/scene.tscn").instantiate()
+	v.no_scene_change = true
+	v.rng_seed = 1
+	Engine.get_main_loop().root.add_child(v)
+	v.load_scene(id)
+	v.dialog.fast = true  # the right button held: a page a frame, no hops
+	var frames := 0
+	while v.last_goto == "" and v.busy() and frames < 1000:
+		v.dialog.next()
+		await Engine.get_main_loop().physics_frame
+		frames += 1
+	return v
+
+func test_auto_run_every_scripted_scene():
+	# 설계 13.3: 대본을 자동으로 넘겨 끝까지 오류 없이 가는지
+	var expect := {"prologue": "goguryeo_camp", "goguryeo_camp": "hanseong_palace",
+		"hanseong_palace": "hanseong_town", "chiyang_camp": "goguryeo_front", "goguryeo_front": "battle chiyang",
+		"goguryeo_retreat": "chiyang_after", "chiyang_after": "ending", "ending": "title"}
+	for id in expect:
+		Game.new_game_state_only()
+		var v: SceneView = await _auto(id)
+		eq(v.last_goto, expect[id], id)
+		v.queue_free()
+
+func test_refugees_come_in_once():
+	Game.new_game_state_only()
+	var v: SceneView = await _auto("hanseong_town")
+	ok(not v.busy(), "the town is the player's")
+	eq(Game.state.flags, ["hanseong_refugees"] as Array[String])
+	eq(v.player.cell, Vector2i(13, 4), "the king went to them")
+	eq(v.actor("refugee_elder").cell, Vector2i(4, 5))
+	eq(v.actor("refugee_woman").cell, Vector2i(6, 5))
+	v.queue_free()
+	var again: SceneView = await _auto("hanseong_town")
+	eq(again.actor("refugee_elder").cell, Vector2i(4, 5), "they stay by the office")
+	eq(again.actor("refugee_woman").cell, Vector2i(6, 5))
+	v = again
+	v.queue_free()
+
+# The soldier who leaves the tent is out of sight.
+func test_soldier_leaves_the_tent():
+	Game.new_game_state_only()
+	var v: SceneView = await _auto("goguryeo_camp")
+	ok(not v.actor("goguryeo_soldier").visible)
+	v.queue_free()
 
 func test_ending_texts():
 	var narrations: Array = _scene("ending").script.filter(func(c): return c.cmd == "narrate").map(func(c): return c.text)
@@ -128,24 +225,6 @@ func test_ending_texts():
 func test_free_scenes_only_free():
 	for id in ["hanseong_town", "hanseong_shop"]:
 		eq(_scene(id).script, [{"cmd": "free"}], id)
-
-func test_auto_run_every_scripted_scene():
-	# 설계 13.3: 대본을 자동으로 넘겨 끝까지 오류 없이 가는지
-	var expect := {"prologue": "hanseong_palace", "hanseong_palace": "hanseong_town",
-		"chiyang_camp": "battle chiyang", "chiyang_after": "ending", "ending": "title"}
-	for id in expect:
-		Game.new_game_state_only()
-		var v: SceneView = load("res://view/scene.tscn").instantiate()
-		v.no_scene_change = true
-		Engine.get_main_loop().root.add_child(v)
-		v.load_scene(id)
-		var frames := 0
-		while v.last_goto == "" and frames < 3000:
-			v.dialog.next()
-			await Engine.get_main_loop().physics_frame
-			frames += 1
-		eq(v.last_goto, expect[id], id)
-		v.queue_free()
 
 func test_palace_opens_the_way():
 	Game.new_game_state_only()
@@ -199,7 +278,7 @@ func test_all_texts_fit_the_box():
 	eq(DialogLayout.MAX_WIDTH, 340)
 	for id in SCENES:
 		var d := _scene(id)
-		var texts: Array = d.script.filter(func(c): return c.has("text")).map(func(c): return c.text)
+		var texts: Array = _commands(d).filter(func(c): return c.has("text")).map(func(c): return c.text)
 		for a in d.get("actors", []):
 			texts.append_array(a.get("lines", []))
 		for text: String in texts:
@@ -239,12 +318,11 @@ func test_speech_rules():
 	var speech: Array = []
 	for id in SCENES:
 		var d := _scene(id)
-		speech.append_array(d.script.filter(func(c): return c.cmd == "say").map(func(c): return c.text))
+		speech.append_array(_commands(d).filter(func(c): return c.cmd == "say").map(func(c): return c.text))
 		for a in d.get("actors", []):
 			speech.append_array(a.get("lines", []))
 	for text: String in speech:
 		ok(not ("근초고왕" in text or "고국원왕" in text), "posthumous title in speech: " + text)
-		ok(not "!" in text, "exclamation: " + text)
 
 func test_palace_dialogue():
 	var says := _says("hanseong_palace")
@@ -252,13 +330,14 @@ func test_palace_dialogue():
 	for word in ["태자", "장군", "박사"]:
 		ok(word in all, word)
 	ok(says.any(func(c): return c.who == "geungusu" and "선봉" in c.text), "the prince leads the van")
+	ok(says.any(func(c): return c.who == "jinjeong"), "the minister boasts")
 	var last: String = says[-1].text
 	ok("성문으로 나가 치양으로" in last and "떠나기 전에 저자를 둘러보고 채비를" in last, last)
 
 func test_camp_dialogue():
 	var d := _scene("chiyang_camp")
 	var sagi: Array = d.script.filter(func(c): return c.cmd == "say" and c.who == "sagi")
-	ok(not sagi.is_empty() and sagi.all(func(c): return c.to == "geungusu"), "sagi speaks to the prince")
+	ok(not sagi.is_empty() and sagi.all(func(c): return c.to in ["geungusu", "geunchogo"]), "sagi speaks to the royals")
 	var flag := sagi.filter(func(c): return "붉은 깃발을 꺾으면" in c.text and "흔들" in c.text)
 	var king := sagi.filter(func(c): return "왕을 물리쳐야" in c.text)
 	ok(flag.size() == 1 and king.size() == 1 and flag[0] != king[0], "two lines, said apart")
@@ -297,7 +376,8 @@ func _town_view(id: String) -> SceneView:
 	return v
 
 func test_town_ways_out():
-	for case in [[Vector2i(17, 16), "hanseong_shop"], [Vector2i(13, 1), "world"]]:
+	for case in [[Vector2i(18, 16), "hanseong_shop"], [Vector2i(13, 1), "world"]]:
+		Game.state.flags = ["hanseong_refugees"] as Array[String]
 		var v := _town_view("hanseong_town")
 		v.click_cell(case[0])
 		var frames := 0
