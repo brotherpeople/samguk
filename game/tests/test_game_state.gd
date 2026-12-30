@@ -64,3 +64,24 @@ func test_settings_save_and_broken():
 	var f := FileAccess.open(path, FileAccess.WRITE); f.store_string("[1"); f.close()
 	var broken := Settings.load_from(path)
 	eq(broken.speed, 1); ok(broken.sfx)
+
+func test_old_save_without_flags_loads():
+	var d := GameState.new_game(items).to_dict()
+	d.erase("flags")
+	var back := GameState.from_dict(JSON.parse_string(JSON.stringify(d)))
+	ok(back != null)
+	if back != null:
+		eq(back.flags, [] as Array[String])
+
+func test_flags_round_trip():
+	var s := GameState.new_game(items)
+	eq(s.flags, [] as Array[String])
+	s.flags.append("refugees")
+	var back := GameState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
+	eq(back.flags, ["refugees"] as Array[String])
+
+func test_bad_flags_rejected():
+	var d := GameState.new_game(items).to_dict()
+	for bad in [["refugees", 1], "refugees", null]:
+		d["flags"] = bad
+		eq(GameState.from_dict(d), null, str(bad))

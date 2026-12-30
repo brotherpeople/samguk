@@ -461,3 +461,113 @@ func test_tail_goes_while_the_figure_is_off_screen():
 	eq(window.tail_x, int(elder.position.x) - v.scroll.x, "back in sight")
 	await _skip(v)
 	v.queue_free()
+
+func _typed(v: SceneView) -> void:
+	while not v.dialog.finished_page():
+		await Engine.get_main_loop().physics_frame
+
+func _enter_once() -> SceneView:
+	var v: SceneView = load("res://view/scene.tscn").instantiate()
+	v.no_scene_change = true
+	Engine.get_main_loop().root.add_child(v)
+	v.load_scene("test_once")
+	return v
+
+func test_once_script_runs_once():
+	var v := _enter_once()
+	await _typed(v)
+	eq(v.dialog.box(TalkSlots.TOP if v.dialog.at.y == 8.0 else TalkSlots.BOTTOM).words, "처음 한 번.")
+	ok(Game.state.flags.is_empty(), "not before it ends")
+	ok(Game.state.open_cities.is_empty(), "the script waits for it")
+	await _skip(v)
+	eq(Game.state.flags, ["test_refugees"] as Array[String])
+	eq(Game.state.open_cities, ["chiyang"] as Array[String], "then the usual script")
+	v.queue_free()
+	Game.state.open_cities.clear()
+	var again := _enter_once()
+	ok(not again.busy() and not again.dialog.visible, "only the first time")
+	eq(Game.state.open_cities, ["chiyang"] as Array[String])
+	eq(Game.state.flags, ["test_refugees"] as Array[String])
+	again.queue_free()
+
+func test_once_script_survives_save():
+	var v := _enter_once()
+	await _skip(v)
+	v.queue_free()
+	ok(Game.save(0, {}))
+	Game.new_game_state_only()
+	ok(Game.read_slot(0))
+	var again := _enter_once()
+	ok(not again.busy() and not again.dialog.visible)
+	again.queue_free()
+
+func test_once_script_runs_after_the_fade_in():
+	Game.state.scene = "test_once"
+	var v: SceneView = load("res://view/scene.tscn").instantiate()
+	v.no_scene_change = true
+	Engine.get_main_loop().root.add_child(v)
+	await _frames(40)
+	ok(v.dialog.waiting(), "talking after the fade")
+	await _skip(v)
+	eq(Game.state.flags, ["test_refugees"] as Array[String])
+	v.queue_free()
+
+func test_picture_then_say_bottom():
+	var v := _view()
+	await _skip(v)
+	var top := v.dialog.box(TalkSlots.TOP)
+	var bottom := v.dialog.box(TalkSlots.BOTTOM)
+	var scroll := v.scroll
+	v.run_script([{"cmd": "picture", "image": "cut_3"}, _say("villager", "첫 말"),
+			{"cmd": "wait", "frames": 3}, _say("elder", "둘째 말"), {"cmd": "narrate", "text": "서술"},
+			_say("villager", "셋째 말"), {"cmd": "unpicture"}, _say("villager", "넷째 말"),
+			_say("elder", "다섯째 말")])
+	for words in ["첫 말", "둘째 말", "서술", "셋째 말"]:
+		ok(v.dialog.waiting(), "no hop behind a picture: " + words)
+		ok(v.dialog.has_picture(), "picture stays: " + words)
+		await _typed(v)
+		eq(bottom.words, words)
+		ok(bottom.visible and not top.visible, "bottom only: " + words)
+		eq(bottom.tail_x, -1, "no tail into the picture")
+		await _frames(2)
+		eq(bottom.tail_x, -1)
+		v.dialog.next()
+		while v.busy() and not v.dialog.waiting():
+			ok(v.dialog.has_picture() or words == "셋째 말", "up between lines")
+			await Engine.get_main_loop().physics_frame
+	await _up(v)
+	ok(not v.dialog.has_picture(), "unpicture")
+	eq(v.scroll, scroll)
+	var first := 0 if v.dialog.at.y == 8.0 else 1
+	_pass(v)
+	await _up(v)
+	ok(v.dialog.box(first).visible and v.dialog.box(1 - first).visible, "two boxes again")
+	ok(v.dialog.box(1 - first).tail_x >= 0)
+	await _skip(v)
+	v.queue_free()
+
+func test_picture_goes_when_the_script_ends():
+	var v := _view()
+	await _skip(v)
+	v.run_script([{"cmd": "picture", "image": "cut_1"}, {"cmd": "free"}])
+	ok(not v.busy() and not v.dialog.has_picture() and not v.dialog.visible)
+	v.queue_free()
+
+func test_speech_under_a_picture_keeps_its_own_width():
+	var box := DialogBox.new()
+	Engine.get_main_loop().root.add_child(box)
+	box.show_picture("cut_1")
+	box.say("man", "주민", "가".repeat(22), TalkSlots.BOTTOM)
+	box.next()
+	eq(box.shown_text(), "가".repeat(21) + "\n가")
+	ok(not box.box(TalkSlots.BOTTOM).plain, "beside the face")
+	box.queue_free()
+
+func test_speech_clears_a_narration_on_black():
+	var box := DialogBox.new()
+	Engine.get_main_loop().root.add_child(box)
+	box.narrate("", "서술")
+	ok(box.box(TalkSlots.BOTTOM).plain)
+	box.say("man", "주민", "말", TalkSlots.TOP)
+	ok(not box.narrating())
+	box.queue_free()

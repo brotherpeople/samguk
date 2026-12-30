@@ -17,6 +17,7 @@ var city: String
 var open_cities: Array[String] = []
 var chapter: String
 var place: String
+var flags: Array[String] = []  # what has happened in the story; saves before it have none
 
 static func new_game(items: Dictionary) -> GameState:
 	var state := GameState.new()
@@ -37,6 +38,7 @@ func to_dict() -> Dictionary:
 		"gold": gold, "officers": officers.duplicate(), "equip": equip.duplicate(),
 		"bag": bag.duplicate(true), "scene": scene, "player_cell": [player_cell.x, player_cell.y],
 		"city": city, "open_cities": open_cities.duplicate(), "chapter": chapter, "place": place,
+		"flags": flags.duplicate(),
 	}
 
 # null if a key is missing, a value has the wrong type or a city is not on the map. Numbers may be floats, as parsed from JSON.
@@ -57,11 +59,13 @@ static func from_dict(d: Dictionary) -> GameState:
 	state.open_cities.assign(d.open_cities)
 	state.chapter = d.chapter
 	state.place = d.place
+	state.flags.assign(d.get("flags", []))
 	return state
 
 static func _valid(d: Dictionary) -> bool:
 	if not (SaveStore.is_number(d.gold) and SaveStore.is_cell(d.player_cell)
 			and SaveStore.is_strings(d.officers) and SaveStore.is_strings(d.open_cities)
+			and SaveStore.is_strings(d.get("flags", []))
 			and d.equip is Dictionary and d.bag is Dictionary and d.bag.has_all(d.officers)):
 		return false
 	for key in ["scene", "city", "chapter", "place"]:

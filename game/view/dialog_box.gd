@@ -2,7 +2,7 @@ class_name DialogBox
 extends Node2D
 
 # The two wide windows of a story scene, at the top and the bottom: a face, a name and words typed
-# out, or a picture with words under it. Drawn in screen coordinates. While words are up it takes
+# out, or a picture with narration or speech under it. Drawn in screen coordinates. While words are up it takes
 # every mouse button.
 
 signal advanced  # a page was passed
@@ -36,6 +36,7 @@ class Box extends Node2D:
 	var words := ""  # as far as typed
 	var tail_x := -1  # of the speaker's figure, inside the scene window; -1 for no tail
 	var figure: ActorSprite  # the scene keeps tail_x on it; null for none
+	var plain := false  # narration: no face or name, wider words
 
 var _boxes: Array[Box] = [Box.new(), Box.new()]  # by TalkSlots.TOP, BOTTOM
 var _live := _boxes[TalkSlots.BOTTOM]
@@ -64,16 +65,16 @@ func _init() -> void:
 # TalkSlots.TOP or BOTTOM; what the other window said last stays up, darker. tail_x points the
 # window's tail at a figure.
 func say(face: String, speaker: String, text: String, slot: int, tail_x := -1) -> Signal:
-	if _narration:
+	if _narration and _picture == null:  # words on black; a picture stays up
 		clear()
-	return _start(face, speaker, text, slot, tail_x)
+	return _start(face, speaker, text, slot, tail_x, false)
 
 # Without an image the words stand on black.
 func narrate(image: String, text: String) -> Signal:
 	show_picture(image)
-	return _start("", "", text, TalkSlots.BOTTOM, -1)
+	return _start("", "", text, TalkSlots.BOTTOM, -1, true)
 
-# A narration's picture alone, before its words; a scene fades in on it.
+# A picture alone, or black for "", before any words; a scene fades in on it.
 func show_picture(image: String) -> void:
 	_narration = true
 	_picture = null if image.is_empty() else load("res://assets/story/%s.png" % image)
@@ -145,8 +146,8 @@ func _typed() -> void:
 	_live.words = shown_text()
 	_live.queue_redraw()
 
-func _start(face: String, speaker: String, text: String, slot: int, tail_x: int) -> Signal:
-	_pages = DialogLayout.pages(text, DialogLayout.NARRATION_WIDTH if _narration else DialogLayout.MAX_WIDTH)
+func _start(face: String, speaker: String, text: String, slot: int, tail_x: int, plain: bool) -> Signal:
+	_pages = DialogLayout.pages(text, DialogLayout.NARRATION_WIDTH if plain else DialogLayout.MAX_WIDTH)
 	_page = 0
 	_shown = 0
 	_open = not _pages.is_empty()
@@ -155,6 +156,7 @@ func _start(face: String, speaker: String, text: String, slot: int, tail_x: int)
 		_live.face = face
 		_live.speaker = speaker
 		_live.tail_x = tail_x
+		_live.plain = plain
 		_live.figure = null  # the caller says who, after
 		for window in _boxes:
 			window.modulate = Color.WHITE if window == _live else DIM
@@ -222,7 +224,7 @@ func _draw_box(window: Box) -> void:
 		window.draw_texture_rect_region(FrameUi.FACES, Rect2(FACE_AT, FrameUi.FACE_SIZE),
 				Rect2(Vector2(_faces[window.face] * FrameUi.FACE_SIZE.x, 0), FrameUi.FACE_SIZE))
 	Hud.text(window, NAME_AT, window.speaker, Hud.Y)
-	var body := NARRATION_AT if _narration else BODY_AT
+	var body := NARRATION_AT if window.plain else BODY_AT
 	var lines := window.words.split("\n")
 	for i in lines.size():
 		Hud.text(window, body + Vector2(0, i * LINE), lines[i], Hud.W)

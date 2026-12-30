@@ -27,7 +27,8 @@ const NOWHERE := Vector2i(-1, -1)
 const ARROW_LIFT := 8  # an exit's arrow stands this far above its cell
 const ARROW_FRAMES := 32  # bright and dimmed, in turn
 # Commands before which a narration's picture stays up, so the scene behind does not flash by.
-const KEEPS_PICTURE: Array[String] = ["narrate", "goto", "battle", "title"]
+# A "picture" command's stays up before any of them, until "unpicture" or the end of the script.
+const KEEPS_PICTURE: Array[String] = ["narrate", "say", "goto", "battle", "title"]
 const LEAVES: Array[String] = ["goto", "battle", "title"]  # no window stays up through their fade
 
 var player: ActorSprite
@@ -64,6 +65,7 @@ var _leaving := false
 var _fading := false  # in; fading out is _leaving
 var _following := false
 var _talking := false  # a script or a conversation holds the scene
+var _pinned := ""  # the image a "picture" command put up; "" if none
 var _lines_said := {}  # ActorSprite -> how many of its lines were heard
 var _push_wait := 0
 var _props_image: Image  # of PROPS, taken at the first click that needs it
@@ -103,12 +105,12 @@ func _start() -> void:
 	_fading = true  # load_scene leaves the script for after the fade
 	load_scene(Game.state.scene)
 	if not _leaving:
-		var script: Array = _data.get("script", [])
-		if not script.is_empty() and script[0].cmd == "narrate":
+		var script: Array = _once().get("script", _data.get("script", []))
+		if not script.is_empty() and script[0].cmd in ["narrate", "picture"]:
 			dialog.show_picture(script[0].get("image", ""))  # fade in on the picture, not an empty window
 		await _fx.fade(Fx.LEVELS.size() - 1, false)
 		_fading = false
-		run_script(_data.get("script", []))
+		_play()
 
 static func read_scene(id: String) -> Dictionary:
 	return SaveStore.read_json("res://data/scenes/%s.json" % id)
@@ -183,7 +185,22 @@ func load_scene(id: String) -> void:
 	_place_world()
 	_show_info()
 	if not _fading:
-		run_script(d.get("script", []))
+		_play()
+
+# The scene's "once" entry {"flag", "script"} while its flag is not set, else {}.
+func _once() -> Dictionary:
+	var once: Dictionary = _data.get("once", {})
+	return {} if once.is_empty() or once.flag in Game.state.flags else once
+
+# The scripts of entering the scene: the one that runs only once, then the usual one.
+func _play() -> void:
+	var once := _once()
+	if not once.is_empty():
+		await run_script(once.script)
+		Game.state.flags.append(once.flag)
+		if _leaving:
+			return
+	run_script(_data.get("script", []))
 
 func _show_info() -> void:
 	_frame.show_info(player.data.get("face", player.id) if player != null else "",
@@ -194,6 +211,7 @@ func _show_info() -> void:
 func run_script(commands: Array) -> void:
 	var runner := ScriptRunner.new(commands)
 	_talking = true
+	_pinned = ""
 	dialog.keeps = true
 	_stop_all()
 	while not (runner.finished() or _leaving or runner.current().cmd == "free"):
@@ -201,7 +219,7 @@ func run_script(commands: Array) -> void:
 		if command.cmd in LEAVES:
 			_mark(null)
 			dialog.close_windows()
-		elif dialog.narrating() and not command.cmd in KEEPS_PICTURE:
+		elif dialog.narrating() and _pinned == "" and not command.cmd in KEEPS_PICTURE:
 			dialog.clear()
 		await _run_command(command)
 		runner.done()
@@ -501,7 +519,13 @@ func _run_command(c: Dictionary) -> void:
 	match c.cmd:
 		"narrate":
 			_mark(null)
-			await dialog.narrate(c.get("image", ""), c.text)
+			await dialog.narrate(c.get("image", _pinned), c.text)
+		"picture":
+			_pinned = c.image
+			dialog.show_picture(_pinned)
+		"unpicture":
+			_pinned = ""
+			dialog.clear()
 		"say":
 			await _say(c.who, c.get("to"), c.text, c.get("box", ""))
 		"walk":
@@ -535,22 +559,24 @@ func _say(who: String, to: Variant, text: String, box := "") -> void:
 	var speaker_y := -1
 	var tail_x := -1
 	var goes_on := speaker != null and speaker.speaking  # the line before was theirs too
+	var hidden := dialog.has_picture()  # the figures are behind it: no scroll, hop or tail
 	_mark(speaker)
 	if speaker != null:
 		var listener := actor(to) if to is String else null
 		if listener != null:
 			speaker.face_to(listener.cell)
 			listener.face_to(speaker.cell)
-		await _show(speaker)
-		if not (goes_on or dialog.fast):
-			await speaker.hop()
-		tail_x = _tail_x(speaker)
+		if not hidden:
+			await _show(speaker)
+			if not (goes_on or dialog.fast):
+				await speaker.hop()
+			tail_x = _tail_x(speaker)
 		face = speaker.data.get("face", who)
 		speaker_name = speaker.data.get("name", Game.items.officer_names.get(who, ""))
 		speaker_y = int(speaker.position.y) - scroll.y
-	var slot := _slots.slot_for(who, speaker_y, int(FrameUi.WINDOW.size.y), box, dialog.has_picture())
+	var slot := _slots.slot_for(who, speaker_y, int(FrameUi.WINDOW.size.y), box, hidden)
 	var passed := dialog.say(face, speaker_name, text, slot, tail_x)
-	dialog.box(slot).figure = speaker
+	dialog.box(slot).figure = null if hidden else speaker
 	await passed
 
 # Only this figure wears the speaking marker; null for none.
