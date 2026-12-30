@@ -11,7 +11,7 @@ const SHEET := preload("res://assets/story/people.png")
 const SIZE := Vector2(24, 32)
 const FEET := Vector2(12, 29)
 const COLUMNS := {"dr": 0, "dl": 2, "ur": 4, "ul": 6}
-const ANIM_FRAMES := 8
+const ANIM_FRAMES := 4  # one cell at the middle speed
 
 static var _rows: Dictionary
 
@@ -68,6 +68,11 @@ func face_to(c: Vector2i) -> void:
 func hit_rect() -> Rect2:
 	return Rect2(position - Vector2(8, 28), Vector2(16, 30))
 
+# The walk picture to draw: 0 standing, 1 mid-stride. It starts mid-stride, so even a walk of one
+# cell shows a step.
+func frame() -> int:
+	return (_frames + ANIM_FRAMES - 1) / ANIM_FRAMES % 2
+
 func step_frame() -> void:
 	if _empty_walk:
 		_empty_walk = false
@@ -106,5 +111,5 @@ func _physics_process(_delta: float) -> void:
 	step_frame()
 
 func _draw() -> void:
-	var column: int = COLUMNS[facing] + _frames / ANIM_FRAMES % 2
+	var column: int = COLUMNS[facing] + frame()
 	draw_texture_rect_region(SHEET, Rect2(-FEET, SIZE), Rect2(Vector2(column, _row) * SIZE, SIZE))

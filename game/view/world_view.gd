@@ -60,6 +60,7 @@ func _init() -> void:
 	add_child(_frame)
 	add_child(_officers)
 	add_child(_func)
+	_func.sound.connect(_fx.sound)
 	add_child(_fx)
 	_fx.setup_screen()
 	_frame.icon_pressed.connect(_on_icon)

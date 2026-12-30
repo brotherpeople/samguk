@@ -71,6 +71,7 @@ func _init() -> void:
 	add_child(shop)
 	shop.bought.connect(_show_info)
 	dialog.advanced.connect(_fx.sound.bind("accept"))
+	_func.sound.connect(_fx.sound)
 	_frame.icon_pressed.connect(_on_icon)
 
 func _ready() -> void:
@@ -273,6 +274,7 @@ func _build_props() -> void:
 		for part: Dictionary in sheet.get(prop.kind, {}).get("parts", []):
 			var c := _cell(prop.cell) + _cell(part.cell)
 			var piece := Sprite2D.new()
+			piece.set_meta("kind", prop.kind)
 			piece.texture = PROPS
 			piece.region_enabled = true
 			piece.region_rect = _rect(part.rect)
@@ -501,14 +503,36 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	click_cell(cell_at(event.position))
 
-# The cell a click at a screen position means: a figure's own, else the floor's.
+# The cell a click at a screen position means: a figure's own, else that of a door whose picture
+# is clicked, else the floor's.
 func cell_at(pos: Vector2) -> Vector2i:
 	var at := pos - FrameUi.WINDOW.position + Vector2(scroll)
 	var hit: ActorSprite = null
 	for a in _actors:
 		if a != player and a.hit_rect().has_point(at) and (hit == null or a.z_index > hit.z_index):
 			hit = a
-	return hit.cell if hit != null else Iso.to_cell(Vector2i(at.floor()))
+	if hit != null:
+		return hit.cell
+	var floor_cell := Iso.to_cell(Vector2i(at.floor()))
+	if _doors.has(floor_cell):
+		return floor_cell
+	for c: Vector2i in _doors:
+		if _doors[c].has("prop") and _on_prop(_doors[c].prop, at):
+			return c
+	return floor_cell
+
+# Whether a scene pixel is on an opaque pixel of a prop of this kind.
+func _on_prop(kind: String, at: Vector2) -> bool:
+	var image := PROPS.get_image()
+	for node in _world.get_children():
+		var piece := node as Sprite2D
+		if piece == null or piece.get_meta("kind") != kind:
+			continue
+		var local := Vector2i((at - piece.position - piece.offset).floor())
+		if Rect2i(Vector2i.ZERO, Vector2i(piece.region_rect.size)).has_point(local) \
+				and image.get_pixelv(Vector2i(piece.region_rect.position) + local).a > 0:
+			return true
+	return false
 
 func _physics_process(_delta: float) -> void:
 	if grid == null:

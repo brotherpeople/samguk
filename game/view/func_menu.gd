@@ -3,6 +3,8 @@ extends Control
 
 # The 기능 menu and the lists under it.
 
+signal sound(key: String)  # for the screen's Fx: a save went through, or a slot would not load
+
 const BATTLE_AT := Vector2i(12, 44)  # top left of the battle's map window
 const SCENE_AT := Vector2i(12, 12)  # top left of the scene window
 const SPEEDS: Array[String] = ["느림", "보통", "빠름"]
@@ -38,6 +40,7 @@ func open(in_battle: bool) -> String:
 				var slot: int = await _pick(Game.slot_lines())
 				if slot >= 0:
 					Game.save(slot, battle_save if in_battle else {})
+					sound.emit("accept")
 					return "saved"
 			"불러오기":
 				if await _load():
@@ -61,7 +64,7 @@ func _pick_speed() -> void:
 	if speed >= 0:
 		Game.set_speed(speed)
 
-# An empty or broken slot does nothing: the slots stay up.
+# An empty or broken slot only sounds: the slots stay up.
 func _load() -> bool:
 	while true:
 		var slot: int = await _pick(Game.slot_lines())
@@ -69,4 +72,5 @@ func _load() -> bool:
 			return false
 		if Game.load_slot(slot):
 			return true
+		sound.emit("blocked")
 	return false

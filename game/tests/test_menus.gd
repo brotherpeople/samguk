@@ -140,16 +140,20 @@ func test_func_menu_save_and_empty_load():
 	var menu := FuncMenu.new()
 	var list: ListMenu = menu.list
 	var got := []
+	var sounds := []
+	menu.sound.connect(func(key): sounds.append(key))
 	var run := func(): got.append(await menu.open(false))
 	run.call()
 	list.click_line(3)  # load
-	list.click_line(0)  # empty: nothing happens
+	list.click_line(0)  # empty: nothing happens but the sound
+	eq(sounds, ["blocked"])
 	eq(got, [])
 	eq(list.lines.size(), 3, "still on the slots")
 	list.right_click()
 	list.click_line(2)  # save
 	list.click_line(0)
 	eq(got, ["saved"])
+	eq(sounds, ["blocked", "accept"])
 	ok(g.store.summary(0) != "비어 있음")
 	menu.free()
 
@@ -159,3 +163,24 @@ func test_frame_icons():
 	eq(FrameUi.icon_at(FrameUi.icon_rect(1).get_center()), "", "items are off")
 	eq(FrameUi.icon_at(FrameUi.icon_rect(2).get_center()), "", "map is off")
 	ok(FrameUi.PANEL.encloses(FrameUi.icon_rect(3)))
+
+func test_title_empty_load_is_heard():
+	var title: Node2D = load("res://view/title.tscn").instantiate()
+	Engine.get_main_loop().root.add_child(title)
+	for i in 40:
+		await Engine.get_main_loop().physics_frame
+	title.list.click_line(1)  # load
+	title.list.click_line(0)  # empty
+	ok(title.fx._players.any(func(p): return p.stream == Fx.SOUNDS.blocked))
+	title.queue_free()
+
+# Each screen plays what its menu asks for.
+func test_screens_play_the_menu_sounds():
+	for path in ["scene", "world", "battle"]:
+		var v: Node = load("res://view/%s.tscn" % path).instantiate()
+		v.set("no_scene_change", true)
+		Engine.get_main_loop().root.add_child(v)
+		var menu: FuncMenu = v.get("func_menu" if path == "battle" else "_func")
+		var fx: Fx = v.get("fx" if path == "battle" else "_fx")
+		ok(menu.sound.is_connected(fx.sound), path)
+		v.queue_free()

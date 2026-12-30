@@ -162,16 +162,16 @@
   {"kind": "earth_wall_y", "cell": [0, 23]}
  ],
  "doors": [
-  {"cell": [17, 16], "to": "hanseong_shop", "at": [8, 6]}
+  {"cell": [17, 16], "to": "hanseong_shop", "at": [8, 6], "prop": "shop_front"}
  ],
  "exits": [
-  {"cell": [13, 1], "to": "world"},
-  {"cell": [14, 1], "to": "world"}
+  {"cell": [13, 1], "to": "world", "prop": "gate"},
+  {"cell": [14, 1], "to": "world", "prop": "gate"}
  ],
  "player": {"id": "geunchogo", "cell": [6, 10], "facing": "dr"},
  "actors": [
-  {"id": "old_soldier", "sprite": "old_soldier", "face": "old_soldier", "name": "늙은 병사", "cell": [12, 2], "facing": "dr", "still": true, "lines": ["젊어서 싸움터를 돌며 배운 게 하나 있습니다. 혼자 뛰쳐나간 놈이 먼저 쓰러지고, 어깨를 붙이고 선 놈들은 덜 다치지요.", "방패 옆에 방패가 있으면 화살도 창도 반은 비껴갑니다. 젊은 놈들은 그걸 꼭 한 번 다쳐 보고서야 압니다.", "치양 길이요? 성문으로 나가시면 그 길입니다."]},
-  {"id": "merchant", "sprite": "merchant", "face": "merchant", "name": "상인", "cell": [19, 15], "facing": "dl", "still": true, "lines": ["이 덩이쇠는 가야에서 들어왔습니다. 대장간에 가면 칼도 되고 보습도 되지요.", "이 푸른 그릇은 바다 건너에서 왔습니다. 몇 사람 손을 거쳐 여기까지 왔는지 저도 모릅니다."]},
+  {"id": "old_soldier", "sprite": "old_soldier", "face": "old_soldier", "name": "늙은 병사", "cell": [12, 2], "facing": "dr", "still": true, "lines": ["젊어서 싸움터를 돌며 배운 게 하나 있습니다. 혼자 뛰쳐나간 놈이 먼저 쓰러지고, 어깨를 붙이고 선 놈들은 덜 다치지요. 방패 옆에 방패가 있으면 화살도 창도 반은 비껴갑니다. 젊은 놈들은 그걸 꼭 한 번 다쳐 보고서야 압니다.", "치양 길이요? 성문으로 나가시면 그 길입니다."]},
+  {"id": "merchant", "sprite": "merchant", "face": "merchant", "name": "상인", "cell": [19, 15], "facing": "dl", "still": true, "lines": ["물건을 찾으시면 안으로 드시지요. 안에 내어놓았습니다.", "이 덩이쇠는 가야에서 들어왔습니다. 대장간에 가면 칼도 되고 보습도 되지요.", "이 푸른 그릇은 바다 건너에서 왔습니다. 몇 사람 손을 거쳐 여기까지 왔는지 저도 모릅니다."]},
   {"id": "sagwan", "sprite": "sagwan", "face": "sagwan", "name": "사관", "cell": [7, 6], "facing": "dl", "still": true, "lines": ["올해는 적을 일이 많겠습니다.", "제 이름 말씀입니까. 붓을 쥔 사람의 이름은 그리 오래 남지 않습니다."]},
   {"id": "farmer", "sprite": "man", "face": "man", "name": "농부", "cell": [5, 17], "facing": "ur", "still": false, "zone": [2, 13, 10, 5], "lines": ["올해는 벼가 잘 여물어서 가을걷이에 손이 모자랄 지경입니다.", "그런데 치양 쪽에는 고구려 군사가 진을 치고 민가를 털었다더군요. 거기 사람들은 거둔 걸 다 빼앗겼겠지요."]},
   {"id": "woman", "sprite": "woman", "face": "woman", "name": "아낙", "cell": [18, 6], "facing": "dl", "still": false, "zone": [15, 4, 12, 3], "lines": ["아침에 한강에서 잡아 온 물고기예요. 오늘 저녁은 이걸로 국을 끓이려고요.", "콩을 삶아 장을 담가 두었어요. 장이 잘 익어야 겨울이 든든하답니다."]},

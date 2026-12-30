@@ -204,3 +204,53 @@ func test_view_scrolls_inside_the_scene():
 	eq(SceneView.push_dir(Vector2(12, 180)), Vector2i(-1, 0))
 	eq(SceneView.push_dir(Vector2(455, 359)), Vector2i(1, 1))
 	eq(SceneView.push_dir(Vector2(470, 180)), Vector2i.ZERO, "the panel")
+
+func test_one_cell_walk_shows_the_step_frame():
+	for speed in 3:
+		Game.settings.speed = speed
+		var a := ActorSprite.new()
+		a.setup("man", Vector2i(1, 1), "dr")
+		a.walk([Vector2i(2, 1)] as Array[Vector2i])
+		a.step_frame()
+		eq(a.frame(), 1, "stepping at speed %d" % speed)
+		while a.walking():
+			a.step_frame()
+		eq(a.frame(), 0, "standing")
+		a.free()
+
+# A real left click on an opaque pixel of a prop piece, `from` its top left.
+func _click_art(v: SceneView, rect: Rect2, anchor: Vector2i, cell: Vector2i) -> void:
+	var image := SceneView.PROPS.get_image()
+	var top_left := Vector2(Iso.to_px(cell) - anchor)
+	var middle := Vector2i(rect.size) / 2
+	var at := middle
+	while image.get_pixelv(Vector2i(rect.position) + at).a == 0:
+		at.y += 1
+	v.scroll = Vector2i(top_left) + at - SceneView.VIEW / 2
+	v._place_world()
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	event.position = FrameUi.WINDOW.position + top_left + Vector2(at) - Vector2(v.scroll)
+	Engine.get_main_loop().root.push_input(event, true)
+
+func test_clicking_door_art_goes_through_the_door():
+	var sheet: Dictionary = SceneView._prop_sheet()
+	for case in [["gate", Vector2i(13, 0), "world"], ["shop_front", Vector2i(17, 14), "hanseong_shop"]]:
+		for part: Dictionary in sheet[case[0]].parts:
+			Game.new_game_state_only()
+			var v: SceneView = load("res://view/scene.tscn").instantiate()
+			v.no_scene_change = true
+			Engine.get_main_loop().root.add_child(v)
+			v.load_scene("hanseong_town")
+			while v.busy():
+				await Engine.get_main_loop().physics_frame
+			if part.rect[2] > 8:  # the shop's back corner is a sliver
+				_click_art(v, SceneView._rect(part.rect), SceneView._cell(part.anchor),
+						case[1] + SceneView._cell(part.cell))
+				var frames := 0
+				while v.last_goto == "" and frames < 600:
+					await Engine.get_main_loop().physics_frame
+					frames += 1
+				eq(v.last_goto, case[2], "%s %s" % [case[0], part.cell])
+			v.queue_free()

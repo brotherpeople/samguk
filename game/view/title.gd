@@ -31,7 +31,7 @@ func _menu() -> void:
 				get_tree().quit()
 				return
 
-# An empty or broken slot does nothing: the slots stay up.
+# An empty or broken slot only sounds: the slots stay up.
 func _load() -> bool:
 	while true:
 		list.open(Game.slot_lines(), SLOTS_AT)
@@ -40,6 +40,7 @@ func _load() -> bool:
 			return false
 		if Game.load_slot(slot):
 			return true
+		fx.sound("blocked")
 	return false
 
 func _draw() -> void:
