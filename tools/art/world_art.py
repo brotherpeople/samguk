@@ -40,6 +40,7 @@ def _han():
                  [(126.42, 37.53), (126.54, 37.52), (126.52, 37.44), (126.42, 37.44)],  # 영종
                  [(126.31, 36.6), (126.38, 36.6), (126.43, 36.42), (126.36, 36.4)],  # 안면
                  [(126.08, 37.26), (126.15, 37.26), (126.15, 37.2), (126.08, 37.2)]],  # 덕적
+        island_owner="baekje",
         rivers=[  # (폭, 경위도 점들). 하구가 앞이다
             (4, [(126.45, 37.85), (126.42, 38.02), (126.5, 38.2), (126.62, 38.34), (126.68, 38.55), (126.78, 38.75)]),  # 예성강
             (5, [(126.62, 37.76), (126.74, 37.86), (126.85, 37.97), (127.0, 38.02), (127.12, 38.12), (127.18, 38.3), (127.3, 38.45), (127.32, 38.75)]),  # 임진강
@@ -78,6 +79,7 @@ def _southeast():
         bounds=[128.0, 35.0, 129.6, 36.4], coast=coast,
         islands=[[(128.6, 34.98), (128.68, 35.05), (128.74, 35.0), (128.74, 34.85), (128.6, 34.85)],  # 거제
                  [(128.79, 35.05), (128.85, 35.05), (128.84, 35.01), (128.8, 35.01)]],  # 가덕
+        island_owner="gaya",  # 거제 소속은 [학설이 갈림]
         rivers=[
             (6, [(128.95, 35.06), (128.97, 35.22), (128.88, 35.38), (128.7, 35.37), (128.52, 35.4), (128.38, 35.55), (128.37, 35.75), (128.42, 35.92), (128.34, 36.12), (128.28, 36.3), (128.25, 36.5)]),  # 낙동강
             (4, [(128.52, 35.4), (128.3, 35.33), (128.16, 35.2), (127.9, 35.16)]),  # 남강
@@ -200,14 +202,16 @@ def dashes(p, land, q):
 
 
 def label(im, text, at):
-    """나라 이름: 16px 글자, 검은 테두리. at은 글자의 가운데다. 안티앨리어싱을 끈다"""
+    """나라 이름: 16px 글자에 검은 테두리를 두르고 2배로 키운다. at은 글자의 가운데다. 안티앨리어싱을 끈다"""
     font = ImageFont.truetype(str(FONT), 16)
-    x, y = at[0] - int(font.getlength(text)) // 2, at[1] - 8
-    d = ImageDraw.Draw(im); d.fontmode = "1"
+    small = Image.new("RGBA", (int(font.getlength(text)) + 2, 18))
+    d = ImageDraw.Draw(small); d.fontmode = "1"
     for a in (-1, 0, 1):
         for b in (-1, 0, 1):
-            d.text((x + a, y + b), text, font=font, fill=MIX["K"] + (255,))
-    d.text((x, y), text, font=font, fill=MIX["w"] + (255,))
+            d.text((1 + a, 1 + b), text, font=font, fill=MIX["K"] + (255,))
+    d.text((1, 1), text, font=font, fill=MIX["w"] + (255,))
+    big = small.resize((small.width * 2, small.height * 2), Image.Resampling.NEAREST)
+    im.alpha_composite(big, (at[0] - big.width // 2, at[1] - big.height // 2))
 
 
 def world(name, dark=False):
@@ -255,7 +259,11 @@ def world(name, dark=False):
     near = edge.filter(ImageFilter.MaxFilter(7))
     for t in info["territories"]:
         area = Image.new("1", (W, H))
-        ImageDraw.Draw(area).polygon([tuple(q) for q in t["polygon"]], fill=1)
+        ad = ImageDraw.Draw(area)
+        ad.polygon([tuple(q) for q in t["polygon"]], fill=1)
+        if t["nation"] == m["island_owner"]:  # 섬은 territories에 넣지 않고 칠만 한다(이름이 두 번 찍히지 않게)
+            for ring in m["islands"]:
+                ad.polygon(px(name, ring + ring[:1]), fill=1)
         color = MIX[NATIONS[t["nation"]][1]] + (255,)
         for y in range(H):
             for x in range(W):

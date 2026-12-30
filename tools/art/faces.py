@@ -192,7 +192,7 @@ def beard(im, kind, hair):
         for y in range(44, 55):
             for x in range(24, 46):
                 q = im.getpixel((x, y))
-                if q[:3] in (MIX["s"], MIX["b"]) and (x * 7919 + y * 104729) % 11 < 3 and (y > 47 or x < 30): im.putpixel((x, y), MIX["H"] + (255,))
+                if q[:3] in (MIX["s"], MIX["b"]) and x % 2 == 0 and (x + y) % 4 == 0 and (y > 47 or x < 30): im.putpixel((x, y), MIX["H"] + (255,))
         paint(im, ["......................", ".........bBBBBb........"], 23, 45)
     elif kind == "mustache":
         paint(im, ["........BKKKKKKB.......", ".......K.bBBBBb.K......", "..........bbbb........."], 23, 45)
@@ -349,8 +349,8 @@ FACE_LOOKS = {
     "gogugwon": dict(robe="rRR", jaw="broad", eyes="heavy", nose="big", head="white_crown", beard="full", collar=("whh", "KKK"), wrinkle=True),
     "goguryeo_soldier": dict(robe="rRR", armor="rRK", jaw="narrow", eyes="stern", nose="long", mouth="grim", head="feather", ey=1),
     "myeongrimu": dict(robe="rRR", armor="hHK", cape="rRR", cape_dk="RRK", jaw="square", eyes="stern", nose="big", mouth="grim", head="helm", plume="rrR", beard="mustache", wide=True, scar=True),
-    "jinjeong": dict(robe=PURPLE, jaw="round", eyes="smile", nose="round", mouth="smile", head="silver", beard="thin", collar=("whh", "RRN"), wide=True, cheek="ruddy"),
-    "refugee_m": dict(robe="sbB", jaw="narrow", eyes="worried", nose="long", mouth="grim", head="band", band="H", messy=True, beard="mustache", wrinkle=True, cheek="gaunt", ey=1, patch="H", bundle="hHB", collar=("hHH", "bBB")),
+    "jinjeong": dict(robe=PURPLE, jaw="round", eyes="smile", nose="round", mouth="smile", head="silver", beard="thin", collar=("whh", "RRN"), wide=True),
+    "refugee_m": dict(robe="sbB", jaw="narrow", eyes="worried", nose="long", mouth="grim", head="band", band="H", messy=True, beard="stubble", wrinkle=True, cheek="gaunt", ey=1, patch="H", bundle="hHB", collar=("hHH", "bBB")),
     "refugee_f": dict(robe="hHB", jaw="lady", eyes="worried", nose="tiny", mouth="small", head="kerchief", cheek="gaunt", build="slim", ey=1, patch="b", bundle="sbB", collar=("hhH", "BBK")),
 }
 

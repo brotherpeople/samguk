@@ -158,13 +158,14 @@ MARKER = ["KKKKKKKKK", "KyyyyyyyK", ".KyyyyyK.", "..KyyyK..", "...KyK...", "....
 
 
 def tail():
-    """창 테두리에서 아래로 뻗는 꼬리 16×10. 위 두 줄은 테두리의 바깥 선을 덮어 띠와 이어지고, 아래 8줄이 삼각형"""
+    """창 테두리에서 아래로 뻗는 꼬리 16×10. 위 두 줄은 테두리의 바깥 선을 덮고, 아래 8줄이 삼각형.
+    검은 선, 금선, 창 바탕색으로 칠해 창이 조형 쪽으로 뻗은 것처럼 보인다"""
     im = Image.new("RGBA", (16, 10))
     for y in range(10):
         inset = max(y - 2, 0)
         for x in range(inset, 16 - inset):
             edge = x - inset if x < 8 else 15 - inset - x
-            im.putpixel((x, y), MIX["K" if edge == 0 else "b" if edge == 1 else "B"] + (255,))
+            im.putpixel((x, y), MIX["K" if edge == 0 else "y" if edge == 1 else "N"] + (255,))
     return im
 
 
