@@ -81,7 +81,7 @@
   {"kind": "banner", "cell": [10, 5]},
   {"kind": "banner", "cell": [13, 2]},
   {"kind": "tree", "cell": [16, 10]},
-  {"kind": "tree", "cell": [18, 12]},
+  {"kind": "tree", "cell": [18, 14]},
   {"kind": "tree", "cell": [3, 14]},
   {"kind": "tree", "cell": [12, 14]},
   {"kind": "tree", "cell": [17, 1]}

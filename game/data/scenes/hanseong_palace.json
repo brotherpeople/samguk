@@ -60,7 +60,7 @@
  ],
  "script": [
   {"cmd": "walk", "who": "geungusu", "to": [6, 6]},
-  {"cmd": "say", "who": "geunchogo", "to": "geungusu", "text": "태자, 숨이 차구나. 무슨 일이냐."},
+  {"cmd": "say", "who": "geunchogo", "to": "geungusu", "text": "태자, 숨이 찬 모양이구나. 무슨 일이냐."},
   {"cmd": "say", "who": "geungusu", "to": "geunchogo", "text": "대왕, 북쪽에서 급한 소식입니다. 고구려 왕이 군사 2만을 이끌고 치양에 진을 쳤습니다. 둘레의 민가를 털고 있다 합니다."},
   {"cmd": "say", "who": "geunchogo", "to": "makgohae", "text": "장군은 어찌 보는가."},
   {"cmd": "say", "who": "makgohae", "to": "geunchogo", "text": "먼 길을 온 군사는 지쳐 있습니다. 저들이 뿌리를 내리기 전에 치셔야 합니다."},

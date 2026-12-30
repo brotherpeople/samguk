@@ -81,7 +81,7 @@
   {"kind": "banner", "cell": [10, 5]},
   {"kind": "banner", "cell": [13, 2]},
   {"kind": "tree", "cell": [16, 10]},
-  {"kind": "tree", "cell": [18, 12]},
+  {"kind": "tree", "cell": [18, 14]},
   {"kind": "tree", "cell": [3, 14]},
   {"kind": "tree", "cell": [12, 14]},
   {"kind": "tree", "cell": [17, 1]}
@@ -97,8 +97,8 @@
   {"id": "soldier_b", "sprite": "soldier", "face": "man", "name": "병사", "cell": [3, 5], "facing": "dr", "still": true}
  ],
  "script": [
-  {"cmd": "say", "who": "geungusu", "to": "geunchogo", "text": "대왕, 고구려 군사가 북쪽으로 달아났습니다. 사로잡은 자만 오천이 넘습니다."},
-  {"cmd": "say", "who": "geunchogo", "to": "geungusu", "text": "잘 싸웠다. 오늘은 군사들을 쉬게 하라."},
+  {"cmd": "say", "who": "geungusu", "to": "geunchogo", "text": "대왕, 고구려 군사가 북쪽으로 달아났습니다. 벤 적의 머리만 오천이 넘습니다."},
+  {"cmd": "say", "who": "geunchogo", "to": "geungusu", "text": "잘 싸웠다. 거둔 것은 장수와 군사들에게 고루 나누어 주고, 오늘은 쉬게 하라."},
   {"cmd": "say", "who": "makgohae", "to": "geunchogo", "text": "쫓을지 말지는 날이 밝은 뒤에 정하셔도 늦지 않습니다."},
   {"cmd": "say", "who": "goheung", "to": "geunchogo", "text": "오늘 일은 빠짐없이 적어 두겠습니다. 이긴 날일수록 적을 것이 많습니다."},
   {"cmd": "goto", "scene": "ending"}

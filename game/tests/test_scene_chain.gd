@@ -153,9 +153,12 @@ func test_palace_opens_the_way():
 	v.no_scene_change = true
 	Engine.get_main_loop().root.add_child(v)
 	v.load_scene("hanseong_palace")
-	while v.last_goto == "":
+	var frames := 0
+	while v.last_goto == "" and frames < 1000:
 		v.dialog.next()
 		await Engine.get_main_loop().physics_frame
+		frames += 1
+	eq(v.last_goto, "hanseong_town")
 	eq(Game.state.open_cities, ["hanseong", "chiyang"] as Array[String])
 	v.queue_free()
 
@@ -188,6 +191,16 @@ func test_narration_scene_fades_in_on_its_picture():
 		await Engine.get_main_loop().physics_frame
 	ok(v.dialog.waiting(), "then the words")
 	v.queue_free()
+
+# Each credit stays whole on one page.
+func test_credits_are_not_split_across_pages():
+	var credit: String = _scene("ending").script.filter(
+			func(c): return c.cmd == "narrate" and "SIL" in c.text)[0].text
+	var pages := DialogLayout.pages(credit)
+	for paragraph in credit.split("\n"):
+		ok(pages.any(func(p): return p.replace("\n", " ") == paragraph or paragraph in p.replace("\n", " ")),
+				"whole on a page: " + paragraph)
+	eq(pages.size(), 2)
 
 func test_ending_narrates_on_black():
 	var box := DialogBox.new()
@@ -265,17 +278,21 @@ func test_town_ways_out():
 	for case in [[Vector2i(17, 16), "hanseong_shop"], [Vector2i(13, 1), "world"]]:
 		var v := _town_view("hanseong_town")
 		v.click_cell(case[0])
-		await v.arrived
-		for i in 40:
+		var frames := 0
+		while v.last_goto == "" and frames < 400:
 			await Engine.get_main_loop().physics_frame
+			frames += 1
 		eq(v.last_goto, case[1])
 		v.queue_free()
 
 func test_shop_merchant_sells():
 	var v := _town_view("hanseong_shop")
 	v.click_cell(v.actor("merchant").cell)
-	while not v.shop.item_list_open():
+	var frames := 0
+	while not v.shop.item_list_open() and frames < 400:
 		v.dialog.next()
 		await Engine.get_main_loop().physics_frame
+		frames += 1
+	ok(v.shop.item_list_open(), "the goods are up")
 	ok(v.busy())
 	v.queue_free()
