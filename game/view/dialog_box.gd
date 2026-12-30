@@ -16,8 +16,10 @@ const BODY_AT := Vector2(80, 28)
 const NARRATION_AT := Vector2(48, 18)  # no face or name: the words are centred
 const LINE := 20
 const CHARS_PER_FRAME := 2
+const HOLD_FRAMES := 20  # a right button down longer than this is a hold, not a click
 
 var fast := false  # the right button is held: a page a frame
+var _held := -1  # frames the right button has been down; -1 while up
 var at := Vector2(FrameUi.WINDOW.position.x, BOTTOM_Y)  # top left of the window
 
 var _face := ""
@@ -106,7 +108,15 @@ func _start(text: String, y: int) -> Signal:
 		finished.emit.call_deferred()  # nothing to pass, once the caller is waiting
 	return finished
 
+# Forgets a held right button, when something else will get its release.
+func release_right() -> void:
+	_held = -1
+	fast = false
+
 func _physics_process(_delta: float) -> void:
+	if _held >= 0:
+		_held += 1
+		fast = _held > HOLD_FRAMES
 	if fast:
 		next()
 		next()
@@ -120,7 +130,10 @@ func _input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton:
 		return
 	if event.button_index == MOUSE_BUTTON_RIGHT:
-		fast = event.pressed
+		if event.pressed:
+			_held = 0
+		else:
+			release_right()
 	if not _open:
 		return
 	get_viewport().set_input_as_handled()

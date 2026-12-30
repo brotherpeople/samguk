@@ -85,7 +85,9 @@ func test_held_right_button_does_not_skip_the_next_words():
 	Engine.get_main_loop().root.add_child(s)
 	s.run("hanseong", "merchant")
 	_click(s.dialog, true)
+	await _frames(5)  # not yet a hold when the list comes up
 	s.skip_talk()
+	await _frames(DialogBox.HOLD_FRAMES + 2)
 	ok(not s.dialog.fast)
 	s.queue_free()
 

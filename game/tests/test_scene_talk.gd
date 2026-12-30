@@ -97,12 +97,30 @@ func test_right_button_held_passes_a_page_a_frame():
 	Engine.get_main_loop().root.add_child(box)
 	var done := []
 	box.say("man", "주민", "한 줄\n".repeat(9), false).connect(func(): done.append(true))  # 3 pages
+	await _frames(1)
 	_click(box, MOUSE_BUTTON_RIGHT, true)
-	ok(box.fast)
+	await _frames(DialogBox.HOLD_FRAMES)
+	ok(not box.fast, "a plain click is not yet a hold")
+	eq(done.size(), 0)
 	await _frames(6)
+	ok(box.fast)
 	eq(done.size(), 1)
 	_click(box, MOUSE_BUTTON_RIGHT, false)
 	ok(not box.fast)
+	box.queue_free()
+
+func test_short_right_click_skips_nothing():
+	var box := DialogBox.new()
+	Engine.get_main_loop().root.add_child(box)
+	var passed := []
+	box.advanced.connect(func(): passed.append(true))
+	box.say("man", "주민", "한 줄\n".repeat(9), false)
+	_click(box, MOUSE_BUTTON_RIGHT, true)
+	await _frames(6)
+	_click(box, MOUSE_BUTTON_RIGHT, false)
+	await _frames(DialogBox.HOLD_FRAMES)
+	eq(passed.size(), 0)
+	ok(box.waiting())
 	box.queue_free()
 
 func test_narration_keeps_the_picture_until_cleared():

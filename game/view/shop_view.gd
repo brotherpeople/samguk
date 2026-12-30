@@ -98,7 +98,7 @@ func _decline(text: String) -> void:
 
 func _pick(lines: Array[String]) -> int:
 	# The list takes the button's release, which the box would otherwise wait for.
-	dialog.fast = false
+	dialog.release_right()
 	list.open(lines, Vector2i(0, TOP))
 	list.open(lines, Vector2i(RIGHT - int(list.box().size.x), TOP))  # its width is known once open
 	return await list.chosen
