@@ -39,7 +39,7 @@ func to_dict() -> Dictionary:
 		"city": city, "open_cities": open_cities.duplicate(), "chapter": chapter, "place": place,
 	}
 
-# null if a key is missing or a value has the wrong type. Numbers may be floats, as parsed from JSON.
+# null if a key is missing, a value has the wrong type or a city is not on the map. Numbers may be floats, as parsed from JSON.
 static func from_dict(d: Dictionary) -> GameState:
 	if not d.has_all(KEYS) or not _valid(d):
 		return null
@@ -67,4 +67,7 @@ static func _valid(d: Dictionary) -> bool:
 	for key in ["scene", "city", "chapter", "place"]:
 		if not d[key] is String:
 			return false
+	var cities: Dictionary = SaveStore.read_json("res://data/world.json").cities
+	if not (cities.has(d.city) and d.open_cities.all(func(id): return cities.has(id))):
+		return false
 	return d.equip.values().all(func(x): return x is String) and d.bag.values().all(SaveStore.is_strings)

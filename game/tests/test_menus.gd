@@ -71,7 +71,15 @@ func test_load_empty_slot_does_nothing():
 	var g := _game()
 	g.store = SaveStore.new(DIR)
 	DirAccess.remove_absolute(DIR + "save_1.json")
-	ok(not g.load_slot(1))
+	ok(not g.read_slot(1))
+
+func test_a_city_that_is_not_on_the_map_is_refused():
+	var good: Dictionary = GameState.new_game(_game().items).to_dict()
+	ok(GameState.from_dict(good) != null)
+	for bad: Array in [["city", "atlantis"], ["open_cities", ["hanseong", "atlantis"]]]:
+		var d: Dictionary = good.duplicate(true)
+		d[bad[0]] = bad[1]
+		eq(GameState.from_dict(d), null, str(bad))
 
 func test_load_broken_slot_does_nothing():
 	var g := _game()
@@ -90,7 +98,7 @@ func test_load_broken_slot_does_nothing():
 		broken.append({"state": d, "battle": {}})
 	for data: Dictionary in broken:
 		_write(1, data)
-		ok(not g.load_slot(1), str(data))
+		ok(not g.read_slot(1), str(data))
 	ok(g.state == before, "state untouched")
 	eq(g.battle_dict, {})
 
@@ -183,4 +191,115 @@ func test_screens_play_the_menu_sounds():
 		var menu: FuncMenu = v.get("func_menu" if path == "battle" else "_func")
 		var fx: Fx = v.get("fx" if path == "battle" else "_fx")
 		ok(menu.sound.is_connected(fx.sound), path)
+		ok(menu.fx == fx, path + " goes dark before the menu leaves")
 		v.queue_free()
+
+# A folder that does not exist: nothing can be written there.
+const NOWHERE := "user://test_tmp/no_such_dir/"
+
+func _frames(n: int) -> void:
+	for i in n:
+		await Engine.get_main_loop().physics_frame
+
+func _world() -> WorldView:
+	var v: WorldView = load("res://view/world.tscn").instantiate()
+	v.no_scene_change = true
+	Engine.get_main_loop().root.add_child(v)
+	return v
+
+func test_a_save_that_cannot_be_written_is_refused_and_the_screen_stays_usable():
+	var g := _game()
+	g.store = SaveStore.new(NOWHERE)
+	ok(not g.save(0, {}))
+	var v := _world()
+	var sounds := []
+	v._func.sound.connect(func(key): sounds.append(key))
+	v._on_icon("func")
+	v._func.list.click_line(2)  # save
+	v._func.list.click_line(0)
+	eq(sounds, ["blocked"])
+	eq(v._func.list.lines.size(), 3, "still on the slots")
+	v._func.list.right_click()
+	eq(v._func.list.lines.size(), 5, "back to the menu")
+	v._func.list.right_click()
+	ok(not v.busy())
+	v.queue_free()
+
+func test_settings_that_cannot_be_written_only_sound():
+	var g := _game()
+	g.settings_path = NOWHERE + "settings.json"
+	ok(not g.set_speed(2))
+	ok(not g.toggle_sfx())
+	var v := _world()
+	var sounds := []
+	v._func.sound.connect(func(key): sounds.append(key))
+	v._on_icon("func")
+	v._func.list.click_line(1)  # sound on or off
+	eq(sounds, ["blocked"])
+	v._func.list.click_line(0)  # speed
+	v._func.list.click_line(0)
+	eq(sounds, ["blocked", "blocked"])
+	v._func.list.right_click()
+	ok(not v.busy())
+	v.queue_free()
+
+# A slot of each kind goes to its own screen, after the screen went dark and with input locked.
+func test_menu_load_goes_dark_and_then_to_the_saved_screen():
+	var g := _game()
+	var battle := BattleState.load_battle(FileAccess.get_file_as_string("res://data/maps/chiyang.txt"),
+		FileAccess.get_file_as_string("res://data/maps/chiyang.json"), RulesData.load_default(), 5)
+	for case in [["hanseong_town", {}, "res://view/scene.tscn"], [g.WORLD, {}, "res://view/world.tscn"],
+			["chiyang_camp", {"map": "chiyang", "win": "chiyang_after", "state": battle.to_dict()},
+					"res://view/battle.tscn"]]:
+		g.new_game_state_only()
+		g.state.scene = case[0]
+		g.state.player_cell = Vector2i(5, 5)
+		g.save(0, case[1])
+		g.new_game_state_only()
+		g.last_change = ""
+		var v := _world()
+		v._on_icon("func")
+		v._func.list.click_line(3)  # load
+		v._func.list.click_line(0)
+		eq(g.last_change, "", "not before it is dark: " + case[0])
+		ok(v.busy())
+		await _frames(40)
+		eq(g.last_change, case[2])
+		eq(v._fx.level, Fx.LEVELS.size() - 1)
+		ok(v.busy(), "stays locked")
+		eq(g.state.scene, case[0])
+		if case[0] == "hanseong_town":
+			eq(g.state.player_cell, Vector2i(5, 5))
+		if not case[1].is_empty():
+			eq(g.pending_win, "chiyang_after")
+		v.free()
+
+func test_menu_quit_goes_dark_first():
+	var g := _game()
+	var v := _world()
+	v._on_icon("func")
+	v._func.list.click_line(4)  # quit
+	eq(g.last_change, "")
+	ok(v.busy())
+	await _frames(40)
+	eq(g.last_change, "res://view/title.tscn")
+	eq(v._fx.level, Fx.LEVELS.size() - 1)
+	v.queue_free()
+
+func test_title_goes_dark_before_a_new_game_or_a_load():
+	var g := _game()
+	g.state.scene = g.WORLD
+	g.save(0, {})
+	for case in [[0, "res://view/scene.tscn"], [1, "res://view/world.tscn"]]:
+		g.last_change = ""
+		var title: Node2D = load("res://view/title.tscn").instantiate()
+		Engine.get_main_loop().root.add_child(title)
+		await _frames(40)
+		title.list.click_line(case[0])
+		if case[0] == 1:
+			title.list.click_line(0)
+		eq(g.last_change, "", "not before it is dark")
+		await _frames(40)
+		eq(g.last_change, case[1])
+		eq(title.fx.level, Fx.LEVELS.size() - 1)
+		title.free()

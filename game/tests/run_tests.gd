@@ -21,6 +21,8 @@ func _isolate_game() -> void:
 	game.settings_path = TEST_DIR + "settings.json"
 	game.settings = Settings.new()
 	game.new_game_state_only()
+	game.no_scene_change = true  # the runner stays put; last_change records
+	game.last_change = ""
 	for slot in 3:
 		DirAccess.remove_absolute(TEST_DIR + "save_%d.json" % slot)
 

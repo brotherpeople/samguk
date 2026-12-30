@@ -54,6 +54,7 @@ var _following := false
 var _talking := false  # a script or a conversation holds the scene
 var _lines_said := {}  # ActorSprite -> how many of its lines were heard
 var _push_wait := 0
+var _props_image: Image  # of PROPS, taken at the first click that needs it
 
 var _tiles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/tiles.json"))
 
@@ -72,6 +73,7 @@ func _init() -> void:
 	shop.bought.connect(_show_info)
 	dialog.advanced.connect(_fx.sound.bind("accept"))
 	_func.sound.connect(_fx.sound)
+	_func.fx = _fx
 	_frame.icon_pressed.connect(_on_icon)
 
 func _ready() -> void:
@@ -523,14 +525,15 @@ func cell_at(pos: Vector2) -> Vector2i:
 
 # Whether a scene pixel is on an opaque pixel of a prop of this kind.
 func _on_prop(kind: String, at: Vector2) -> bool:
-	var image := PROPS.get_image()
+	if _props_image == null:
+		_props_image = PROPS.get_image()
 	for node in _world.get_children():
 		var piece := node as Sprite2D
 		if piece == null or piece.get_meta("kind") != kind:
 			continue
 		var local := Vector2i((at - piece.position - piece.offset).floor())
 		if Rect2i(Vector2i.ZERO, Vector2i(piece.region_rect.size)).has_point(local) \
-				and image.get_pixelv(Vector2i(piece.region_rect.position) + local).a > 0:
+				and _props_image.get_pixelv(Vector2i(piece.region_rect.position) + local).a > 0:
 			return true
 	return false
 

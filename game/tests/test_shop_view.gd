@@ -164,8 +164,14 @@ func test_real_clicks_reach_the_officers_under_the_question():
 	_press(_line(s, 2))
 	eq(Game.state.bag["makgohae"], ["yakcho"] as Array[String])
 	_press(_line(s, 0))
-	_press(_line(s, 0), MOUSE_BUTTON_RIGHT)
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_RIGHT
+	down.position = _line(s, 0)
+	down.pressed = true
+	Engine.get_main_loop().root.push_input(down, true)  # and held
 	ok(s.item_list_open(), "right click goes back")
+	await _frames(DialogBox.HOLD_FRAMES + 2)
+	eq(s.dialog._held, -1, "the list took the button")
 	ok(not s.dialog.fast)
 	s.queue_free()
 

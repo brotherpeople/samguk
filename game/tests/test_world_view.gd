@@ -104,3 +104,24 @@ func test_as_the_current_scene_it_fades_in_locked():
 	ok(not v.busy())
 	eq(v._fx.level, 0)
 	v.queue_free()
+
+func test_back_in_hanseong_he_stands_at_the_gate():
+	var v := _view()
+	v.no_scene_change = false  # Game records instead
+	v.click_city("hanseong")
+	await v.arrived
+	eq(Game.state.scene, "hanseong_town")
+	var at := Game.state.player_cell
+	eq(at, Vector2i(13, 2))
+	var town := SceneView.read_scene("hanseong_town")
+	ok(SceneView.grid_for(town).walkable(at), "a cell he can stand on")
+	ok(town.exits.any(func(e): return SceneView._cell(e.cell) == at + Vector2i.UP), "before the gate")
+	ok(town.actors.all(func(a): return SceneView._cell(a.cell) != at), "and nobody is there")
+	v.queue_free()
+
+func test_a_city_that_is_not_on_the_map_falls_back_to_hanseong():
+	Game.state.city = "atlantis"
+	var v := _view()
+	eq(Game.state.city, "hanseong")
+	eq(v.hero_at, Vector2i(249, 457))
+	v.queue_free()

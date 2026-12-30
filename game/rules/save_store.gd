@@ -8,8 +8,10 @@ var _dir: String
 func _init(dir: String) -> void:
 	_dir = dir
 
-func write(slot: int, data: Dictionary) -> void:
-	FileAccess.open(_path(slot), FileAccess.WRITE).store_string(JSON.stringify(data))
+# False if the file could not be written.
+func write(slot: int, data: Dictionary) -> bool:
+	var file := FileAccess.open(_path(slot), FileAccess.WRITE)
+	return file != null and file.store_string(JSON.stringify(data))
 
 # {} for an empty or broken slot.
 func read(slot: int) -> Dictionary:

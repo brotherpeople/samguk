@@ -60,6 +60,7 @@ func _ready() -> void:
 	add_child(notice)
 	add_child(func_menu)
 	func_menu.sound.connect(fx.sound)
+	func_menu.fx = fx
 	fx.setup(battle, map_view, cursor, hud, sprites, notice)
 	hud.menu_accepted.connect(fx.sound.bind("accept"))
 	cursor.accepted.connect(_on_accept)

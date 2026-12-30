@@ -4,8 +4,10 @@ extends RefCounted
 var speed := 1  # walk speed: 0 slow, 1 normal, 2 fast
 var sfx := true
 
-func save(path: String) -> void:
-	FileAccess.open(path, FileAccess.WRITE).store_string(JSON.stringify({"speed": speed, "sfx": sfx}))
+# False if the file could not be written.
+func save(path: String) -> bool:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	return file != null and file.store_string(JSON.stringify({"speed": speed, "sfx": sfx}))
 
 # Defaults for whatever a missing or broken file does not give.
 static func load_from(path: String) -> Settings:

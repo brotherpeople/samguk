@@ -12,6 +12,8 @@ var settings_path := SETTINGS_PATH  # tests point it, and store, elsewhere
 var items: Dictionary
 var battle_dict := {}  # a loaded battle for the battle screen to restore; {} if none
 var pending_win := ""  # the scene after the battle is won
+var no_scene_change := false  # tests: only record where the game would go
+var last_change := ""
 
 func _init() -> void:
 	items = JSON.parse_string(FileAccess.get_file_as_string("res://data/items.json"))
@@ -46,9 +48,9 @@ func goto_title() -> void:
 	_change("res://view/title.tscn")
 
 # battle is {} in a story scene, or {map, win, state} in a battle.
-func save(slot: int, battle: Dictionary) -> void:
+func save(slot: int, battle: Dictionary) -> bool:
 	var time := Time.get_datetime_string_from_system(false, true).left(16)  # to the minute
-	store.write(slot, {"meta": {"chapter": state.chapter, "place": state.place, "time": time},
+	return store.write(slot, {"meta": {"chapter": state.chapter, "place": state.place, "time": time},
 			"state": state.to_dict(), "battle": battle})
 
 # Takes a slot's state without changing the scene. False, changing nothing, for an empty or
@@ -70,16 +72,14 @@ func read_slot(slot: int) -> bool:
 	battle_dict = battle
 	return true
 
-func load_slot(slot: int) -> bool:
-	if not read_slot(slot):
-		return false
+# Goes to where the slot just read was saved.
+func goto_saved() -> void:
 	if not battle_dict.is_empty():
 		goto_battle(battle_dict.map, battle_dict.win)
 	elif state.scene == WORLD:
 		goto_world()
 	else:
 		goto_scene(state.scene, state.player_cell)
-	return true
 
 func slot_lines() -> Array[String]:
 	var lines: Array[String] = []
@@ -94,13 +94,16 @@ func move_px() -> int:
 func iso_step() -> Vector2i:
 	return Iso.step_px(settings.speed)
 
-func set_speed(i: int) -> void:
+# Both hold for this run even when they return false: the file was not written.
+func set_speed(i: int) -> bool:
 	settings.speed = i
-	settings.save(settings_path)
+	return settings.save(settings_path)
 
-func toggle_sfx() -> void:
+func toggle_sfx() -> bool:
 	settings.sfx = not settings.sfx
-	settings.save(settings_path)
+	return settings.save(settings_path)
 
 func _change(path: String) -> void:
-	get_tree().change_scene_to_file(path)
+	last_change = path
+	if not no_scene_change:
+		get_tree().change_scene_to_file(path)

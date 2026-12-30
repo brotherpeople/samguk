@@ -22,6 +22,7 @@ func _menu() -> void:
 		list.open(["새로 시작", "불러오기", "게임 종료"] as Array[String], MENU_AT)
 		match await list.chosen:
 			0:
+				await _go_dark()
 				Game.new_game()
 				return
 			1:
@@ -38,10 +39,15 @@ func _load() -> bool:
 		var slot: int = await list.chosen
 		if slot < 0:
 			return false
-		if Game.load_slot(slot):
+		if Game.read_slot(slot):
+			await _go_dark()
+			Game.goto_saved()
 			return true
 		fx.sound("blocked")
 	return false
+
+func _go_dark() -> Signal:
+	return fx.fade(Fx.LEVELS.size() - 1, true)
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 640, 400), Hud.DARK_RED)

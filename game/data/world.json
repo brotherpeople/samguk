@@ -1,7 +1,7 @@
 {
   "size": [576, 768],
   "cities": {
-    "hanseong": {"name": "한성", "pos": [249, 457], "scene": "hanseong_town"},
+    "hanseong": {"name": "한성", "pos": [249, 457], "scene": "hanseong_town", "at": [13, 2]},
     "chiyang": {"name": "치양", "pos": [186, 415], "scene": "chiyang_camp"},
     "sugok": {"name": "수곡성", "pos": [202, 369], "scene": ""},
     "pyeongyang": {"name": "평양", "pos": [140, 321], "scene": ""},

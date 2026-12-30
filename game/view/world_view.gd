@@ -61,11 +61,14 @@ func _init() -> void:
 	add_child(_officers)
 	add_child(_func)
 	_func.sound.connect(_fx.sound)
+	_func.fx = _fx
 	add_child(_fx)
 	_fx.setup_screen()
 	_frame.icon_pressed.connect(_on_icon)
 
 func _ready() -> void:
+	if not map.cities.has(Game.state.city):
+		Game.state.city = "hanseong"
 	_put_hero(Vector2i(_point(map.cities[Game.state.city].pos)))
 	scroll = _clamp(hero_at - SceneView.VIEW / 2)
 	_place_map()
@@ -122,7 +125,8 @@ func _enter(id: String) -> void:
 	await _fx.fade(Fx.LEVELS.size() - 1, true)
 	last_goto = map.cities[id].scene
 	if not no_scene_change:
-		Game.goto_scene(last_goto)
+		var city: Dictionary = map.cities[id]  # "at": the cell by its gate, coming from the road
+		Game.goto_scene(last_goto, SceneView._cell(city.at) if city.has("at") else null)
 	arrived.emit(id)
 
 func _on_icon(which: String) -> void:
