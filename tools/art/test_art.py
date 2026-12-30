@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 import check_palette
@@ -20,13 +21,15 @@ def cell(sheet, row, col):
     return sheet.crop((col * 32, row * 32, col * 32 + 32, row * 32 + 32))
 
 
-STORY_PNGS = ["tiles", "props", "people", "faces", "world", "world_dark_", "cities", "cities_dim_", "story_ui", "art_chiyang",
-              "cut_1", "cut_2", "cut_3", "cut_4"]
+STORY_PNGS = ["tiles", "props", "people", "faces", "cities", "cities_dim_", "story_ui", "art_chiyang",
+              "cut_1", "cut_2", "cut_3", "cut_4",
+              "world_han", "world_han_dark_", "world_southeast", "world_southeast_dark_"]
+OLD_PNGS = {"world", "world_dark_"}  # 시제품 2의 지도. 도시 지도 화면이 새 지도로 옮기면 지운다
 
 
 def test_all_assets_in_palette():
-    assert len(list(ASSETS.rglob("*.png"))) == 7 + len(STORY_PNGS)
-    assert {p.stem for p in (ASSETS / "story").glob("*.png")} == set(STORY_PNGS)
+    assert len([p for p in ASSETS.rglob("*.png") if p.stem not in OLD_PNGS]) == 7 + len(STORY_PNGS)
+    assert {p.stem for p in (ASSETS / "story").glob("*.png")} - OLD_PNGS == set(STORY_PNGS)
     assert check_palette.check(ASSETS) == []
 
 
@@ -172,13 +175,26 @@ def test_no_stone_wall_or_late_folk_props():
     assert not {"stone_wall", "jangdokdae", "sotdae", "candle", "throne"} & set(story_json("props"))
 
 
-def test_world_dark_matches_size():
-    assert load("story/world.png").size == load("story/world_dark_.png").size == (576, 768)
+MAPS = ["han", "southeast"]
 
 
-def test_world_dark_is_world_at_0_7():
+def map_json(name):
+    return json.loads((ASSETS.parent / "data" / "world" / f"{name}.json").read_text("utf-8"))
+
+
+@pytest.mark.parametrize("name", MAPS)
+def test_world_map_size_and_bounds(name):
+    import world_art
+    data = map_json(name)
+    assert data["id"] == name
+    assert load(f"story/world_{name}.png").size == load(f"story/world_{name}_dark_.png").size == tuple(data["size"]) == (576, 512)
+    assert data["bounds"] == world_art.MAPS[name]["bounds"]
+
+
+@pytest.mark.parametrize("name", MAPS)
+def test_world_dark_is_world_at_0_7(name):
     table = {c + (255,): tuple(round(v * 0.7) for v in c) + (255,) for c in MIX.values()}
-    light, dark = load("story/world.png"), load("story/world_dark_.png")
+    light, dark = load(f"story/world_{name}.png"), load(f"story/world_{name}_dark_.png")
     assert list(dark.get_flattened_data()) == [table[p] for p in light.get_flattened_data()]
 
 
@@ -293,17 +309,19 @@ def test_illustration_fits():
     assert w <= 416 and h <= 224
 
 
-def test_goguryeo_territory_is_land_only():
+@pytest.mark.parametrize("name", MAPS)
+def test_territories_are_land_and_match_art(name):
     import world_art
     from PIL import ImageDraw
-    world = json.loads((ASSETS.parent / "data" / "world.json").read_text("utf-8"))
-    poly = next(t["polygon"] for t in world["territories"] if t["nation"] == "goguryeo")
-    area = Image.new("1", (576, 768))
-    ImageDraw.Draw(area).polygon([tuple(p) for p in poly], fill=1)
-    land = world_art.land_mask()
-    inside = [(x, y) for y in range(768) for x in range(576) if area.getpixel((x, y))]
-    sea = sum(1 for x, y in inside if not land.getpixel((x, y)))
-    assert sea <= len(inside) * 0.01
+    land = world_art.land_mask(name)
+    w, h = land.size
+    for t in map_json(name)["territories"]:
+        assert t["polygon"] == world_art.territory(name, t["nation"]), t["nation"]
+        area = Image.new("1", (w, h))
+        ImageDraw.Draw(area).polygon([tuple(p) for p in t["polygon"]], fill=1)
+        inside = [(x, y) for y in range(h) for x in range(w) if area.getpixel((x, y))]
+        sea = sum(1 for x, y in inside if not land.getpixel((x, y)))
+        assert inside and sea <= len(inside) * 0.01, (t["nation"], sea, len(inside))
 
 
 def test_mud_wall_is_low():
@@ -316,7 +334,7 @@ import hashlib, sys
 sys.path.insert(0, sys.argv[1])
 import export, iso_art, story_ui, world_art
 ims = [export.props_sheet()[0], iso_art.tile_sheet()[0], export.people_sheet()[0], export.faces_sheet()[0],
-       story_ui.sheet()[0], story_ui.chiyang_art(), world_art.world(False)]
+       story_ui.sheet()[0], story_ui.chiyang_art(), world_art.world("han"), world_art.world("southeast")]
 print(hashlib.sha256(b"".join(im.tobytes() for im in ims)).hexdigest())
 """
 
@@ -328,7 +346,7 @@ def test_story_art_is_deterministic_and_committed(tmp_path):
     runs = {subprocess.run([sys.executable, "-c", DIGEST, art], env=os.environ | {"PYTHONHASHSEED": seed},
                            capture_output=True, text=True, check=True).stdout for seed in ("1", "2")}
     assert len(runs) == 1
-    files = ["props", "tiles", "people", "faces", "story_ui", "art_chiyang", "world"]
+    files = ["props", "tiles", "people", "faces", "story_ui", "art_chiyang", "world_han", "world_southeast"]
     saved = hashlib.sha256(b"".join(load(f"story/{n}.png").tobytes() for n in files)).hexdigest()
     assert runs.pop().strip() == saved
 

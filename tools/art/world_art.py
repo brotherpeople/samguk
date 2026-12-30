@@ -1,61 +1,114 @@
-# 도시 이동 지도: 한반도 전체 576×768(경도 124.0→x 0, 1도에 80px / 위도 42.6→y 0, 1도에 90px. game/data/world.json과 같은 틀).
-# 해안선, 강, 산줄기는 경위도를 대략 손으로 적었고(모두 [대략]), 옛 전략 지도처럼 가로, 세로, 45도 선분으로만 꺾는다.
+# 도시 이동 지도: 구역별 두 장(han: 한강 일대, southeast: 경주와 울산). 도시, 영토 다각형, 이름 자리는 game/data/world/<id>.json에 있다.
+# 그림 좌표: x = (경도 - lon0) × 너비 / (lon1 - lon0), y = (lat1 - 위도) × 높이 / (lat1 - lat0). bounds = [lon0, lat0, lon1, lat1].
+# 해안선, 강, 산줄기, 국경은 경위도를 대략 손으로 적었고(모두 [대략]), 옛 전략 지도처럼 가로, 세로, 45도 선분으로만 꺾는다.
 # 바다는 파랑, 평지는 초록, 산은 갈색 계열. dark=True면 같은 그림을 0.7 밝기로 만든다(적 영토에 겹쳐 그릴 그림).
+import json
 import math
 import random
+from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from kit import rim
 from palette import MIX, scaled
 from terrain import dith
 
-W, H = 576, 768
+ROOT = Path(__file__).resolve().parents[2]
+FONT = ROOT / "game" / "assets" / "fonts" / "HBIOS-SYS.ttf"
+W, H = 576, 512
+NATIONS = {"baekje": ("백제", "n"), "goguryeo": ("고구려", "r"), "silla": ("신라", "y"), "gaya": ("가야", "c")}  # 이름, 점 색
 
 
-def ll(lon, lat):
-    return ((lon - 124.0) * 80, (42.6 - lat) * 90)
+def _han():
+    # 서해안: 남쪽(틀 밖)에서 옹진반도 끝(틀 밖)까지
+    west = [(126.4, 36.0), (126.7, 36.0), (126.52, 36.15), (126.58, 36.25), (126.52, 36.4), (126.5, 36.55), (126.4, 36.62),
+            (126.3, 36.6), (126.14, 36.7), (126.16, 36.85), (126.22, 36.93), (126.35, 36.95), (126.42, 36.88), (126.5, 37.02),
+            (126.7, 36.96), (126.85, 36.93), (126.98, 36.96), (126.95, 37.02), (126.82, 37.08), (126.68, 37.18), (126.8, 37.28),
+            (126.68, 37.34), (126.62, 37.46), (126.68, 37.56), (126.58, 37.72), (126.66, 37.77), (126.56, 37.83), (126.45, 37.85),
+            (126.35, 37.8), (126.2, 37.83), (126.1, 37.92), (126.0, 37.88), (125.95, 37.98), (125.82, 38.0), (125.72, 38.02),
+            (125.68, 37.92), (125.72, 37.78), (125.6, 37.72), (125.45, 37.72), (125.38, 37.9), (125.22, 37.9), (125.1, 37.98),
+            (124.95, 37.96)]
+    # 육지 둘레: 서해안 → 틀 밖 왼쪽 위 → 동해안(오른쪽 위 구석) → 틀 밖 오른쪽과 아래
+    east = [(127.9, 38.95), (128.12, 38.78), (128.3, 38.65), (128.38, 38.55), (128.5, 38.4), (128.65, 38.2)]
+    coast = west + [(124.9, 38.2), (124.9, 39.2)] + east + [(128.9, 38.2), (128.9, 36.0)]
+    north = [(128.3, 38.65), (127.95, 38.45), (127.5, 38.4), (127.1, 38.25), (126.6, 38.24), (126.0, 38.2), (124.9, 38.2)]  # 고구려 ↔ 백제
+    side = [(127.95, 38.45), (128.2, 38.0), (128.15, 37.55), (128.3, 37.1), (127.95, 36.75), (127.9, 36.0)]  # 백제의 동쪽 끝
+    return dict(
+        bounds=[125.6, 36.2, 128.4, 38.7], coast=coast,
+        islands=[[(126.36, 37.8), (126.5, 37.77), (126.52, 37.62), (126.44, 37.6), (126.36, 37.66)],  # 강화
+                 [(126.2, 37.82), (126.31, 37.82), (126.31, 37.74), (126.22, 37.74)],  # 교동
+                 [(126.42, 37.53), (126.54, 37.52), (126.52, 37.44), (126.42, 37.44)],  # 영종
+                 [(126.31, 36.6), (126.38, 36.6), (126.43, 36.42), (126.36, 36.4)],  # 안면
+                 [(126.08, 37.26), (126.15, 37.26), (126.15, 37.2), (126.08, 37.2)]],  # 덕적
+        rivers=[  # (폭, 경위도 점들). 하구가 앞이다
+            (4, [(126.45, 37.85), (126.42, 38.02), (126.5, 38.2), (126.62, 38.34), (126.68, 38.55), (126.78, 38.75)]),  # 예성강
+            (5, [(126.62, 37.76), (126.74, 37.86), (126.85, 37.97), (127.0, 38.02), (127.12, 38.12), (127.18, 38.3), (127.3, 38.45), (127.32, 38.75)]),  # 임진강
+            (7, [(126.6, 37.77), (126.74, 37.66), (126.88, 37.57), (127.0, 37.58), (127.14, 37.6), (127.31, 37.54)]),  # 한강
+            (5, [(127.31, 37.54), (127.42, 37.68), (127.55, 37.8), (127.72, 37.88), (127.75, 38.05), (127.95, 38.2), (128.0, 38.35)]),  # 북한강
+            (5, [(127.31, 37.54), (127.5, 37.42), (127.65, 37.28), (127.75, 37.08), (127.92, 36.97), (128.15, 36.98), (128.35, 37.1), (128.45, 37.3)]),  # 남한강
+            (5, [(126.7, 36.0), (126.9, 36.12), (126.92, 36.3), (127.1, 36.46), (127.35, 36.48), (127.5, 36.38), (127.6, 36.2), (127.62, 36.0)]),  # 금강
+            (3, [(126.95, 36.96), (127.05, 36.9), (127.2, 36.97), (127.35, 37.0)]),  # 안성천
+        ],
+        ranges=[  # 산줄기: (봉우리 크기, 경위도 점들)
+            (1.3, [(128.1, 38.75), (128.35, 38.4), (128.45, 38.0), (128.55, 37.65)]),  # 태백
+            (1.2, [(128.45, 37.15), (128.15, 36.88), (127.92, 36.6), (127.88, 36.3), (127.75, 36.05)]),  # 소백
+            (.9, [(128.0, 37.4), (127.6, 37.05), (127.15, 36.8), (126.8, 36.65), (126.62, 36.45)]),  # 차령
+            (1.0, [(128.4, 37.75), (127.9, 37.65), (127.6, 37.55)]),  # 광주 동쪽
+            (1.0, [(125.85, 38.4), (126.25, 38.55), (126.45, 38.7)]),  # 멸악
+            (1.1, [(126.95, 38.7), (127.25, 38.55), (127.6, 38.6)]),  # 마식령
+        ],
+        highlands=[(127.4, 37.8, 128.4, 38.6, 34, .9), (127.7, 37.1, 128.4, 37.7, 22, .9), (126.9, 38.3, 128.0, 38.7, 14, .8),
+                   (126.7, 36.2, 127.8, 37.3, 14, .6)],  # 고원과 구릉: (경위도 상자, 수, 크기)
+        territories={"goguryeo": [(124.9, 39.2)] + east[:2] + north,
+                     "baekje": north[::-1][:-1] + side[1:] + west + [(124.9, 37.96)]},
+        borders=[north, side])
 
 
-# 육지 둘레: 왼쪽 위 → 위 → 동해안 → 남해안 → 서해안 → 압록강 하구 → 요동 해안. 압록강 북쪽은 틀 끝까지 땅이다.
-# EAST_END, WEST_END는 고구려 경계선이 해안과 만나는 점이다(COAST 안에 그대로 들어 있다)
-EAST_END, WEST_END = (128.3, 38.65), (124.85, 38.2)
-COAST = [(124.0, 42.6), (130.95, 42.6), (130.7, 42.3), (130.3, 42.05), (129.8, 41.8), (129.7, 41.4), (129.4, 41.0), (129.2, 40.7),
-         (128.6, 40.35), (128.0, 40.05), (127.6, 39.85), (127.4, 39.55), (127.5, 39.15), (127.9, 38.95), EAST_END, (128.6, 38.2),
-         (128.95, 37.75), (129.2, 37.4), (129.4, 36.9), (129.45, 36.4), (129.45, 36.05), (129.4, 35.5), (129.1, 35.15), (128.9, 35.05),
-         (128.6, 35.0), (128.4, 34.85), (128.1, 34.9), (127.7, 34.7), (127.4, 34.55), (127.2, 34.45), (126.9, 34.4), (126.55, 34.3),
-         (126.35, 34.55), (126.35, 34.8), (126.45, 35.1), (126.38, 35.4), (126.55, 35.75), (126.7, 36.0), (126.5, 36.3), (126.45, 36.55),
-         (126.15, 36.75), (126.35, 36.95), (126.8, 36.9), (126.95, 36.97), (126.75, 37.25), (126.62, 37.45), (126.6, 37.65),
-         (126.66, 37.76), (126.45, 37.85), (126.2, 37.88), (125.9, 37.95), (125.6, 37.9), (125.3, 37.85), (125.05, 37.95), (124.75, 38.1),
-         WEST_END, (125.1, 38.55), (125.2, 38.72), (125.35, 39.0), (125.4, 39.3), (125.15, 39.5), (124.75, 39.6), (124.4, 39.85),
-         (124.0, 39.75)]
-ISLANDS = [[(126.36, 37.77), (126.52, 37.76), (126.54, 37.64), (126.45, 37.6), (126.37, 37.65)],  # 강화
-           [(126.15, 34.5), (126.35, 34.48), (126.3, 34.38), (126.15, 34.38)],  # 진도
-           [(127.85, 34.85), (128.0, 34.85), (128.0, 34.72), (127.85, 34.72)],  # 남해
-           [(128.55, 34.95), (128.72, 34.95), (128.72, 34.75), (128.55, 34.75)]]  # 거제
-# 고구려와 백제의 경계: 예성강 상류에서 황해도를 가로질러 동해안까지(369년 가을, [대략, 학설이 갈림])
-BORDER = [EAST_END, (127.6, 38.4), (126.6, 38.24), (126.0, 38.2), WEST_END]
-RIVERS = [  # (폭, 경위도 점들). 하구가 앞이다
-    (3, [(124.4, 39.85), (124.9, 40.35), (125.4, 40.55), (125.9, 40.9), (126.2, 41.03), (126.9, 41.55), (127.5, 41.45), (128.05, 41.75)]),  # 압록강
-    (3, [(125.2, 38.72), (125.5, 38.75), (125.75, 38.98), (126.0, 39.25), (126.35, 39.6), (126.7, 39.95)]),  # 대동강
-    (2, [(126.45, 37.85), (126.42, 38.1), (126.6, 38.45), (126.75, 38.8)]),  # 예성강
-    (3, [(126.66, 37.76), (126.82, 37.9), (127.0, 38.0), (127.15, 38.15), (127.25, 38.5), (127.3, 38.9)]),  # 임진강
-    (4, [(126.66, 37.76), (126.8, 37.66), (126.95, 37.58), (127.1, 37.58), (127.31, 37.55)]),  # 한강
-    (3, [(127.31, 37.55), (127.45, 37.7), (127.65, 37.85), (127.8, 38.0), (127.85, 38.35)]),  # 북한강
-    (3, [(127.31, 37.55), (127.5, 37.45), (127.7, 37.2), (127.9, 36.98), (128.15, 36.95), (128.45, 37.15)]),  # 남한강
-    (3, [(126.7, 36.0), (126.95, 36.15), (127.1, 36.45), (127.4, 36.5), (127.6, 36.2), (127.55, 35.75)]),  # 금강
-    (2, [(126.35, 34.78), (126.6, 34.95), (126.75, 35.05), (126.9, 35.2), (126.95, 35.35)]),  # 영산강
-    (3, [(128.95, 35.1), (128.75, 35.35), (128.45, 35.55), (128.4, 35.95), (128.3, 36.3), (128.6, 36.55), (128.9, 36.8), (129.0, 37.1)]),  # 낙동강
-]
-RANGES = [  # 큰 산줄기: (봉우리 크기, 경위도 점들)
-    (1.3, [(128.05, 41.95), (127.9, 41.3), (127.5, 40.7), (127.6, 40.2), (127.9, 39.5), (128.1, 38.75), (128.45, 38.1), (128.6, 37.75),
-           (128.9, 37.15), (128.45, 36.95), (127.9, 36.55), (127.75, 35.85), (127.7, 35.35)]),  # 백두대간
-    (1.1, [(126.9, 41.1), (126.95, 40.4), (127.15, 39.7)]),  # 낭림
-    (1.0, [(125.9, 38.45), (126.4, 38.6), (126.95, 38.8)]),  # 멸악
-    (1.0, [(124.6, 41.9), (125.4, 41.6), (126.0, 41.9), (127.0, 42.3)]),  # 압록강 북쪽 산간
-    (.9, [(128.6, 36.2), (128.95, 35.7)]),  # 영남 동쪽
-]
-HIGHLANDS = [(127.6, 40.2, 129.3, 41.7, 70, 1.0), (128.0, 37.0, 129.1, 38.6, 40, .9), (124.2, 40.9, 127.5, 42.5, 50, .9)]  # 고원과 산간: (경위도 상자, 수, 크기)
+def _southeast():
+    # 남해안(서→동)과 동해안(남→북)
+    south = [(127.7, 34.9), (127.95, 34.93), (128.05, 35.03), (128.15, 34.96), (128.32, 34.95), (128.45, 35.04), (128.52, 35.1),
+             (128.57, 35.21), (128.64, 35.12), (128.72, 35.08), (128.84, 35.1), (128.97, 35.06)]
+    silla_coast = [(129.25, 35.25), (129.34, 35.36), (129.37, 35.46), (129.44, 35.49), (129.46, 35.65), (129.5, 35.8), (129.5, 35.94),
+                   (129.57, 36.08), (129.45, 36.05), (129.37, 36.0), (129.36, 36.08), (129.4, 36.17), (129.43, 36.25)]
+    coast = south + [(129.05, 35.08), (129.13, 35.15), (129.21, 35.17)] + silla_coast + [(129.45, 36.6), (127.7, 36.6)]
+    silla = [(129.43, 36.25), (129.15, 36.27), (128.85, 36.15), (128.6, 36.12), (128.55, 35.9), (128.65, 35.6), (128.9, 35.48), (129.05, 35.3), (129.25, 35.25)]
+    gaya = [(128.97, 35.06), (129.0, 35.28), (128.78, 35.48), (128.45, 35.62), (128.32, 35.88), (128.08, 36.0), (127.8, 36.0)]
+    return dict(
+        bounds=[128.0, 35.0, 129.6, 36.4], coast=coast,
+        islands=[[(128.6, 34.98), (128.68, 35.05), (128.74, 35.0), (128.74, 34.85), (128.6, 34.85)],  # 거제
+                 [(128.79, 35.05), (128.85, 35.05), (128.84, 35.01), (128.8, 35.01)]],  # 가덕
+        rivers=[
+            (6, [(128.95, 35.06), (128.97, 35.22), (128.88, 35.38), (128.7, 35.37), (128.52, 35.4), (128.38, 35.55), (128.37, 35.75), (128.42, 35.92), (128.34, 36.12), (128.28, 36.3), (128.25, 36.5)]),  # 낙동강
+            (4, [(128.52, 35.4), (128.3, 35.33), (128.16, 35.2), (127.9, 35.16)]),  # 남강
+            (3, [(128.88, 35.38), (128.76, 35.5), (128.8, 35.62), (128.95, 35.7)]),  # 밀양강
+            (3, [(128.42, 35.92), (128.6, 35.88), (128.82, 35.93), (129.0, 36.05), (129.05, 36.2)]),  # 금호강
+            (3, [(129.37, 36.0), (129.33, 35.92), (129.31, 35.84), (129.3, 35.74), (129.24, 35.68)]),  # 형산강
+            (3, [(129.37, 35.47), (129.27, 35.55), (129.12, 35.57), (129.03, 35.55)]),  # 태화강
+        ],
+        ranges=[
+            (1.2, [(129.25, 36.45), (129.1, 36.22), (129.08, 36.05)]),  # 보현
+            (1.3, [(129.0, 35.68), (128.98, 35.52), (128.92, 35.42)]),  # 영남알프스
+            (.8, [(129.34, 35.82), (129.36, 35.68), (129.28, 35.58)]),  # 토함
+            (1.1, [(128.55, 36.03), (128.75, 36.0)]),  # 팔공
+            (1.0, [(128.55, 35.78), (128.55, 35.64)]),  # 비슬
+            (1.3, [(128.08, 36.42), (128.1, 36.12), (128.08, 35.82), (128.02, 35.55), (128.0, 35.3)]),  # 가야산
+        ],
+        highlands=[(128.6, 36.15, 129.3, 36.4, 14, .8), (128.0, 35.5, 128.3, 36.3, 14, .9), (128.1, 35.2, 128.45, 35.3, 6, .6)],
+        territories={"silla": silla[:-1] + silla_coast,
+                     "gaya": gaya + [(127.7, 36.0), (127.7, 34.9)] + south[1:]},
+        borders=[silla, gaya])
+
+
+MAPS = {"han": _han(), "southeast": _southeast()}
+
+
+def data(name):
+    return json.loads((ROOT / "game" / "data" / "world" / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def project(name, lon, lat):
+    lon0, lat0, lon1, lat1 = MAPS[name]["bounds"]
+    return ((lon - lon0) * W / (lon1 - lon0), (lat1 - lat) * H / (lat1 - lat0))
 
 
 def octi(pts):
@@ -69,53 +122,92 @@ def octi(pts):
     return out
 
 
-def px(pts): return octi([ll(*p) for p in pts])
+def px(name, pts): return octi([project(name, *p) for p in pts])
 
 
-def goguryeo_polygon():
-    """고구려 영토: 경계선 북쪽의 땅만(바다를 덮지 않는다). world.json의 territories에 이 점들을 적는다"""
-    e, w = COAST.index(EAST_END), COAST.index(WEST_END)
-    ring = px(COAST[:e + 1]) + px(BORDER)[1:] + px(COAST[w:])[1:]
-    return [list(p) for i, p in enumerate(ring) if p != ring[i - 1]]
+def clip(poly):
+    """다각형을 그림 틀 [0, W]×[0, H]로 자른다(Sutherland-Hodgman)"""
+    for axis, bound, keep_less in ((0, 0, False), (0, W, True), (1, 0, False), (1, H, True)):
+        inside = lambda p: p[axis] <= bound if keep_less else p[axis] >= bound
+        out = []
+        for a, b in zip(poly[-1:] + poly[:-1], poly):
+            if inside(a) != inside(b):
+                t = (bound - a[axis]) / (b[axis] - a[axis])
+                out.append(tuple(round(a[i] + t * (b[i] - a[i])) for i in (0, 1)))
+            if inside(b): out.append(b)
+        poly = [p for i, p in enumerate(out) if p != out[i - 1]]
+    return poly
 
 
-def land_mask():
+def territory(name, nation):
+    """영토 다각형(그림 픽셀). game/data/world/<id>.json의 territories에 이 점들을 적는다"""
+    ring = MAPS[name]["territories"][nation]
+    return [list(p) for p in clip(px(name, ring + ring[:1]))]
+
+
+def land_mask(name):
+    m = MAPS[name]
     land = Image.new("1", (W, H)); d = ImageDraw.Draw(land)
-    d.polygon(px(COAST + COAST[:1]), fill=1)
-    for isl in ISLANDS: d.polygon(px(isl + isl[:1]), fill=1)
+    for ring in [m["coast"]] + m["islands"]:
+        d.polygon(px(name, ring + ring[:1]), fill=1)
     return land
 
 
-def peaks():
-    """산줄기를 따라 봉우리를 놓고, 둘레에 작은 뫼를 흩는다. 강과 바다는 비킨다. 앞뒤 순서는 y로 정한다"""
-    land = land_mask(); out = []; rnd = random.Random(11)
-    for size, pts in RANGES:
-        q = [ll(*p) for p in pts]
-        for (ax, ay), (bx, by) in zip(q, q[1:]):
-            n = max(1, int(math.hypot(bx - ax, by - ay) / 5))
-            for i in range(n):
-                t = i / n; x, y = ax + (bx - ax) * t, ay + (by - ay) * t
-                out.append((x, y, size * 1.25))  # 산줄기 등뼈의 큰 봉우리
-                for _ in range(2):
-                    out.append((x + rnd.uniform(-13, 13), y + rnd.uniform(-9, 9), size * rnd.uniform(.7, 1.05)))
-    for lon0, lat0, lon1, lat1, count, size in HIGHLANDS:
-        for _ in range(count):
-            out.append((*ll(rnd.uniform(lon0, lon1), rnd.uniform(lat0, lat1)), size * rnd.uniform(.7, 1.1)))
-    out = [(x, y, s) for x, y, s in out if 0 <= x < W and 0 <= y < H and land.getpixel((int(x), int(y))) and not near_river(x, y, 5)]
-    return sorted(out, key=lambda p: p[1])
-
-
-def near_river(x, y, r):
-    for _, pts in RIVERS:
-        q = [ll(*p) for p in pts]
-        for (ax, ay), (bx, by) in zip(q, q[1:]):
-            dx, dy = bx - ax, by - ay; t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
-            if math.hypot(x - ax - t * dx, y - ay - t * dy) < r: return True
+def near_line(q, x, y, r):
+    for (ax, ay), (bx, by) in zip(q, q[1:]):
+        dx, dy = bx - ax, by - ay; t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+        if math.hypot(x - ax - t * dx, y - ay - t * dy) < r: return True
     return False
 
 
-def world(dark):
-    land = land_mask(); L = land.load()
+def peaks(name, land, keep_clear):
+    """산줄기를 따라 봉우리를 놓고, 둘레에 작은 뫼를 흩는다. 강, 바다, 도시 자리는 비킨다. 앞뒤 순서는 y로 정한다"""
+    m = MAPS[name]; out = []; rnd = random.Random(11)
+    for size, pts in m["ranges"]:
+        q = [project(name, *p) for p in pts]
+        for (ax, ay), (bx, by) in zip(q, q[1:]):
+            n = max(1, int(math.hypot(bx - ax, by - ay) / 9))
+            for i in range(n):
+                t = i / n; x, y = ax + (bx - ax) * t, ay + (by - ay) * t
+                out.append((x, y, size * 1.7))  # 산줄기 등뼈의 큰 봉우리
+                for _ in range(2):
+                    out.append((x + rnd.uniform(-24, 24), y + rnd.uniform(-16, 16), size * rnd.uniform(1.0, 1.4)))
+    for lon0, lat0, lon1, lat1, count, size in m["highlands"]:
+        for _ in range(count):
+            out.append((*project(name, rnd.uniform(lon0, lon1), rnd.uniform(lat0, lat1)), size * rnd.uniform(1.0, 1.4)))
+    rivers = [px(name, pts) for _, pts in m["rivers"]]
+    out = [(x, y, s) for x, y, s in out if 0 <= x < W and 0 <= y < H and land.getpixel((int(x), int(y)))
+           and not any(near_line(q, x, y, 9) for q in rivers) and all(math.hypot(x - cx, y - cy) > 22 for cx, cy in keep_clear)]
+    return sorted(out, key=lambda p: p[1])
+
+
+def dashes(p, land, q):
+    """굵은 점선: 2px 굵기, 4px 켜짐, 4px 꺼짐. 바다에는 긋지 않는다"""
+    i = 0
+    for (ax, ay), (bx, by) in zip(q, q[1:]):
+        n = max(abs(bx - ax), abs(by - ay))
+        for k in range(n):
+            x, y = ax + (bx - ax) * k // n, ay + (by - ay) * k // n
+            if i % 8 < 4:
+                for xx, yy in ((x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)):
+                    if 0 <= xx < W and 0 <= yy < H and land.getpixel((xx, yy)): p[xx, yy] = MIX["w"] + (255,)
+            i += 1
+
+
+def label(im, text, at):
+    """나라 이름: 16px 글자, 검은 테두리. at은 글자의 가운데다. 안티앨리어싱을 끈다"""
+    font = ImageFont.truetype(str(FONT), 16)
+    x, y = at[0] - int(font.getlength(text)) // 2, at[1] - 8
+    d = ImageDraw.Draw(im); d.fontmode = "1"
+    for a in (-1, 0, 1):
+        for b in (-1, 0, 1):
+            d.text((x + a, y + b), text, font=font, fill=MIX["K"] + (255,))
+    d.text((x, y), text, font=font, fill=MIX["w"] + (255,))
+
+
+def world(name, dark=False):
+    m, info = MAPS[name], data(name)
+    land = land_mask(name); L = land.load()
     on = lambda x, y: L[min(W - 1, max(0, x)), min(H - 1, max(0, y))]  # 틀 밖은 가장자리와 같다고 본다
     im = Image.new("RGBA", (W, H)); p = im.load()
     for y in range(H):
@@ -130,23 +222,36 @@ def world(dark):
                 c = "c" if coast or wave else "N" if dith(x, y, .2 * n) else "n"
             p[x, y] = MIX[c] + (255,)
     d = ImageDraw.Draw(im)
-    for w, pts in RIVERS:  # 강: 짙은 테 안에 물빛, 가운데 밝은 줄
-        q = px(pts)
+    water = Image.new("1", (W, H)); wd = ImageDraw.Draw(water)
+    for w, pts in m["rivers"]:  # 강: 짙은 테 안에 물빛, 가운데 밝은 줄
+        q = px(name, pts)
         d.line(q, fill=MIX["N"] + (255,), width=w + 2, joint="curve")
         d.line(q, fill=MIX["n"] + (255,), width=w, joint="curve")
         if w >= 3: d.line(q, fill=MIX["c"] + (255,), width=1)
-    for gx, gy, s in peaks():  # 산: 왼쪽은 밝고 오른쪽은 그늘진 뫼
-        cx, cy = gx, gy; hw, ht = 5 * s, 6 * s
-        for yy in range(int(cy - ht) - 1, int(cy) + 1):
-            for xx in range(int(cx - hw) - 1, int(cx + hw) + 2):
+        wd.line(q, fill=1, width=w + 2, joint="curve")
+    for gx, gy, s in peaks(name, land, [c["pos"] for c in info["cities"].values()]):  # 산: 왼쪽은 밝고 오른쪽은 그늘진 뫼
+        hw, ht = 5 * s, 6 * s
+        for yy in range(int(gy - ht) - 1, int(gy) + 1):
+            for xx in range(int(gx - hw) - 1, int(gx + hw) + 2):
                 if not (0 <= xx < W and 0 <= yy < H): continue
-                q = abs(xx - cx) / hw
-                top = cy - ht * (1 - q ** 1.6) if q < 1 else None
+                q = abs(xx - gx) / hw
+                top = gy - ht * (1 - q ** 1.6) if q < 1 else None
                 if top is None or yy < top: continue
-                c = "B" if yy < top + 1 else ("s" if dith(xx, yy, .7) else "b") if xx < cx - 1 else "b" if xx < cx + 1 else "B" if dith(xx, yy, .6) else "b"
-                if yy >= cy - 1: c = "G"
+                c = "B" if yy < top + 1 else ("s" if dith(xx, yy, .7) else "b") if xx < gx - 1 else "b" if xx < gx + 1 else "B" if dith(xx, yy, .6) else "b"
+                if yy >= gy - 1: c = "G"
                 p[xx, yy] = MIX[c] + (255,)
-        if 0 <= int(cx) < W and 0 <= int(cy - ht) < H: p[int(cx), int(cy - ht)] = MIX["w" if s > 1.3 else "s"] + (255,)
+        if 0 <= int(gx) < W and 0 <= int(gy - ht) < H: p[int(gx), int(gy - ht)] = MIX["w" if s > 2 else "s"] + (255,)
+    for t in info["territories"]:  # 영토: 땅에만 나라 색을 4×4 칸에 한 점씩 깐다
+        area = Image.new("1", (W, H))
+        ImageDraw.Draw(area).polygon([tuple(q) for q in t["polygon"]], fill=1)
+        for y in range(1, H, 4):
+            for x in range((y // 4 % 2) * 2 + 1, W, 4):
+                if area.getpixel((x, y)) and L[x, y] and not water.getpixel((x, y)):
+                    p[x, y] = MIX[NATIONS[t["nation"]][1]] + (255,)
+    for border in m["borders"]:
+        dashes(p, land, px(name, border))
+    for t in info["territories"]:
+        label(im, NATIONS[t["nation"]][0], t["label_at"])
     if dark:
         table = {c + (255,): scaled(c) + (255,) for c in MIX.values()}
         im.putdata([table[q] for q in im.get_flattened_data()])

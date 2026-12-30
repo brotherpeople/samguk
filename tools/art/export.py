@@ -186,8 +186,9 @@ def story_assets(out):
     for name, (im, index) in (("tiles", iso_art.tile_sheet()), ("props", props_sheet()), ("people", people_sheet()),
                               ("faces", faces_sheet()), ("story_ui", story_ui.sheet())):
         im.save(out / f"{name}.png"); write_json(out / f"{name}.json", index)
-    world = world_art.world(False)
-    world.save(out / "world.png"); darkened(world).save(out / "world_dark_.png")
+    for name in world_art.MAPS:
+        world = world_art.world(name)
+        world.save(out / f"world_{name}.png"); darkened(world).save(out / f"world_{name}_dark_.png")
     cities = Image.new("RGBA", (32, 16)); cities.alpha_composite(world_art.castle(), (0, 0)); cities.alpha_composite(world_art.castle(True), (16, 0))
     cities.save(out / "cities.png"); dim(world_art.castle()).save(out / "cities_dim_.png")
     story_ui.chiyang_art().save(out / "art_chiyang.png")
@@ -201,7 +202,7 @@ TOWN = ["ggggggdddggggg", "gyyyyydddyyyyg", "gyyyyydddyyyyg", "gyyyyydddyyyyg", 
 
 def story_preview():
     """이야기 장면 그림을 모은 확인용 그림(2배): 조형 17명 × 8칸, 얼굴 18장, 마을 한 구석, 궁 안, 도구상 안, 진영,
-    대화창, 도시 지도(적 영토는 어둡게, 도시 표시)"""
+    대화창, 도시 지도 두 장(적 영토는 어둡게, 도시 표시)"""
     king = lambda f, fr=0: people.person("geunchogo", f, fr)
     who = lambda n, f="dr", fr=0: people.person(n, f, fr)
     walls = [("earth_wall_corner", 0, 0)] + [("earth_wall", x, 0) for x in range(1, 6)] + [("gate", 6, 0)] + \
@@ -223,21 +224,26 @@ def story_preview():
                            [(who("soldier", "dl"), 4, 4), (who("soldier", "dr", 1), 2, 4), (who("sagi", "dl"), 5, 4)])
     psheet, _ = people_sheet(); fsheet, _ = faces_sheet()
     box = story_ui.dialog_frame(*story_ui.DIALOG); box.alpha_composite(faces.face("geunchogo"), (8, 8))
-    world = world_art.world(False); dark = darkened(world)
-    mask = Image.new("L", world.size)
-    ImageDraw.Draw(mask).polygon([tuple(p) for p in world_art.goguryeo_polygon()], fill=255)
-    world.paste(dark, (0, 0), mask)
-    data = json.loads((GAME / "data" / "world.json").read_text(encoding="utf-8"))
-    for cid, c in data["cities"].items():
-        im = world_art.castle(cid in ("hanseong", "chiyang"))
-        if cid not in ("hanseong", "chiyang"): im = dim(im)
-        world.alpha_composite(im, (c["pos"][0] - 8, c["pos"][1] - 12))
+    maps = []
+    for name in world_art.MAPS:  # 적 영토는 어둡게, 갈 수 있는 도시는 밝게
+        world, info = world_art.world(name), world_art.data(name)
+        dark = darkened(world)
+        for t in info["territories"]:
+            if t["kind"] == "enemy":
+                mask = Image.new("L", world.size)
+                ImageDraw.Draw(mask).polygon([tuple(p) for p in t["polygon"]], fill=255)
+                world.paste(dark, (0, 0), mask)
+        for cid, c in info["cities"].items():
+            im = world_art.castle(cid in ("hanseong", "chiyang"))
+            if cid not in ("hanseong", "chiyang"): im = dim(im)
+            world.alpha_composite(im, (c["pos"][0] - 8, c["pos"][1] - 12))
+        maps.append(world)
     out = Image.new("RGBA", (1270, 1190), MIX["l"] + (255,))
     out.alpha_composite(psheet, (4, 4)); out.alpha_composite(fsheet.crop((0, 0, 448, 80)), (200, 4)); out.alpha_composite(fsheet.crop((448, 0, 896, 80)), (200, 88)); out.alpha_composite(fsheet.crop((896, 0, 1152, 80)), (200, 172))
     out.alpha_composite(town, (200, 256)); out.alpha_composite(palace, (4, 560)); out.alpha_composite(shop, (240, 590)); out.alpha_composite(camp, (430, 560))
     out.alpha_composite(box, (4, 780)); out.alpha_composite(story_ui.sheet()[0].crop((0, 96, 448, 132)), (4, 880))
     out.alpha_composite(story_ui.chiyang_art(), (4, 920))
-    out.alpha_composite(world, (690, 4))
+    out.alpha_composite(maps[0], (690, 4)); out.alpha_composite(maps[1], (690, 520))
     return out.resize((out.width * 2, out.height * 2), Image.Resampling.NEAREST)
 
 

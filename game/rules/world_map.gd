@@ -1,11 +1,13 @@
 class_name WorldMap
 extends RefCounted
 
-# The city travel map. All coordinates are map pixels, as in data/world.json.
+# A regional city travel map. All coordinates are map pixels, as in data/world/<id>.json.
+const MAPS: Array[String] = ["han", "southeast"]
+
 var size: Vector2i
 var cities: Dictionary  # id -> {name, pos, scene}
 var roads: Array        # {a, b, points}
-var territories: Array  # {nation, kind, polygon, flag}
+var territories: Array  # {nation, kind, polygon, flag, label_at}
 var flags: Array        # {nation, pos}
 
 static func load(json: String) -> WorldMap:
@@ -17,6 +19,13 @@ static func load(json: String) -> WorldMap:
 	w.territories = data.territories
 	w.flags = data.flags
 	return w
+
+# The id of the map the city is on; "han" if it is on none.
+static func map_of(city: String) -> String:
+	for id in MAPS:
+		if JSON.parse_string(FileAccess.get_file_as_string("res://data/world/%s.json" % id)).cities.has(city):
+			return id
+	return "han"
 
 # True if every segment is horizontal, vertical, 45 degrees or 2:1.
 func road_ok(points: Array) -> bool:
@@ -42,7 +51,7 @@ func walk_points(from: String, to: String, step: int) -> Array[Vector2i]:
 			found.append(start + delta * mini(moved, length) / length)
 	return found
 
-# "enemy", "neutral" or "ally" inside a territory, "own" elsewhere.
+# The territory's kind ("own", "enemy", "neutral", "friend"); "own" outside every territory.
 func kind_at(p: Vector2) -> String:
 	for t in territories:
 		var polygon := PackedVector2Array(t.polygon.map(_point))
