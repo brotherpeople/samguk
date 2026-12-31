@@ -10,6 +10,7 @@ const MAP := "chiyang"  # the only map so far
 
 const NOT_MOVABLE := "이동 가능한 유닛이 아닙니다"
 const NOTICE_FRAMES := 180
+const VICTORY_LINE := "승리하였습니다!"
 
 var battle: BattleState
 var state := State.IDLE:
@@ -213,7 +214,10 @@ func _on_accept(cell: Vector2i) -> void:
 			elif battle.move_range(selected).has(cell):
 				fx.sound("accept")
 				await _move_selected(cell)
-				_open_menu()
+				if battle.result != 0:  # the move reached the goal
+					_after_action()
+				else:
+					_open_menu()
 		State.TARGET:
 			var target := battle.unit_at(cell)
 			fx.sound("accept")
@@ -435,7 +439,40 @@ func _show_result() -> void:
 	state = State.RESULT
 	cursor.active = false
 	_refresh_hud()
+	if battle.result > 0:
+		_victory()
+	else:
+		_defeat()
+
+static func gold_line(gold: int) -> String:
+	return "금 %dG를 얻었습니다" % gold
+
+# The talk and the windows of a victory, each passed by a click, then on to the story.
+func _victory() -> void:
+	await _result_talk(battle.win)
+	hud.show_message(VICTORY_LINE)
+	await notice.wait(0)
+	var gold := int(_info.get("reward_gold", 0))
+	if gold > 0:
+		Game.state.gold += gold
+		fx.sound("coin")
+		hud.show_message(gold_line(gold), Rect2(), Hud.W)
+		await notice.wait(0)
+	for u in battle.goal_bonus():
+		await fx.level_up(u, 0)
+	Game.state.take_officers(battle.officer_records())
+	Game.state.set_flag("%s_flag_fell" % MAP, battle.flag_fallen[1])
+	await fx.fade(Fx.LEVELS.size() - 1, true)
+	after_result()
+
+func _defeat() -> void:
+	await _result_talk(battle.lose)
 	fx.show_result(battle.result)
+
+# What the condition that ended the battle has to say.
+func _result_talk(cond: Dictionary) -> void:
+	for leaf in Conditions.deciding(cond, battle):
+		await fx.talk(leaf.get("talk", []))
 
 func _sync() -> void:
 	for u: Unit in sprites:

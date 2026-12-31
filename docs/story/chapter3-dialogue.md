@@ -33,7 +33,7 @@
 | 5 도시 지도 | — | 0 |
 | 6 사기의 귀순 | `chiyang_camp` | 24 |
 | 7 고구려 진 | `goguryeo_front` | 19 |
-| 8 전투 | `chiyang` | 전투 안 대사 5 [제안] |
+| 8 전투 | `chiyang` | 전투 안 대사 11 [제안] |
 | 9 퇴각 | `goguryeo_retreat` | 14 |
 | 10 싸운 뒤 백제 진영 | `chiyang_after` | 23 |
 | **합계** | | **162** |
@@ -434,6 +434,7 @@
 | 전-8 | 막고해 (makgohae) | 아…. 여기까지인가. | `retreat_line` |
 | 전-9 | 고흥 (baekje_scholar) | 붓을 놓을 때가 아닌데…. 물러나겠습니다. | `retreat_line` |
 | 전-10 | 고국원왕 (goguryeo_leader) | 이런…. 퇴각해야겠다. | `retreat_line` |
+| 전-11 | 근초고왕 (geunchogo) | 날이 저문다…. 이대로는 치양을 되찾을 수 없구나. | `lose turn_over talk` |
 
 ---
 

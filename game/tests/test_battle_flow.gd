@@ -297,3 +297,161 @@ func test_retreat_lines_come_from_the_map():
 			["geunchogo", "geungusu", "makgohae", "baekje_scholar", "goguryeo_leader"])
 	eq(v.fx.retreat_lines.get("goguryeo_leader"), "이런…. 퇴각해야겠다.")
 	v.queue_free()
+
+# A view whose notices are kept in `seen` as they close; connected before the screen clears them.
+func _recorded(seen: Array) -> Node:
+	await Engine.get_main_loop().physics_frame
+	var v = load("res://view/battle.tscn").instantiate()
+	v.no_scene_change = true
+	v.notice.closed.connect(func(): seen.append(v.hud._message))
+	Engine.get_main_loop().root.add_child(v)
+	return v
+
+# Passes the opening talk and the conditions.
+func _to_idle(v: Node) -> void:
+	await until(func():
+		if v.dialog.waiting():
+			v.dialog.next()
+		elif v.notice._open:
+			v.notice._close()
+		return v.state == v.State.IDLE, 900, "the player's turn")
+
+func _named_unit(v: Node, id: String) -> Unit:
+	for u: Unit in v.battle.units:
+		if u.id == id:
+			return u
+	return null
+
+# What a clicked attack does; call without await and drive the windows it opens.
+func _strike(v: Node, att: Unit, def: Unit) -> void:
+	v._begin_animation()
+	v.battle.attack(att, def)
+	await v._play_new()
+	v.cursor.active = true
+	v._after_action()
+
+# Says the one line that is up and passes it.
+func _hear(v: Node, speaker: String, words: String) -> void:
+	if not await until(func(): return v.dialog.waiting(), 600, "the line of " + speaker):
+		return
+	v.dialog.next()
+	eq([_live(v).speaker, _live(v).words.replace("\n", " ")], [speaker, words])
+	v.dialog.next()
+
+# Closes every window until the victory has moved on.
+func _to_the_end(v: Node) -> void:
+	await until(func():
+		if v.notice._open:
+			v.notice._close()
+		return v.last_action != "", 900, "the next scene")
+
+func test_victory_flow():
+	var g := _game()
+	var seen := []
+	var v := await _recorded(seen)
+	await _to_idle(v)
+	seen.clear()
+	var king := _named_unit(v, "goguryeo_leader")
+	var prince := _named_unit(v, "geungusu")
+	king.troops = 1
+	prince.cell = king.cell + Vector2i.LEFT
+	g.state.flags.append("chiyang_flag_fell")
+	var gold: int = g.state.gold
+	_strike(v, prince, king)
+	await _hear(v, "고국원왕", "이런…. 퇴각해야겠다.")
+	await _to_the_end(v)
+	eq(seen, ["고국원왕이 퇴각하였습니다", "승리하였습니다!", "금 200G를 얻었습니다"])
+	eq(g.state.gold, gold + 200)
+	ok("chiyang_flag_fell" not in g.state.flags, "the flag stood")
+	eq(g.state.exp.geungusu, 30)
+	eq(v.last_action, "goto goguryeo_retreat")
+	eq(v.fx.level, 3, "dark")
+	v.queue_free()
+
+func test_victory_with_the_flag_down():
+	var v := await _view()
+	await _to_idle(v)
+	v.battle.flag_fallen[1] = true
+	v.battle.result = 1
+	v._show_result()
+	await _to_the_end(v)
+	ok("chiyang_flag_fell" in _game().state.flags)
+	v.queue_free()
+
+func test_gold_given_once():
+	var g := _game()
+	var v := await _view()
+	await _to_idle(v)
+	var king := _named_unit(v, "goguryeo_leader")
+	var prince := _named_unit(v, "geungusu")
+	king.troops = 1
+	prince.cell = king.cell + Vector2i.LEFT
+	var gold: int = g.state.gold
+	_strike(v, prince, king)
+	await until(func():
+		v.dialog.next()
+		v.notice._close()
+		return v.last_action != "", 900, "the next scene")
+	eq(g.state.gold, gold + 200)
+	eq(v.fx._result.result, 0, "no result window to click again")
+	v.queue_free()
+
+func test_reach_win_skips_the_menu():
+	var g := _game()
+	var seen := []
+	var v := await _recorded(seen)
+	await _to_idle(v)
+	seen.clear()
+	var king := _named_unit(v, "geunchogo")
+	var goal := king.cell + Vector2i.UP
+	v.battle.win = {"type": "reach", "units": ["geunchogo"], "cells": [[goal.x, goal.y]]}
+	king.exp = 60
+	v._on_accept(king.cell)
+	await until(func(): return v.state == v.State.SELECTED, 300, "selected")
+	v._on_accept(goal)
+	var states := []
+	await until(func():
+		states.append(v.state)
+		if v.notice._open:
+			v.notice._close()
+		return v.last_action != "", 900, "the next scene")
+	ok(v.State.MOVED not in states, "no action menu")
+	eq(seen, ["승리하였습니다!", "금 200G를 얻었습니다", "근초고왕의 레벨이 올랐습니다"])
+	eq([g.state.levels.geunchogo, g.state.exp.geunchogo], [9, 10])
+	eq(v.fx._troops[king], king.troops, "the panel shows the new troops")
+	v.queue_free()
+
+func test_defeat_flow():
+	var g := _game()
+	var seen := []
+	var v := await _recorded(seen)
+	await _to_idle(v)
+	seen.clear()
+	var king := _named_unit(v, "geunchogo")
+	var foe := _named_unit(v, "goguryeo_foot")
+	king.troops = 1
+	foe.cell = king.cell + Vector2i.UP
+	var gold: int = g.state.gold
+	var levels: Dictionary = g.state.levels.duplicate()
+	_strike(v, foe, king)
+	await _hear(v, "근초고왕", "내가 여기서 쓰러지다니…. 백성들 볼 낯이 없구나.")
+	await until(func(): return v.fx._result.result == -1, 600, "the defeat window")
+	eq(seen, ["근초고왕이 퇴각하였습니다"])
+	eq(v.fx.level, 3)
+	eq(v.state, v.State.RESULT)
+	v.fx.result_clicked.emit()
+	eq(v.last_action, "restart")
+	eq([g.state.gold, g.state.levels], [gold, levels])
+	v.queue_free()
+
+func test_turn_over_talk():
+	var v := await _view()
+	await _to_idle(v)
+	v.battle.turn = 20
+	v.battle.phase = 1
+	v._end_turn()
+	await until(func(): return v.dialog.waiting(), 600, "the king")
+	eq(v.fx.level, 0, "before the dark")
+	await _hear(v, "근초고왕", "날이 저문다…. 이대로는 치양을 되찾을 수 없구나.")
+	await until(func(): return v.fx._result.result == -1, 600, "the defeat window")
+	v.queue_free()

@@ -19,6 +19,8 @@ const LUNGE_FRAMES := 4  # out, then as many back: 16 pixels
 const BAR_STEPS := 8
 const BAR_FRAMES := 2
 const PLAYERS := 4
+const DEFEAT_LINE := "이로써 근초고왕의 여정은 막이 내렸다"
+const DEFEAT_BOX := Rect2(160, 176, 320, 48)
 const SHADER := preload("res://view/palette_fade.gdshader")
 const SOUNDS := {
 	"cursor": preload("res://assets/sfx/cursor.wav"),
@@ -43,24 +45,18 @@ class Number extends Node2D:
 				Hud.text(self, Vector2(x - half, y), line, Hud.K)
 		Hud.text(self, Vector2(-half, 0), line, Hud.W)
 
-# The result screen, drawn above the fade so it keeps its colours on black.
+# The window that ends a defeat, drawn above the fade so it keeps its colours on black.
 class Result extends Node2D:
 	var result := 0
+	var _window := Hud.window_style()
 
 	func _draw() -> void:
-		if result == 0:
+		if result >= 0:
 			return
-		var title := "승리" if result > 0 else "패배"
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2(2, 2))  # twice the font's size
-		_centred(title, 80, Hud.Y if result > 0 else Hud.RED, 2)
-		draw_set_transform(Vector2.ZERO)
-		_centred("클릭하면 계속", 220, Hud.W, 1)
-
-	# Centred on the screen, in the coordinates of the current scale.
-	func _centred(line: String, y: int, color: Color, text_scale: int) -> void:
-		var width := Hud.FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.FONT_SIZE).x
-		var middle := 320 / text_scale
-		Hud.text(self, Vector2(floorf(middle - width / 2), y), line, color)
+		draw_style_box(_window, Fx.DEFEAT_BOX)
+		var width := Hud.FONT.get_string_size(Fx.DEFEAT_LINE, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.FONT_SIZE).x
+		Hud.text(self, Vector2(floorf(Fx.DEFEAT_BOX.get_center().x - width / 2), Fx.DEFEAT_BOX.position.y + 16),
+				Fx.DEFEAT_LINE, Hud.W)
 
 var level := 0  # index into LEVELS
 var retreat_lines := {}  # unit id -> what a named general says on retreating
@@ -182,6 +178,13 @@ func notice(line: String, frames: int, at: Unit = null) -> Signal:
 		avoid = Rect2(_map_view.cell_to_screen(_cell_of(_sprites[at])), Vector2.ONE * MapView.CELL)
 	_hud.show_message(line, avoid)
 	return _notice.wait(frames)
+
+# A unit's new level on the panel, then the line saying so; frames = 0 waits for the player.
+func level_up(u: Unit, frames: int) -> Signal:
+	_follow(u.cell)
+	_troops[u] = u.troops
+	_hud.show_unit(u)
+	return notice(notice_lines({"type": "level", "unit": u})[0], frames, u)
 
 # The lines of one talk ("say", or "narrate" over the map), one at a time.
 func talk(commands: Array) -> void:
@@ -332,8 +335,7 @@ func _play(events: Array) -> void:
 					await _notice.wait(0)
 					_hud.show_conditions([] as Array[String])
 			"level":
-				_follow(event.unit.cell)
-				await notice(lines[0], MESSAGE_FRAMES, event.unit)
+				await level_up(event.unit, MESSAGE_FRAMES)
 			"heal":
 				_follow(event.unit.cell)
 				_troops[event.unit] = event.troops

@@ -74,6 +74,7 @@ var _scroll := Vector2i.ZERO
 var _dots: Array = []  # [cell, side] of the units on the minimap, as of the last draw_minimap
 var _message := ""
 var _message_avoid := Rect2()
+var _message_color := Y
 var _end_turn_enabled := true  # the 기능 button too
 var _face_columns: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/faces.json"))
 
@@ -227,9 +228,10 @@ func show_conditions(lines: Array[String]) -> void:
 	queue_redraw()
 
 # A line in a window over the map; "" removes it. `avoid` is a screen rect to leave uncovered.
-func show_message(line: String, avoid := Rect2()) -> void:
+func show_message(line: String, avoid := Rect2(), color := Y) -> void:
 	_message = line
 	_message_avoid = avoid
+	_message_color = color
 	queue_redraw()
 
 func set_end_turn_enabled(on: bool) -> void:
@@ -271,7 +273,7 @@ func _draw_message() -> void:
 	var box := message_rect(message_box(_message).size, _message_avoid)
 	draw_style_box(_window, box)
 	var width := FONT.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	text(self, Vector2(floorf(box.get_center().x - width / 2), box.position.y + 12), _message, Y)
+	text(self, Vector2(floorf(box.get_center().x - width / 2), box.position.y + 12), _message, _message_color)
 
 func _draw_conditions() -> void:
 	if conditions.is_empty():

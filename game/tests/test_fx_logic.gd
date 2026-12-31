@@ -245,3 +245,7 @@ func test_event_talk_notice_and_conditions():
 	await until(func(): return not done.is_empty(), 60, "nothing after the talk")
 	eq([st.seen, st.hud.conditions.size()], [[], 0])
 	_clear_stage(st)
+
+func test_defeat_line_fits_its_window():
+	var width := Hud.FONT.get_string_size(Fx.DEFEAT_LINE, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.FONT_SIZE).x
+	ok(width <= Fx.DEFEAT_BOX.size.x - 32, "%d px" % width)
