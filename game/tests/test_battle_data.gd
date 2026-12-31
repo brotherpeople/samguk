@@ -40,6 +40,21 @@ func test_battle_map_units():
 		officers[entry.id] = entry.officer
 	eq(officers, {"geunchogo": "geunchogo", "geungusu": "geungusu", "makgohae": "makgohae",
 			"baekje_scholar": "goheung"})
+	var width := func(line: String):
+		return Hud.FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.FONT_SIZE).x
+	var sides := [0, 0]
+	for entry: Dictionary in data.units:
+		sides[int(entry.side)] += 1
+		ok(entry.has("thought"), "no thought " + entry.id)
+		ok(DialogLayout._lines(entry.get("thought", ""), Hud.THOUGHT_WIDTH).size() <= 3, "long thought " + entry.id)
+		var u := Unit.new()
+		u.name = entry.name
+		var name_end: float = Hud.row_rect(0).position.x + 4 + width.call(Hud.list_name(u))
+		# the troops column ends 4 left of the row's end and holds the wider of 퇴각 and the number
+		var column: float = maxf(width.call("퇴각"), width.call(str(int(entry.troops) * 2)))
+		ok(width.call(Hud.list_name(u)) <= 112 and name_end + 4 <= Hud.row_rect(0).end.x + 4 - column,
+				"long name " + entry.name)
+	ok(sides.max() <= Hud.LIST_ROWS, "more units than rows %s" % [sides])
 
 # Every talk of the map: only lines, each with a known speaker, on one page of the box.
 func test_battle_map_talk():

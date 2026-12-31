@@ -59,6 +59,8 @@ func _ready() -> void:
 	for entry: Dictionary in _info.units:
 		if entry.has("face"):
 			hud.faces[entry.id] = entry.face
+		if entry.has("thought"):
+			hud.thoughts[entry.id] = entry.thought
 		if entry.has("retreat_line"):
 			fx.retreat_lines[entry.id] = entry.retreat_line
 	add_child(hud)
@@ -78,6 +80,7 @@ func _ready() -> void:
 	cursor.moved.connect(func(_cell: Vector2i): _refresh_hud())
 	hud.end_turn_pressed.connect(_on_end_turn_pressed)
 	hud.func_pressed.connect(_on_func_pressed)
+	hud.unit_listed.connect(_on_unit_listed)
 	fx.result_clicked.connect(after_result)
 	hud.minimap_clicked.connect(_on_minimap_clicked)
 	cursor.scrolled.connect(func(): hud.scroll_minimap(map_view.scroll))
@@ -201,6 +204,27 @@ func _on_minimap_clicked(cell: Vector2i) -> void:
 	if cursor.active:
 		map_view.center(cell)
 		hud.scroll_minimap(map_view.scroll)
+
+# A click on the unit list: the camera glides to the unit, then it is as if it were picked there,
+# except that an ally that has acted is only shown.
+func _on_unit_listed(u: Unit) -> void:
+	if battle.phase != 0 or state not in [State.IDLE, State.SELECTED]:
+		return
+	fx.sound("accept")
+	map_view.clear_range()
+	state = State.ANIM
+	cursor.active = false
+	_refresh_hud()
+	await fx.glide(u.cell)
+	cursor.jump(u.cell)
+	if u.side != 0:
+		_show_enemy(u)
+	elif not u.acted:
+		_select(u)
+	else:
+		cursor.active = true
+		state = State.IDLE
+		_refresh_hud()
 
 func _on_accept(cell: Vector2i) -> void:
 	match state:

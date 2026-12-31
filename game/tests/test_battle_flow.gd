@@ -568,3 +568,83 @@ func test_player_view_comes_back():
 	ok(moved[0], "the enemy phase moved the camera")
 	eq([v.map_view.scroll, v.cursor.cell, v.hud._scroll], [Vector2i(3, 2), Vector2i(5, 5), Vector2i(3, 2)])
 	v.queue_free()
+
+func _panel_click(v: Node, at: Vector2) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = at
+	event.pressed = true
+	v.hud._unhandled_input(event)
+
+# Clicks the unit's row on its side's tab.
+func _list_click(v: Node, u: Unit) -> void:
+	_panel_click(v, Hud.TAB_RECTS[u.side + 1].get_center())
+	_panel_click(v, Hud.row_rect(v.hud.list_rows(u.side).find(u)).get_center())
+
+func test_list_rows_skip_hidden_keep_down():
+	var v := await _quiet()
+	eq(v.hud.list_rows(1).size(), 9, "no ambush yet")
+	_named_unit(v, "goguryeo_tiger").troops = 0
+	eq(v.hud.list_rows(1).size(), 9, "a unit that is down stays")
+	for id in ["goguryeo_ambush_1", "goguryeo_ambush_2"]:
+		_named_unit(v, id).hidden = false
+	eq(v.hud.list_rows(1).size(), 11)
+	v.queue_free()
+
+func test_tabs_switch():
+	var v := await _quiet()
+	eq(v.hud.tab, 0)
+	_panel_click(v, Hud.TAB_RECTS[1].get_center())
+	eq(v.hud.tab, 1)
+	v.queue_free()
+
+func test_list_click_selects():
+	var v := await _quiet()
+	var prince := _named_unit(v, "geungusu")
+	var away := func():
+		v.map_view.scroll_by(v.map_view.map_size - v.map_view.scroll)
+		ok(v.map_view.scroll != v.map_view.center_on(prince.cell), "not centred to start with")
+	away.call()
+	_list_click(v, prince)
+	eq([v.state, v.cursor.active], [v.State.ANIM, false], "locked while the camera glides")
+	await until(func(): return v.state == v.State.SELECTED, 300, "selected")
+	eq([v.selected, v.cursor.cell, v.map_view.scroll],
+			[prince, prince.cell, v.map_view.center_on(prince.cell)])
+	v._on_cancel()
+	prince.acted = true
+	away.call()
+	_list_click(v, prince)
+	await until(func(): return v.state == v.State.IDLE, 300, "an ally that has acted")
+	eq([v.map_view.scroll, v.cursor.cell], [v.map_view.center_on(prince.cell), prince.cell])
+	var foe := _named_unit(v, "goguryeo_foot")
+	_list_click(v, foe)
+	await until(func(): return v.notice._open, 300, "the enemy's range")
+	eq(v.hud._message, v.NOT_MOVABLE)
+	v.notice._close()
+	eq(v.state, v.State.IDLE)
+	var scroll: Vector2i = v.map_view.scroll
+	var down: Unit = v.hud.list_rows(0)[2]
+	ok(not down.alive(), "a unit that is down")
+	_list_click(v, down)
+	eq([v.state, v.map_view.scroll], [v.State.IDLE, scroll], "a down unit")
+	for locked in [v.State.ENEMY_PHASE, v.State.NOTICE, v.State.TALK, v.State.RESULT]:
+		v.state = locked
+		_list_click(v, foe)
+		eq([v.state, v.map_view.scroll], [locked, scroll], "locked")
+	v.queue_free()
+
+func test_thought_or_preview():
+	var v := await _quiet()
+	var king := _named_unit(v, "geunchogo")
+	v.cursor.jump(king.cell)
+	eq(v.hud.box_lines(), ["내가 물러나면 이", "싸움은 끝이다."] as Array[String])
+	v.cursor.jump(Vector2i(0, 0))
+	eq(v.hud.box_lines(), [] as Array[String], "an empty cell")
+	var foe := _named_unit(v, "goguryeo_foot")
+	foe.cell = king.cell + Vector2i(1, 0)
+	v.selected = king
+	v.state = v.State.TARGET
+	v.cursor.targets = [foe.cell] as Array[Vector2i]
+	v.cursor.jump(foe.cell)
+	eq(v.hud.box_lines()[0], "공격 예상")
+	v.queue_free()

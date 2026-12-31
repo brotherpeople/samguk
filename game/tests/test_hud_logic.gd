@@ -36,3 +36,14 @@ func test_band_fits_longest_chapter():
 	ok(not crowded.has("title"), "no room for the game title")
 	ok(FrameUi.BAND.encloses(crowded.building))
 	ok(not FrameUi.band_cells("제3장", "", 103.0).has("building"), "no empty box")
+
+func test_list_name():
+	var u := Unit.new()
+	for pair: Array in [["백제 보병", "보병"], ["고구려 기마 궁수", "기마 궁수"],
+			["붉은 깃발 부대", "붉은 깃발 부대"], ["근초고왕", "근초고왕"]]:
+		u.name = pair[0]
+		eq(Hud.list_name(u), pair[1])
+
+func test_row_rect():
+	eq(Hud.row_rect(0), Rect2(472, 34, 148, 18))
+	eq(Hud.row_rect(Hud.LIST_ROWS - 1).end.y, 250.0)

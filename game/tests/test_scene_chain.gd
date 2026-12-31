@@ -235,6 +235,13 @@ func test_battle_lines_are_the_documented_ones():
 		said.append_array(leaf.get("talk", []).map(func(c): return [c.who, c.text]))
 	ok(not said.is_empty(), "battle lines")
 	eq(said, documented)
+	var thoughts := []
+	for line in FileAccess.get_file_as_string(path).split("\n"):
+		var cells := Array(line.split("|")).map(func(c): return c.strip_edges())
+		if cells.size() >= 5 and cells[1].begins_with("생-"):
+			thoughts.append([cells[2].get_slice(" (", 1).trim_suffix(")"), cells[3]])
+	eq(thoughts.size(), map.units.size(), "a thought a unit")
+	eq(map.units.map(func(u): return [u.id, u.get("thought", "")]), thoughts)
 
 # Runs a scene, passing every line, until it leaves or hands over to the player.
 func _auto(id: String) -> SceneView:
