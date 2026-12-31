@@ -101,7 +101,7 @@
   {"cmd": "say", "who": "geungusu", "to": "geunchogo", "text": "대왕, 고구려 군사가 북쪽으로 달아났습니다. 벤 적의 머리만 오천이 넘습니다."},
   {"cmd": "say", "who": "geunchogo", "to": "geungusu", "text": "잘 싸웠다. 거둔 것은 장수와 군사들에게 고루 나누어 주고, 오늘은 쉬게 하라."},
   {"cmd": "say", "who": "geungusu", "to": "geunchogo", "text": "붉은 깃발이 꺾이자 저들은 정말로 흩어졌습니다. 사기의 말이 맞았습니다.", "if_flag": "chiyang_flag_fell"},
-  {"cmd": "say", "who": "geungusu", "to": "geunchogo", "text": "왕이 물러나자 저들도 흩어졌습니다. 붉은 깃발을 꺾지 못한 것은 아쉽습니다.", "unless_flag": "chiyang_flag_fell"},
+  {"cmd": "say", "who": "geungusu", "to": "geunchogo", "text": "고구려 왕이 물러나자 저들도 흩어졌습니다. 깃발은 놓쳤지만 사기의 말은 맞았습니다.", "unless_flag": "chiyang_flag_fell"},
   {"cmd": "say", "who": "geunchogo", "to": "sagi", "text": "사기, 앞으로 나오너라."},
   {"cmd": "walk", "who": "sagi", "to": [8, 9]},
   {"cmd": "say", "who": "sagi", "to": "geunchogo", "text": "죄인이 왔습니다. 벌을 주시면 달게 받겠습니다."},

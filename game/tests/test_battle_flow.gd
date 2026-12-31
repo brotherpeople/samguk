@@ -434,7 +434,7 @@ func test_defeat_flow():
 	var gold: int = g.state.gold
 	var levels: Dictionary = g.state.levels.duplicate()
 	_strike(v, foe, king)
-	await _hear(v, "근초고왕", "내가 여기서 쓰러지다니…. 백성들 볼 낯이 없구나.")
+	await _hear(v, "근초고왕", "내가 여기서 물러나다니…. 백성들 볼 낯이 없구나.")
 	await until(func(): return v.fx._result.result == -1, 600, "the defeat window")
 	eq(seen, ["근초고왕이 퇴각하였습니다"])
 	eq(v.fx.level, 3)
