@@ -99,7 +99,9 @@ static func valid_dict(d) -> bool:
 		return false
 	if not (d.get("rng_seed") is String and d.get("rng_state") is String and d.get("units") is Array):
 		return false
-	if not _valid_optional(d) or not d.get("fired", []).all(func(id): return id is String):
+	if not _valid_optional(d) or not SaveStore.is_strings(d.get("fired", [])):
+		return false
+	if not (Conditions.valid(d.get("win", {})) and Conditions.valid(d.get("lose", {}))):
 		return false
 	for entry in d.units:
 		if not (entry is Dictionary and SaveStore.is_cell(entry.get("cell"))
@@ -107,6 +109,9 @@ static func valid_dict(d) -> bool:
 				and _INT_FIELDS.all(func(k): return SaveStore.is_number(entry.get(k)))
 				and _BOOL_FIELDS.all(func(k): return entry.get(k) is bool)
 				and _valid_optional(entry)):
+			return false
+		var xp = entry.get("exp", 0)  # a level up takes each 100
+		if xp < 0 or xp > 99 or xp != floorf(xp):
 			return false
 	return true
 

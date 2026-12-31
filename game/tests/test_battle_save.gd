@@ -65,6 +65,25 @@ func test_bad_optional_keys_rejected():
 		var d := good.duplicate(true)
 		d.units[0][bad[0]] = bad[1]
 		ok(not BattleState.valid_dict(d), str(bad))
+	for exp_value in [-1, 100, 40.5]:
+		var d := good.duplicate(true)
+		d.units[0].exp = exp_value
+		ok(not BattleState.valid_dict(d), "exp %s" % exp_value)
+	for cond in [{"any": 5}, {"all": [3]}, {"type": "nothing"}, {"type": 5}, {"type": "turn_over"},
+			{"type": "turn_over", "turn": "x"}, {"type": "turn", "turn": 2, "phase": "x"}, {"type": "reach"},
+			{"type": "reach", "units": ["geunchogo"], "cells": [[1]]}, {"type": "defeat", "units": "geunchogo"},
+			{"type": "defeat", "units": [1]}, {"type": "count"}, {"type": "count", "side": 1, "at_most": "x"},
+			{"type": "defeat_all", "side": "x"}, {"type": "defeat_all", "talk": 1},
+			{"any": [{"all": [{"type": "survive"}]}]}]:
+		for key in ["win", "lose"]:
+			var d := good.duplicate(true)
+			d[key] = cond
+			ok(not BattleState.valid_dict(d), key + " " + str(cond))
+	for cond in [{}, {"type": "count", "side": 1, "at_least": 2}, {"type": "turn", "turn": 2},
+			{"all": [{"type": "reach", "units": ["geunchogo"], "cells": [[1, 2]]}, {"any": []}]}]:
+		var d := good.duplicate(true)
+		d.win = cond
+		ok(BattleState.valid_dict(d), str(cond))
 	for bad in [["fired", "x"], ["fired", [1]], ["win", []], ["lose", 2], ["victory", 1], ["defeat", {}]]:
 		var d := good.duplicate(true)
 		d[bad[0]] = bad[1]

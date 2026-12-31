@@ -30,6 +30,34 @@ static func met(cond: Dictionary, s: BattleState) -> bool:
 			return count >= cond.get("at_least", 0) and count <= cond.get("at_most", count)
 	return false
 
+# Whether cond has all that met reads, in the right types, all the way down. {} is never met.
+static func valid(cond) -> bool:
+	if not cond is Dictionary or (cond.has("talk") and not cond.talk is Array):
+		return false
+	if cond.is_empty():
+		return true
+	for key in ["any", "all"]:
+		if cond.has(key):
+			return cond[key] is Array and cond[key].all(valid)
+	var type = cond.get("type")
+	if not (type is String and type in LEAVES):
+		return false
+	match type:
+		"defeat":
+			return SaveStore.is_strings(cond.get("units"))
+		"defeat_all":
+			return SaveStore.is_number(cond.get("side", 1))
+		"reach":
+			return SaveStore.is_strings(cond.get("units")) and cond.get("cells") is Array \
+					and cond.cells.all(SaveStore.is_cell)
+		"survive", "turn_over":
+			return SaveStore.is_number(cond.get("turn"))
+		"turn":
+			return SaveStore.is_number(cond.get("turn")) and SaveStore.is_number(cond.get("phase", 0))
+		_:  # count
+			return ["side", "at_least", "at_most"].all(func(k): return SaveStore.is_number(cond.get(k, 0))) \
+					and cond.has("side")
+
 # The leaves that are true now.
 static func deciding(cond: Dictionary, s: BattleState) -> Array[Dictionary]:
 	return leaves(cond).filter(func(leaf): return met(leaf, s))

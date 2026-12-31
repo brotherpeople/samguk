@@ -13,7 +13,9 @@ func test_battle_map_conditions():
 	# The map's own conditions, then those of each event.
 	for group: Dictionary in [data] + data.get("events", []):
 		var found: Array[Dictionary] = []
+		ok(group.get("talk", []) is Array, "talk " + str(group.get("id")))
 		for key in ["when", "win", "lose"]:
+			ok(Conditions.valid(group.get(key, {})), "%s %s" % [key, group.get(key)])
 			found.append_array(Conditions.leaves(group.get(key, {})))
 		for leaf in found:
 			ok(leaf.type in Conditions.LEAVES, str(leaf))
