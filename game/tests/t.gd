@@ -13,3 +13,14 @@ func ok(cond: bool, msg := "") -> void:
 func near(a: float, b: float, eps := 0.001, msg := "") -> void:
 	if absf(a - b) > eps:
 		failures.append("expected %f within %f of %f %s" % [a, eps, b, msg])
+
+# Waits a physics frame at a time until cond is true; past `frames` the test fails instead of waiting on.
+func until(cond: Callable, frames := 600, msg := "") -> bool:
+	for i in frames:
+		if cond.call():
+			return true
+		await Engine.get_main_loop().physics_frame
+	if cond.call():
+		return true
+	failures.append("waited %d frames: %s" % [frames, msg])
+	return false

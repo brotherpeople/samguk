@@ -191,8 +191,7 @@ func test_script_waits_for_the_fade_in():
 	var v: SceneView = load("res://view/scene.tscn").instantiate()
 	v.no_scene_change = true
 	Engine.get_main_loop().root.add_child(v)
-	while v.player == null:
-		await Engine.get_main_loop().physics_frame
+	await until(func(): return v.player != null, 600, "the scene to load")
 	ok(v.busy())
 	ok(not v.dialog.visible, "not while fading in")
 	await _frames(40)
@@ -204,8 +203,7 @@ func _say(who: String, text: String) -> Dictionary:
 
 # A figure hops before its words.
 func _up(v: SceneView) -> void:
-	while not v.dialog.waiting():
-		await Engine.get_main_loop().physics_frame
+	await until(func(): return v.dialog.waiting(), 600, "the words")
 
 func _pass(v: SceneView) -> void:
 	v.dialog.next()  # the rest of the page
@@ -464,8 +462,7 @@ func test_tail_goes_while_the_figure_is_off_screen():
 	v.queue_free()
 
 func _typed(v: SceneView) -> void:
-	while not v.dialog.finished_page():
-		await Engine.get_main_loop().physics_frame
+	await until(func(): return v.dialog.finished_page(), 600, "the page to be typed")
 
 func _enter_once() -> SceneView:
 	var v: SceneView = load("res://view/scene.tscn").instantiate()
@@ -636,8 +633,7 @@ func test_windows_close_before_figures_move():
 		var v := _view()
 		await _skip(v)
 		v.run_script([{"cmd": "say", "who": "villager", "text": "가"}, command, {"cmd": "wait", "frames": 30}])
-		while not v.dialog.waiting():
-			await Engine.get_main_loop().physics_frame
+		await until(func(): return v.dialog.waiting(), 600, "the words")
 		v.dialog.next()
 		v.dialog.next()
 		await _frames(2)
@@ -646,3 +642,20 @@ func test_windows_close_before_figures_move():
 		ok(not v.actor("villager").speaking, "unmarked")
 		await _skip(v)
 		v.queue_free()
+
+func test_say_while_another_walks():
+	Game.settings.speed = 0  # 3 slow cells (24 frames) outlast the speaker's hop (16)
+	var v := _view()
+	await _skip(v)
+	v.run_script([{"cmd": "walk", "who": "elder", "to": [4, 4], "wait": false},
+			{"cmd": "say", "who": "villager", "text": "걷는 동안 말한다."}])
+	await until(func(): return v.dialog.waiting(), 600, "the words")
+	ok(v.actor("elder").walking(), "말이 먼저 시작된다")
+	var slot := TalkSlots.TOP if v.dialog.at.y == 8.0 else TalkSlots.BOTTOM
+	eq(v.dialog.box(slot).tail_x, v._tail_x(v.actor("villager")))
+	ok(v.actor("villager").speaking)
+	ok(not v.actor("elder").speaking)
+	await until(func(): return not v.actor("elder").walking(), 600, "the elder to arrive")
+	eq(v.actor("elder").cell, Vector2i(4, 4))
+	await _skip(v)
+	v.queue_free()

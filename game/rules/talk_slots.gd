@@ -13,10 +13,10 @@ var _slots := {}  # who -> slot
 func slot_for(who: String, speaker_y: int, window_h: int, override: String, picture: bool) -> int:
 	if picture:
 		return BOTTOM
-	var slot := TOP if DialogLayout.box_on_top(speaker_y, window_h) else BOTTOM
 	if override != "":
-		slot = TOP if override == "top" else BOTTOM
-	elif speaker_y == -1:
+		return TOP if override == "top" else BOTTOM  # not remembered
+	var slot := TOP if DialogLayout.box_on_top(speaker_y, window_h) else BOTTOM
+	if speaker_y == -1:
 		return BOTTOM
 	elif _slots.has(who):
 		return _slots[who]

@@ -49,3 +49,9 @@ func test_override_is_one_off():
 	eq(s.slot_for("a", LOW, H, "", false), TalkSlots.TOP)
 	eq(s.slot_for("a", LOW, H, "bottom", false), TalkSlots.BOTTOM)
 	eq(s.slot_for("a", LOW, H, "", false), TalkSlots.TOP, "back to its own slot")
+
+func test_override_is_for_that_line_only():
+	var s := TalkSlots.new()
+	eq(s.slot_for("a", HIGH, H, "top", false), TalkSlots.TOP)
+	eq(s.slot_for("a", HIGH, H, "", false), TalkSlots.BOTTOM, "a's next line follows the position rule")
+	eq(s.slot_for("b", HIGH, H, "", false), TalkSlots.TOP, "b is not pulled by a's one-line override")

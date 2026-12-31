@@ -116,8 +116,7 @@ func test_merchant_opens_the_shop_and_holds_the_scene():
 	v.actor("elder").data.shop = "hanseong"
 	v.click_cell(v.actor("elder").cell)
 	await v.arrived
-	while not v.dialog.waiting():  # it hops first
-		await Engine.get_main_loop().physics_frame
+	await until(func(): return v.dialog.waiting(), 600, "the shopkeeper's words")  # it hops first
 	v.shop.skip_talk()  # its own line, then the greeting
 	ok(v.shop.item_list_open())
 	ok(v.busy(), "the shop holds the scene")
@@ -188,8 +187,7 @@ func test_a_shop_without_goods_does_not_hold_the_scene():
 	v.actor("elder").data.shop = "nowhere"
 	v.click_cell(v.actor("elder").cell)
 	await v.arrived
-	while not v.dialog.waiting():  # it hops first
-		await Engine.get_main_loop().physics_frame
+	await until(func(): return v.dialog.waiting(), 600, "the shopkeeper's words")  # it hops first
 	v.shop.skip_talk()  # its own line
 	await _frames(3)
 	ok(not v.busy())
@@ -207,8 +205,7 @@ func test_real_clicks_in_a_scene():
 		await Engine.get_main_loop().physics_frame
 	v.actor("elder").data.shop = "hanseong"
 	v.talk(v.actor("elder"))
-	while not v.dialog.waiting():  # it hops first
-		await Engine.get_main_loop().physics_frame
+	await until(func(): return v.dialog.waiting(), 600, "the shopkeeper's words")  # it hops first
 	v.shop.skip_talk()
 	_press(_line(v.shop, 0))
 	ok(v.dialog.visible, "the question is up")

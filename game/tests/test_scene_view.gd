@@ -69,8 +69,7 @@ func test_fade_in_is_busy():
 	var v: SceneView = load("res://view/scene.tscn").instantiate()
 	v.no_scene_change = true
 	Engine.get_main_loop().root.add_child(v)  # loads and fades in by itself
-	while v.player == null:
-		await Engine.get_main_loop().physics_frame
+	await until(func(): return v.player != null, 600, "the scene to load")
 	ok(v.busy(), "fading in")
 	v.click_cell(Vector2i(5, 5))
 	await _frames(2)
@@ -102,8 +101,7 @@ func test_door_leaves_once_and_locks():
 func test_menu_on_the_last_step_to_a_door_does_not_enter():
 	var v := _view()
 	v.click_cell(Vector2i(5, 5))
-	while v.player.cell != Vector2i(5, 5):
-		await Engine.get_main_loop().physics_frame
+	await until(func(): return v.player.cell == Vector2i(5, 5), 600, "the last step")
 	v._on_icon("func")
 	v._func.list.right_click()
 	await _frames(20)
@@ -251,8 +249,7 @@ func test_clicking_door_art_goes_through_the_door():
 			v.no_scene_change = true
 			Engine.get_main_loop().root.add_child(v)
 			v.load_scene("hanseong_town")
-			while v.busy():
-				await Engine.get_main_loop().physics_frame
+			await until(func(): return not v.busy(), 600, "the scene to be free")
 			if part.rect[2] > 8:  # the shop's back corner is a sliver
 				_click_art(v, SceneView._rect(part.rect), SceneView._cell(part.anchor),
 						case[1] + SceneView._cell(part.cell))
