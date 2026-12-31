@@ -24,3 +24,17 @@ func test_battle_map_conditions():
 		for survive in found.filter(func(l): return l.type == "survive"):
 			for over in found.filter(func(l): return l.type == "turn_over"):
 				ok(survive.turn < over.turn, "survive must come before turn_over")
+
+func test_battle_map_units():
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CHIYANG + ".json"))
+	var items: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items.json"))
+	var officers := {}  # unit id -> officer id
+	for entry: Dictionary in data.units:
+		if not entry.has("officer"):
+			continue
+		eq(int(entry.side), 0, "an enemy officer " + entry.id)
+		ok(entry.officer in items.start.officers, "unknown officer " + entry.officer)
+		ok(entry.officer not in officers.values(), "officer used twice " + entry.officer)
+		officers[entry.id] = entry.officer
+	eq(officers, {"geunchogo": "geunchogo", "geungusu": "geungusu", "makgohae": "makgohae",
+			"baekje_scholar": "goheung"})

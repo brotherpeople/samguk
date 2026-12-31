@@ -247,6 +247,7 @@ func test_clicking_door_art_goes_through_the_door():
 			Game.state.flags = ["hanseong_refugees"] as Array[String]
 			var v: SceneView = load("res://view/scene.tscn").instantiate()
 			v.no_scene_change = true
+			v.rng_seed = 1
 			Engine.get_main_loop().root.add_child(v)
 			v.load_scene("hanseong_town")
 			await until(func(): return not v.busy(), 600, "the scene to be free")

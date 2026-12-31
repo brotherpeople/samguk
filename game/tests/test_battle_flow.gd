@@ -23,9 +23,31 @@ func test_battle_restores_from_save_dict():
 	g.battle_dict = {"map": "chiyang", "win": "chiyang_after", "state": s.to_dict()}
 	var v := await _view()
 	eq(v.battle.turn, 4); eq(v.battle.units[2].troops, 77)
-	eq(Conditions.turn_limit(v.battle.lose), 20, "conditions come from the map, not the save")
+	eq(Conditions.turn_limit(v.battle.lose), 20, "the saved conditions")
 	eq(g.battle_dict, {}, "used once")
 	eq(v.sprites[v.battle.units[1]].texture, UnitSprite.SHEET_DIM, "a unit that had acted is dim")
+	v.queue_free()
+
+func test_read_slot_takes_an_old_battle():
+	var g := _game()
+	var s := _battle()
+	s.turn = 4
+	var d: Dictionary = load("res://tests/test_battle_save.gd").old_save(s)
+	g.save(2, {"map": "chiyang", "win": "chiyang_after", "state": d})
+	ok(g.read_slot(2))
+	var v := await _view()
+	eq(v.battle.turn, 4)
+	eq(Conditions.turn_limit(v.battle.lose), 20)
+	v.queue_free()
+
+func test_saved_conditions_outlast_the_map():
+	var s := _battle()
+	s.lose = {"type": "turn_over", "turn": 33}
+	s.victory_text = "바뀐 조건"
+	_game().battle_dict = {"map": "chiyang", "win": "chiyang_after", "state": s.to_dict()}
+	var v := await _view()
+	eq(Conditions.turn_limit(v.battle.lose), 33)
+	eq(v.battle.victory_text, "바뀐 조건")
 	v.queue_free()
 
 func test_unknown_unit_id_is_rejected():

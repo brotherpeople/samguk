@@ -32,6 +32,9 @@ const _TEXT_FIELDS := ["id", "name", "nation", "cls"]
 const _INT_FIELDS := ["side", "might", "lead", "level", "troops", "max_troops", "morale",
 		"facing", "buff_turn", "appear_turn"]
 const _BOOL_FIELDS := ["acted", "is_leader", "is_flag", "hit_and_run", "hidden"]
+# Keys an older battle save lacks, by type: the battle's and each unit's. from_dict fills them in.
+const _OPTIONAL := {"win": TYPE_DICTIONARY, "lose": TYPE_DICTIONARY, "victory": TYPE_STRING,
+		"defeat": TYPE_STRING, "fired": TYPE_ARRAY, "officer": TYPE_STRING, "exp": TYPE_INT}
 
 static func load_battle(map_txt: String, battle_json: String, rules_data: RulesData, seed_value: int) -> BattleState:
 	var s := BattleState.new()
@@ -56,6 +59,7 @@ static func load_battle(map_txt: String, battle_json: String, rules_data: RulesD
 		u.hit_and_run = entry.get("hit_and_run", false)
 		u.hidden = entry.get("hidden", false)
 		u.appear_turn = int(entry.get("appear_turn", rules_data.flag.ambush_turn if u.hidden else -1))
+		u.officer = entry.get("officer", "")
 		s.units.append(u)
 	return s
 
@@ -74,10 +78,14 @@ func to_dict() -> Dictionary:
 		var entry := {"cell": [u.cell.x, u.cell.y]}
 		for key in _TEXT_FIELDS + _INT_FIELDS + _BOOL_FIELDS:
 			entry[key] = u.get(key)
+		entry.officer = u.officer
+		entry.exp = u.exp
 		saved_units.append(entry)
 	# The seed and state are 64-bit, more than a JSON number holds.
 	return {"turn": turn, "phase": phase, "result": result, "flag_fallen": flag_fallen.duplicate(),
-			"rng_seed": str(rng.seed), "rng_state": str(rng.state), "units": saved_units}
+			"rng_seed": str(rng.seed), "rng_state": str(rng.state), "units": saved_units,
+			"win": win, "lose": lose, "victory": victory_text, "defeat": defeat_text,
+			"fired": fired.duplicate()}
 
 # Whether d has all that from_dict reads, in the right types.
 static func valid_dict(d) -> bool:
@@ -91,11 +99,23 @@ static func valid_dict(d) -> bool:
 		return false
 	if not (d.get("rng_seed") is String and d.get("rng_state") is String and d.get("units") is Array):
 		return false
+	if not _valid_optional(d) or not d.get("fired", []).all(func(id): return id is String):
+		return false
 	for entry in d.units:
 		if not (entry is Dictionary and SaveStore.is_cell(entry.get("cell"))
 				and _TEXT_FIELDS.all(func(k): return entry.get(k) is String)
 				and _INT_FIELDS.all(func(k): return SaveStore.is_number(entry.get(k)))
-				and _BOOL_FIELDS.all(func(k): return entry.get(k) is bool)):
+				and _BOOL_FIELDS.all(func(k): return entry.get(k) is bool)
+				and _valid_optional(entry)):
+			return false
+	return true
+
+static func _valid_optional(d: Dictionary) -> bool:
+	for key: String in _OPTIONAL:
+		if not d.has(key):
+			continue
+		var type: int = _OPTIONAL[key]
+		if not (SaveStore.is_number(d[key]) if type == TYPE_INT else typeof(d[key]) == type):
 			return false
 	return true
 
@@ -104,8 +124,9 @@ static func known_units(d: Dictionary, battle_json: String) -> bool:
 	var ids: Array = JSON.parse_string(battle_json).units.map(func(entry): return entry.id)
 	return d.units.all(func(entry): return entry.id in ids)
 
-# null unless valid_dict(d).
-static func from_dict(d: Dictionary, map_txt: String, rules_data: RulesData) -> BattleState:
+# null unless valid_dict(d). The battle's data file gives the events, which are not saved, and
+# what an older save lacks.
+static func from_dict(d: Dictionary, map_txt: String, rules_data: RulesData, battle_json: String) -> BattleState:
 	if not valid_dict(d):
 		return null
 	var s := BattleState.new()
@@ -119,6 +140,16 @@ static func from_dict(d: Dictionary, map_txt: String, rules_data: RulesData) -> 
 	s.flag_fallen.assign(d.flag_fallen)
 	s.rng.seed = int(d.rng_seed)
 	s.rng.state = int(d.rng_state)  # after the seed, which resets the state
+	var data: Dictionary = JSON.parse_string(battle_json)
+	s.read_conditions(data)
+	s.win = d.get("win", s.win)
+	s.lose = d.get("lose", s.lose)
+	s.victory_text = d.get("victory", s.victory_text)
+	s.defeat_text = d.get("defeat", s.defeat_text)
+	s.fired.assign(d.get("fired", []))
+	var officers := {}  # unit id -> officer id, as the data file has them
+	for entry: Dictionary in data.units:
+		officers[entry.id] = entry.get("officer", "")
 	for entry: Dictionary in d.units:
 		var u := Unit.new()
 		for key in _TEXT_FIELDS + _BOOL_FIELDS:
@@ -126,6 +157,8 @@ static func from_dict(d: Dictionary, map_txt: String, rules_data: RulesData) -> 
 		for key in _INT_FIELDS:
 			u.set(key, int(entry[key]))
 		u.cell = Vector2i(int(entry.cell[0]), int(entry.cell[1]))
+		u.officer = entry.get("officer", officers.get(u.id, ""))
+		u.exp = int(entry.get("exp", 0))
 		s.units.append(u)
 	return s
 

@@ -14,6 +14,12 @@ class ScriptErrors extends Logger:
 const TIMEOUT_FRAMES := 1200
 const TEST_DIR := "user://test_tmp/"  # where Game saves while tests run
 
+# What an aborted or careless test left under the root, where it could take the next one's input.
+func _free_leftovers(keep: Array[Node]) -> void:
+	for node in root.get_children():
+		if node not in keep:
+			node.free()
+
 # Before each test: Game starts afresh and writes only under TEST_DIR, whatever the last test left.
 func _isolate_game() -> void:
 	var game := root.get_node("Game")
@@ -45,6 +51,7 @@ func _initialize() -> void:
 	var total := 0
 	var failed := 0
 	var player_files := _player_files()
+	var autoloads := root.get_children()
 	DirAccess.make_dir_recursive_absolute(TEST_DIR)
 	for file in DirAccess.get_files_at("res://tests"):
 		if not file.match("test_*.gd"):
@@ -59,6 +66,7 @@ func _initialize() -> void:
 			if not test_name.begins_with("test_"):
 				continue
 			errors.messages.clear()
+			_free_leftovers(autoloads)
 			_isolate_game()
 			var t = script.new()
 			if t.has_method("before_each"):

@@ -86,8 +86,7 @@ func _load_battle(battle_json: String) -> bool:
 	Game.battle_dict = {}
 	if not saved.is_empty() and BattleState.valid_dict(saved.state) \
 			and BattleState.known_units(saved.state, battle_json):
-		battle = BattleState.from_dict(saved.state, map_txt, rules)
-		battle.read_conditions(_info)  # a save does not hold them
+		battle = BattleState.from_dict(saved.state, map_txt, rules, battle_json)
 		return true
 	battle = BattleState.load_battle(map_txt, battle_json, rules, randi())
 	return false
