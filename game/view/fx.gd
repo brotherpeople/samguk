@@ -322,6 +322,7 @@ func _play(events: Array) -> void:
 					_follow(event.cell)
 				await sprite.blink(3)
 				sprite.visible = true
+				_hud.unshown.erase(event.unit)
 				# One notice, after the last ambusher of the batch.
 				if i + 1 == events.size() or events[i + 1].type != "ambush":
 					await notice(lines[0], MESSAGE_FRAMES, event.unit)

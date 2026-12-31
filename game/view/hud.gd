@@ -69,6 +69,7 @@ var shown_troops := {}  # Unit -> troops to draw, while an effect lags behind th
 var shown_morale := {}  # the same for morale
 var faces := {}  # unit id -> name in faces.json; units without one get an empty box
 var conditions: Array[String] = []  # victory and defeat while their window is up
+var unshown := {}  # Unit -> true for an ambush not yet on screen; the rules reveal it earlier
 var thoughts := {}  # unit id -> what the unit thinks
 var tab := 0  # into TABS; not saved
 var _mouse := Vector2(-1, -1)  # for the row under it
@@ -192,7 +193,7 @@ static func row_rect(i: int) -> Rect2:
 func list_rows(side: int) -> Array[Unit]:
 	var rows: Array[Unit] = []
 	for u in _state.units:
-		if u.side == side and not u.hidden:
+		if u.side == side and not unshown.has(u):
 			rows.append(u)
 	return rows
 
@@ -303,6 +304,12 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_cancel") or click == MOUSE_BUTTON_RIGHT \
 			or click == MOUSE_BUTTON_LEFT and CONFIRM_NO.has_point(event.position):
 		_close_confirm(false)
+
+# The mouse leaving the game window leaves no row lit.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_EXIT:
+		_mouse = Vector2(-1, -1)
+		queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:  # not marked handled: the map cursor follows it too

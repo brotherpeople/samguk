@@ -63,6 +63,9 @@ func _ready() -> void:
 			hud.thoughts[entry.id] = entry.thought
 		if entry.has("retreat_line"):
 			fx.retreat_lines[entry.id] = entry.retreat_line
+	for u in battle.units:
+		if u.hidden:
+			hud.unshown[u] = true
 	add_child(hud)
 	add_child(fx)
 	add_child(notice)

@@ -587,7 +587,9 @@ func test_list_rows_skip_hidden_keep_down():
 	_named_unit(v, "goguryeo_tiger").troops = 0
 	eq(v.hud.list_rows(1).size(), 9, "a unit that is down stays")
 	for id in ["goguryeo_ambush_1", "goguryeo_ambush_2"]:
-		_named_unit(v, id).hidden = false
+		var u := _named_unit(v, id)
+		u.hidden = false
+		v.hud.unshown.erase(u)  # as the ambush effect does
 	eq(v.hud.list_rows(1).size(), 11)
 	v.queue_free()
 
@@ -610,6 +612,10 @@ func test_list_click_selects():
 	await until(func(): return v.state == v.State.SELECTED, 300, "selected")
 	eq([v.selected, v.cursor.cell, v.map_view.scroll],
 			[prince, prince.cell, v.map_view.center_on(prince.cell)])
+	var king := _named_unit(v, "geunchogo")
+	_list_click(v, king)  # another row while one unit is picked
+	await until(func(): return v.state == v.State.SELECTED, 300, "picked from SELECTED")
+	eq([v.selected, v.cursor.cell, v.map_view.scroll], [king, king.cell, v.map_view.center_on(king.cell)])
 	v._on_cancel()
 	prince.acted = true
 	away.call()
@@ -647,4 +653,23 @@ func test_thought_or_preview():
 	v.cursor.targets = [foe.cell] as Array[Vector2i]
 	v.cursor.jump(foe.cell)
 	eq(v.hud.box_lines()[0], "공격 예상")
+	v.queue_free()
+
+func test_list_hides_ambush_until_it_is_shown():
+	var v := await _quiet()
+	var ambushers: Array[Unit] = []
+	for id in ["goguryeo_ambush_1", "goguryeo_ambush_2"]:
+		var u := _named_unit(v, id)
+		u.troops = u.max_troops
+		u.appear_turn = v.battle.turn
+		ambushers.append(u)
+	var listed := func(): return ambushers.filter(func(u): return u in v.hud.list_rows(1)).size()
+	v.hud.end_turn_pressed.emit()
+	_click(v, Hud.CONFIRM_YES.get_center())
+	await until(func(): return v.hud._message.begins_with("적군 차례"), 300, "the enemy turn notice")
+	ok(not ambushers[0].hidden, "the rules have revealed them")
+	eq(listed.call(), 0, "not on screen yet")
+	await until(func(): return v.hud._message == "매복이다!", 600, "the ambush")
+	eq(listed.call(), 2, "shown")
+	await _next_turn(v)
 	v.queue_free()
