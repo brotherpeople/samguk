@@ -14,7 +14,8 @@
   "start": {
     "gold": 500,
     "officers": ["geunchogo", "geungusu", "makgohae", "goheung"],
-    "equip": {"geunchogo": "hwandu", "geungusu": "gangcheol", "makgohae": "cheolgap", "goheung": "jukgan"}
+    "equip": {"geunchogo": "hwandu", "geungusu": "gangcheol", "makgohae": "cheolgap", "goheung": "jukgan"},
+    "levels": {"geunchogo": 8, "geungusu": 6, "makgohae": 6, "goheung": 5}
   },
   "shops": {"hanseong": ["yakcho", "tangyak", "takju"]}
 }

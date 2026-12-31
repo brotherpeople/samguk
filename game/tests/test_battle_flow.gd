@@ -40,6 +40,24 @@ func test_read_slot_takes_an_old_battle():
 	eq(Conditions.turn_limit(v.battle.lose), 20)
 	v.queue_free()
 
+func test_battle_uses_the_officers_levels():
+	_game().state.levels.geunchogo = 10
+	var v := await _view()
+	var king: Unit = v.battle.units[0]
+	eq([king.id, king.level, king.max_troops, king.troops], ["geunchogo", 10, 640, 640])
+	v.queue_free()
+
+func test_restored_battle_ignores_officer_levels():
+	var g := _game()
+	var s := _battle()
+	s.units[0].troops = 300
+	g.battle_dict = {"map": "chiyang", "win": "chiyang_after", "state": s.to_dict()}
+	g.state.levels.geunchogo = 10
+	var v := await _view()
+	var king: Unit = v.battle.units[0]
+	eq([king.id, king.level, king.troops, king.max_troops], ["geunchogo", 8, 300, 600])
+	v.queue_free()
+
 func test_saved_conditions_outlast_the_map():
 	var s := _battle()
 	s.lose = {"type": "turn_over", "turn": 33}

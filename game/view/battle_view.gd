@@ -88,7 +88,7 @@ func _load_battle(battle_json: String) -> bool:
 			and BattleState.known_units(saved.state, battle_json):
 		battle = BattleState.from_dict(saved.state, map_txt, rules, battle_json)
 		return true
-	battle = BattleState.load_battle(map_txt, battle_json, rules, randi())
+	battle = BattleState.load_battle(map_txt, battle_json, rules, randi(), Game.state.officer_records())
 	return false
 
 # From black to the map; input stays locked until it is light.

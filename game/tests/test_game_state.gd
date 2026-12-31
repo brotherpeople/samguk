@@ -85,3 +85,46 @@ func test_bad_flags_rejected():
 	for bad in [["refugees", 1], "refugees", null]:
 		d["flags"] = bad
 		eq(GameState.from_dict(d), null, str(bad))
+
+func test_new_game_copies_start_levels():
+	var s := GameState.new_game(items)
+	eq(s.levels, {"geunchogo": 8, "geungusu": 6, "makgohae": 6, "goheung": 5})
+	eq(s.exp, {"geunchogo": 0, "geungusu": 0, "makgohae": 0, "goheung": 0})
+
+func test_levels_round_trip():
+	var s := GameState.new_game(items)
+	s.take_officers({"geunchogo": {"level": 10, "exp": 42}})
+	var back := GameState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
+	eq(back.levels, s.levels)
+	eq(back.exp, s.exp)
+	eq(back.officer_records().geunchogo, {"level": 10, "exp": 42})
+	eq(back.officer_records().goheung, {"level": 5, "exp": 0})
+
+func test_old_save_gets_start_levels():
+	var d := GameState.new_game(items).to_dict()
+	d.erase("levels")
+	d.erase("exp")
+	var back := GameState.from_dict(JSON.parse_string(JSON.stringify(d)))
+	ok(back != null)
+	if back != null:
+		eq(back.levels, {"geunchogo": 8, "geungusu": 6, "makgohae": 6, "goheung": 5})
+		eq(back.exp, {"geunchogo": 0, "geungusu": 0, "makgohae": 0, "goheung": 0})
+
+func test_bad_levels_rejected():
+	var good := GameState.new_game(items).to_dict()
+	for bad in [["levels", 0], ["levels", "8"], ["exp", -1], ["exp", 100]]:
+		var d: Dictionary = good.duplicate(true)
+		d[bad[0]]["geunchogo"] = bad[1]
+		eq(GameState.from_dict(d), null, str(bad))
+	for key in ["levels", "exp"]:
+		var d: Dictionary = good.duplicate(true)
+		d[key] = []
+		eq(GameState.from_dict(d), null, key)
+
+func test_set_flag():
+	var s := GameState.new_game(items)
+	s.set_flag("refugees", true)
+	s.set_flag("refugees", true)
+	eq(s.flags, ["refugees"] as Array[String])
+	s.set_flag("refugees", false)
+	eq(s.flags, [] as Array[String])
