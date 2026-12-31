@@ -174,10 +174,12 @@ func test_enemy_scenes_only_play():
 		ok(d.script.all(func(c): return c.cmd != "free"), id)
 
 # Every row of the approved dialogue is in the scenes, with its speaker, word for word and in order.
+# A row numbered like "9-1b" is the line said instead when the red flag stood ("unless_flag").
 func test_dialogue_is_the_approved_one():
 	var path := ProjectSettings.globalize_path("res://").path_join("../docs/story/chapter3-dialogue.md")
 	var ids := {"서술": ""}  # name -> id, from the rows that give it in brackets
 	var rows := {}  # scene number -> [name, text]
+	var others := {}  # the same for the "b" rows
 	for line in FileAccess.get_file_as_string(path).split("\n"):
 		var cells := Array(line.split("|")).map(func(c): return c.strip_edges())
 		if cells.size() < 6 or not cells[1].contains("-") or not cells[1].split("-")[0].is_valid_int():
@@ -187,25 +189,33 @@ func test_dialogue_is_the_approved_one():
 		var speaker: String = cells[2].get_slice(" (", 0)
 		if " (" in cells[2]:
 			ids[speaker] = cells[2].get_slice(" (", 1).trim_suffix(")")
-		if not rows.has(number):
-			rows[number] = []
-		rows[number].append([speaker, text])
+		var into: Dictionary = others if cells[1].ends_with("b") else rows
+		if not into.has(number):
+			into[number] = []
+		into[number].append([speaker, text])
 	var scenes := {1: "prologue", 2: "goguryeo_camp", 3: "hanseong_palace", 4: "hanseong_town", 6: "chiyang_camp",
 			7: "goguryeo_front", 9: "goguryeo_retreat", 10: "chiyang_after"}
 	var total := 0
+	var alternates := 0
+	var row_of := func(c): return [c.get("who", ""), c.text.replace("\n", " ")]  # a break is layout, not words
+	var id_of := func(row): return [ids.get(row[0], row[0]), row[1]]
 	for number: int in scenes:
 		var d := _scene(scenes[number])
-		var said: Array = _commands(d).filter(func(c): return c.has("text")).map(
-				func(c): return [c.get("who", ""), c.text.replace("\n", " ")])  # a break is layout, not words
+		var spoken: Array = _commands(d).filter(func(c): return c.has("text"))
+		var said: Array = spoken.filter(func(c): return not c.has("unless_flag")).map(row_of)
+		var instead: Array = spoken.filter(func(c): return c.has("unless_flag")).map(row_of)
+		eq(instead, others.get(number, []).map(id_of), scenes[number] + " alternates")
+		alternates += instead.size()
 		for a in d.get("actors", []):
 			said.append_array(a.get("lines", []).map(func(text): return [a.id, text]))
-		var approved: Array = rows[number].map(func(row): return [ids.get(row[0], row[0]), row[1]])
+		var approved: Array = rows[number].map(id_of)
 		if number == 4:  # the residents' talk is not in one order
 			said.sort()
 			approved.sort()
 		eq(said, approved, scenes[number])
 		total += said.size()
 	eq(total, 162)
+	eq(alternates, 5)
 
 # The battle lines of the document are the map's, in order: the opening, the retreats in unit order,
 # then the talk of the lose conditions.
@@ -250,6 +260,66 @@ func test_auto_run_every_scripted_scene():
 		Game.new_game_state_only()
 		var v: SceneView = await _auto(id)
 		eq(v.last_goto, expect[id], id)
+		v.queue_free()
+
+# The lines of the two scenes after the battle that depend on whether the red flag was brought down.
+const FLAG_LINES := {
+	"goguryeo_retreat": [
+		["붉은 깃발이 꺾이자 고구려군은 무너졌다. 살아남은 군사들이 북으로 달아났다.",
+				"왕이 물러나자 고구려군도 뒤를 따랐다. 붉은 깃발은 꺾이지 않은 채 북으로 향했다."],
+		["깃발은…. 붉은 깃발은 어찌 되었느냐.", "깃발은…. 붉은 깃발은 무사하냐."],
+		["꺾였습니다. 그 마부가 저들에게 일러바친 것이 틀림없습니다.",
+				"무사합니다. 허나 저들은 깃발만 노렸습니다. 그 마부가 일러바친 것이 틀림없습니다."],
+		["저를 벌하십시오. 깃발을 지키지 못했습니다.", "저를 벌하십시오. 깃발은 지켰으나 대왕을 지키지 못했습니다."],
+	],
+	"chiyang_after": [
+		["붉은 깃발이 꺾이자 저들은 정말로 흩어졌습니다. 사기의 말이 맞았습니다.",
+				"왕이 물러나자 저들도 흩어졌습니다. 붉은 깃발을 꺾지 못한 것은 아쉽습니다."],
+	],
+}
+
+func test_flag_branches_play_through():
+	for fell in [true, false]:
+		for id in FLAG_LINES:
+			Game.new_game_state_only()
+			Game.state.set_flag("chiyang_flag_fell", fell)
+			var v: SceneView = load("res://view/scene.tscn").instantiate()
+			v.no_scene_change = true
+			v.rng_seed = 1
+			Engine.get_main_loop().root.add_child(v)
+			v.load_scene(id)
+			var said := {}
+			v.dialog.advanced.connect(func(): said[" ".join(v.dialog._pages).replace("\n", " ")] = true)
+			v.dialog.fast = true
+			var cut_4 := [false]  # seen on any frame
+			await until(func():
+					var picture: Texture2D = v.dialog._picture
+					cut_4[0] = cut_4[0] or (picture != null and picture.resource_path.ends_with("cut_4.png"))
+					v.dialog.next()
+					return v.last_goto != "", 500, id)
+			for pair: Array in FLAG_LINES[id]:
+				eq(said.has(pair[0]), fell, "%s %s: %s" % [id, fell, pair[0]])
+				eq(said.has(pair[1]), not fell, "%s %s: %s" % [id, fell, pair[1]])
+			eq(cut_4[0], fell and id == "goguryeo_retreat", "%s %s cut_4" % [id, fell])
+			v.queue_free()
+
+# The first picture, under the fade, is picked from the commands that will run.
+func test_no_flag_scene_fades_in_on_black():
+	for fell in [false, true]:
+		Game.new_game_state_only()
+		Game.state.scene = "goguryeo_retreat"
+		Game.state.set_flag("chiyang_flag_fell", fell)
+		var v: SceneView = load("res://view/scene.tscn").instantiate()
+		v.no_scene_change = true
+		Engine.get_main_loop().root.add_child(v)
+		await until(func(): return not v._data.is_empty(), 60, "loaded")
+		ok(v._fading, "fading in")
+		var seen := {}  # has_picture() on each frame of the fade
+		await until(func():
+				if v._fading:
+					seen[v.dialog.has_picture()] = true
+				return not v._fading, 200, "faded in")
+		eq(seen.keys(), [fell], "picture under the fade, flag fell %s" % fell)
 		v.queue_free()
 
 func test_refugees_come_in_once():

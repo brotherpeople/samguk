@@ -7,6 +7,19 @@ func test_runner_waits_for_done():
 	r.done(); eq(r.current().cmd, "wait")
 	r.done(); ok(r.finished()); eq(r.current(), {})
 
+func test_runner_skips_by_flag():
+	var commands := [{"cmd": "say", "text": "a", "if_flag": "X"}, {"cmd": "say", "text": "b", "unless_flag": "X"},
+			{"cmd": "say", "text": "c"}]
+	for case in [[["X"], ["a", "c"]], [[], ["b", "c"]]]:
+		var r := ScriptRunner.new(commands, case[0])
+		var said := []
+		while not r.finished():
+			said.append(r.current().text)
+			r.done()
+		eq(said, case[1], str(case[0]))
+	ok(ScriptRunner.new(commands.slice(0, 1), []).finished(), "all that is left is skipped")
+	eq(ScriptRunner.new(commands.slice(0, 1), []).current(), {})
+
 func test_pages_wrap_and_split():
 	eq(DialogLayout.text_width("가a"), 24)
 	var long := "가나다라마바사아자차 ".repeat(9).strip_edges()  # 9 words of 160 px

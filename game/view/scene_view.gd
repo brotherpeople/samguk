@@ -107,8 +107,9 @@ func _start() -> void:
 	load_scene(Game.state.scene)
 	if not _leaving:
 		var script: Array = _once().get("script", _data.get("script", []))
-		if not script.is_empty() and script[0].cmd in ["narrate", "picture"]:
-			dialog.show_picture(script[0].get("image", ""))  # fade in on the picture, not an empty window
+		var first: Dictionary = ScriptRunner.new(script, Game.state.flags).current()
+		if first.get("cmd", "") in ["narrate", "picture"]:
+			dialog.show_picture(first.get("image", ""))  # fade in on the picture, not an empty window
 		await _fx.fade(Fx.LEVELS.size() - 1, false)
 		_fading = false
 		_play()
@@ -198,7 +199,7 @@ func _play() -> void:
 	var once := _once()
 	if not once.is_empty():
 		await run_script(once.script)
-		Game.state.flags.append(once.flag)
+		Game.state.set_flag(once.flag, true)
 		if _leaving:
 			return
 	run_script(_data.get("script", []))
@@ -210,7 +211,7 @@ func _show_info() -> void:
 
 # Carries out the commands in turn; "free" or the end of the list hands the scene to the player.
 func run_script(commands: Array) -> void:
-	var runner := ScriptRunner.new(commands)
+	var runner := ScriptRunner.new(commands, Game.state.flags)
 	_talking = true
 	_pinned = ""
 	dialog.keeps = true
