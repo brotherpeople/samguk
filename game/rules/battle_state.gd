@@ -26,6 +26,7 @@ const DEFAULT_LOSE := {}
 var _moves := {}  # Unit -> {cell, facing, cost} of a move not yet acted on
 var _runner: Unit  # unit that attacked and may still move
 var _runner_budget := 0  # movement it has left, fixed when it attacked
+var _goal_given := false
 
 # Every Unit field but cell, by the type it is saved as.
 const _TEXT_FIELDS := ["id", "name", "nation", "cls"]
@@ -36,7 +37,8 @@ const _BOOL_FIELDS := ["acted", "is_leader", "is_flag", "hit_and_run", "hidden"]
 const _OPTIONAL := {"win": TYPE_DICTIONARY, "lose": TYPE_DICTIONARY, "victory": TYPE_STRING,
 		"defeat": TYPE_STRING, "fired": TYPE_ARRAY, "officer": TYPE_STRING, "exp": TYPE_INT}
 
-static func load_battle(map_txt: String, battle_json: String, rules_data: RulesData, seed_value: int) -> BattleState:
+static func load_battle(map_txt: String, battle_json: String, rules_data: RulesData, seed_value: int,
+		officers := {}) -> BattleState:  # officer id -> {level, exp}
 	var s := BattleState.new()
 	s.rules = rules_data
 	s.map = BattleMap.from_text(map_txt, rules_data)
@@ -60,6 +62,12 @@ static func load_battle(map_txt: String, battle_json: String, rules_data: RulesD
 		u.hidden = entry.get("hidden", false)
 		u.appear_turn = int(entry.get("appear_turn", rules_data.flag.ambush_turn if u.hidden else -1))
 		u.officer = entry.get("officer", "")
+		if officers.has(u.officer):
+			var record: Dictionary = officers[u.officer]
+			u.max_troops += (int(record.level) - u.level) * int(rules_data.growth.troops_per_level)
+			u.troops = u.max_troops
+			u.level = int(record.level)
+			u.exp = int(record.exp)
 		s.units.append(u)
 	return s
 
@@ -235,6 +243,7 @@ func attack(att: Unit, def: Unit) -> Dictionary:
 				"phalanx": combat.phalanx_cut(att, units)})
 		if not att.alive():
 			_down(att, def, out)
+	_gain_exp(att, rules.growth.exp_down if not def.alive() else rules.growth.exp_attack)
 	if att.alive() and att.hit_and_run:
 		_runner = att
 		_runner_budget = run_budget
@@ -251,6 +260,7 @@ func scholar_buff(u: Unit) -> void:
 		_shift_morale(other, int(rules.classes.scholar.buff_morale))
 		morale.append(other.morale)
 	log.append({"type": "buff", "unit": u, "targets": targets, "morale": morale})
+	_gain_exp(u, rules.growth.exp_buff)
 	finish(u)
 
 func finish(u: Unit) -> void:
@@ -286,6 +296,42 @@ func end_phase() -> void:
 			u.troops += heal
 			log.append({"type": "heal", "unit": u, "amount": heal, "troops": u.troops})
 	_check_result()
+
+# For a victory by reaching a place or holding out, every officer of the battle gets more experience,
+# those who retreated too. Returns the units that went up a level. Only the first call does anything.
+func goal_bonus() -> Array[Unit]:
+	var levelled: Array[Unit] = []
+	if result != 1 or _goal_given \
+			or not Conditions.deciding(win, self).any(func(leaf): return leaf.type in ["reach", "survive"]):
+		return levelled
+	_goal_given = true
+	for u in units:
+		var before := u.level
+		_gain_exp(u, rules.growth.exp_goal)
+		if u.level > before:
+			levelled.append(u)
+	return levelled
+
+# Officer id -> {level, exp} of the battle's officers, to carry on after it.
+func officer_records() -> Dictionary:
+	var records := {}
+	for u in units:
+		if u.side == 0 and u.officer != "":
+			records[u.officer] = {"level": u.level, "exp": u.exp}
+	return records
+
+# Only an officer of our side gains experience. A retreated one levels up but gets no troops back.
+func _gain_exp(u: Unit, amount: int) -> void:
+	if u.side != 0 or u.officer == "":
+		return
+	u.exp += amount
+	while u.exp >= rules.growth.exp_level:
+		u.exp -= rules.growth.exp_level
+		u.level += 1
+		u.max_troops += rules.growth.troops_per_level
+		if u.alive():
+			u.troops = mini(u.troops + rules.growth.troops_per_level, u.max_troops)
+		log.append({"type": "level", "unit": u})
 
 func _move_budget(u: Unit) -> int:
 	return _runner_budget if hit_and_run_pending(u) else _budget(u)

@@ -30,3 +30,8 @@ func test_number_types():
 	eq(typeof(R.terrain.g.heal), TYPE_FLOAT); eq(typeof(R.classes.foot.attack_terrain.g), TYPE_FLOAT)
 	eq(typeof(R.classes.archer.counter), TYPE_FLOAT)
 	eq(typeof(R.classes.foot.def), TYPE_INT); eq(typeof(R.classes.cavalry.move_cost.f), TYPE_INT); eq(typeof(R.terrain.g.cost), TYPE_INT)
+func test_growth():
+	var expected := {"exp_attack": 10, "exp_down": 30, "exp_buff": 10, "exp_goal": 50, "exp_level": 100, "troops_per_level": 20}
+	eq(R.growth, expected)
+	for key in expected:
+		eq(typeof(R.growth[key]), TYPE_INT, key)

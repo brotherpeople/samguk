@@ -28,5 +28,6 @@
   "flag": {"collapse_ratio": 0.5, "ambush_turn": 5},
   "nation": {"phalanx_per": 0.1, "phalanx_max": 0.3, "silla_archer_range": 3},
   "misc": {"rand": 0.1, "min_damage": 10, "level_mult": 2, "atk_mult": 2},
-  "ai": {"hold_range": 4}
+  "ai": {"hold_range": 4},
+  "growth": {"exp_attack": 10, "exp_down": 30, "exp_buff": 10, "exp_goal": 50, "exp_level": 100, "troops_per_level": 20}
 }

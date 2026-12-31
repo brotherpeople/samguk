@@ -326,3 +326,83 @@ func test_counter_logs_the_attackers_phalanx():
 	s.attack(att, mk("tiger", Vector2i(4, 0), 1))
 	eq(s.log[-1].type, "counter")
 	near(s.log[-1].phalanx, 0.1); near(s.log[-2].phalanx, 0.0)
+
+# A unit that is an officer's, so it gains experience.
+func officer(cls: String, cell: Vector2i, side := 0, troops := 500) -> Unit:
+	var u := mk(cls, cell, side, troops)
+	u.officer = "o%d" % s.units.size()
+	return u
+
+func test_exp_for_attack_down_and_buff():
+	var att := officer("foot", Vector2i(3, 0))
+	var foe := officer("foot", Vector2i(4, 0), 1)
+	s.attack(att, foe)
+	eq(att.exp, 10); eq(foe.exp, 0, "no experience for the enemy or for a counter")
+	att.acted = false; foe.troops = 1
+	s.attack(att, foe)
+	eq(att.exp, 40, "30 in place of 10")
+	var scholar := officer("scholar", Vector2i(0, 2))
+	s.scholar_buff(scholar)
+	eq(scholar.exp, 10, "with no one to cheer too")
+	var nameless := mk("foot", Vector2i(6, 0))
+	s.attack(nameless, mk("foot", Vector2i(7, 0), 1))
+	eq(nameless.exp, 0)
+
+func test_level_up_carries_over():
+	var att := officer("foot", Vector2i(3, 0))
+	att.exp = 95; att.troops = 300
+	var res = s.attack(att, mk("tiger", Vector2i(4, 0), 1))
+	eq(att.exp, 5); eq(att.level, 6); eq(att.max_troops, 520)
+	eq(att.troops, mini(300 - res.counter + 20, 520))
+	eq(s.log.map(func(e): return e.type), ["attack", "counter", "level"])
+	eq(s.log[-1].unit, att)
+	var twice := officer("foot", Vector2i(3, 2))
+	twice.exp = 190
+	s.attack(twice, mk("foot", Vector2i(4, 2), 1, 1))
+	eq(twice.level, 7); eq(twice.exp, 20); eq(twice.max_troops, 540); eq(twice.troops, 540)
+
+func test_dead_unit_levels_without_troops():
+	var att := officer("foot", Vector2i(3, 0), 0, 1)
+	att.exp = 95
+	s.attack(att, mk("tiger", Vector2i(4, 0), 1))
+	eq(att.level, 6); eq(att.exp, 5); eq(att.troops, 0); ok(not att.alive())
+
+func test_goal_bonus_only_for_reach_and_survive():
+	var a := officer("foot", Vector2i(3, 0))
+	var foe := mk("foot", Vector2i(4, 0), 1, 1)
+	s.attack(a, foe)
+	eq(s.result, 1); eq(s.goal_bonus(), [] as Array[Unit]); eq(a.exp, 30)
+	before_each()
+	a = officer("foot", Vector2i(3, 0))
+	var gone := officer("foot", Vector2i(3, 1), 0, 0)
+	var nameless := mk("foot", Vector2i(3, 2))
+	foe = officer("foot", Vector2i(6, 0), 1)
+	gone.exp = 60
+	s.win = {"type": "survive", "turn": 1}
+	eq(s.goal_bonus(), [] as Array[Unit], "not before the battle is won")
+	s.end_phase(); s.end_phase()
+	eq(s.result, 1)
+	eq(s.goal_bonus(), [gone] as Array[Unit])
+	eq([a.exp, gone.exp, gone.level, gone.troops, nameless.exp, foe.exp], [50, 10, 6, 0, 0, 0])
+	eq(s.goal_bonus(), [] as Array[Unit])
+	eq([a.exp, gone.exp], [50, 10], "given once")
+
+func _chiyang(officers := {}) -> BattleState:
+	return BattleState.load_battle(FileAccess.get_file_as_string("res://data/maps/chiyang.txt"),
+			FileAccess.get_file_as_string("res://data/maps/chiyang.json"), R, 1, officers)
+
+func test_officer_levels_apply_on_load():
+	var b := _chiyang({"geunchogo": {"level": 10, "exp": 40}})
+	var king: Unit = b.units[0]
+	eq([king.level, king.exp, king.max_troops, king.troops], [10, 40, 640, 640])
+	var prince: Unit = b.units[1]
+	eq([prince.level, prince.exp, prince.max_troops, prince.troops], [6, 0, 500, 500])
+	king = _chiyang().units[0]
+	eq([king.level, king.troops, king.exp], [8, 600, 0])
+
+func test_officer_records():
+	var b := _chiyang({"geunchogo": {"level": 10, "exp": 40}})
+	b.units[1].troops = 0
+	var records := b.officer_records()
+	eq(records.keys(), ["geunchogo", "geungusu", "makgohae", "goheung"])
+	eq(records.geunchogo, {"level": 10, "exp": 40})

@@ -101,6 +101,8 @@ static func notice_lines(event: Dictionary) -> Array[String]:
 			lines.append(subject(event.unit.name) + " 퇴각하였습니다")
 		"ambush":
 			lines.append("매복이다!")
+		"level":
+			lines.append(event.unit.name + "의 레벨이 올랐습니다")
 		"buff":
 			for u: Unit in event.targets:
 				lines.append(u.name + "의 사기가 올라갑니다")
@@ -251,6 +253,9 @@ func _play(events: Array) -> void:
 				if i + 1 == events.size() or events[i + 1].type != "ambush":
 					await notice(lines[0], MESSAGE_FRAMES, event.unit)
 				ambushed = true
+			"level":
+				_follow(event.unit.cell)
+				await notice(lines[0], MESSAGE_FRAMES, event.unit)
 			"heal":
 				_follow(event.unit.cell)
 				_troops[event.unit] = event.troops

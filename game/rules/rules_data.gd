@@ -8,11 +8,13 @@ var flag: Dictionary
 var nation: Dictionary
 var misc: Dictionary
 var ai: Dictionary
+var growth: Dictionary
 
 # Counts, costs and stats. Everything else stays float, so ratios never divide as integers.
 const INT_KEYS := ["move", "range_min", "range_max", "atk", "cost", "start", "max", "hit",
 		"ally_down", "kill", "waver_at", "waver_move", "min_damage", "level_mult",
-		"atk_mult", "ambush_turn", "silla_archer_range", "hold_range"]
+		"atk_mult", "ambush_turn", "silla_archer_range", "hold_range",
+		"exp_attack", "exp_down", "exp_buff", "exp_goal", "exp_level", "troops_per_level"]
 
 static func load_default() -> RulesData:
 	var data: Dictionary = _to_ints(JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json")))

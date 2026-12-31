@@ -74,6 +74,7 @@ func test_notice_lines_of_the_other_events():
 		eq(Fx.notice_lines({"type": type, "phalanx": 0.2}), ["방진! 피해 20% 감소"])
 		eq(Fx.notice_lines({"type": type, "phalanx": 0.0}), [])
 	eq(Fx.notice_lines({"type": "move"}), [])
+	eq(Fx.notice_lines({"type": "level", "unit": _named("근초고왕")}), ["근초고왕의 레벨이 올랐습니다"])
 
 func test_turn_line():
 	eq(Fx.turn_line(0, 1), "아군 차례 1턴")
@@ -166,4 +167,10 @@ func test_one_notice_for_a_batch_of_ambushers():
 	await st.fx.play([{"type": "ambush", "unit": a, "cell": a.cell}, {"type": "ambush", "unit": b, "cell": b.cell}])
 	eq(st.seen, ["매복이다!"])
 	ok(st.sprites[a].visible and st.sprites[b].visible)
+	_clear_stage(st)
+
+func test_level_up_is_announced():
+	var st: Dictionary = await _stage([_named("근초고왕")])
+	await st.fx.play([{"type": "level", "unit": st.battle.units[0]}])
+	eq(st.seen, ["근초고왕의 레벨이 올랐습니다"])
 	_clear_stage(st)

@@ -159,9 +159,14 @@ func test_event_fires_once_and_changes_the_conditions():
 
 func test_event_reach_wins():
 	_event_battle()
+	for i in 3:
+		s.units[i].officer = s.units[i].id
 	s.end_phase(); s.end_phase()
+	s.units[2].troops = 0  # makgohae retreats on the way
 	s.move(s.units[0], Vector2i(3, 2))
 	eq(s.result, 1)
+	s.goal_bonus()
+	eq(s.units.slice(0, 3).map(func(u): return u.exp), [50, 50, 50])
 
 func test_event_turn_over_8_loses():
 	_event_battle()
