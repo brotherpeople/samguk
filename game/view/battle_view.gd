@@ -153,9 +153,11 @@ func _on_talk_changed(on: bool) -> void:
 		_cursor_before_talk = cursor.active
 		state = State.TALK
 		cursor.active = false
+		cursor.visible = false
 	else:
 		state = _before_talk
 		cursor.active = _cursor_before_talk
+		cursor.visible = true
 
 # The victory and defeat conditions until a click. The caller sets the state that follows.
 func start_conditions() -> Signal:
@@ -397,6 +399,7 @@ func _open_menu() -> void:
 			state = State.TARGET
 			cursor.targets = _attackable()
 			map_view.show_range(_attack_cells())
+			hud.tab = 0  # the preview is on the unit tab
 			cursor.jump(cursor.targets[0])
 		"격려":
 			_begin_animation()
@@ -494,13 +497,13 @@ static func gold_line(gold: int) -> String:
 # The talk and the windows of a victory, each passed by a click, then on to the story.
 func _victory() -> void:
 	await _result_talk(battle.win)
-	hud.show_message(VICTORY_LINE)
+	hud.show_message(VICTORY_LINE, Rect2(), Hud.Y, true)
 	await notice.wait(0)
 	var gold := int(_info.get("reward_gold", 0))
 	if gold > 0:
 		Game.state.gold += gold
 		fx.sound("coin")
-		hud.show_message(gold_line(gold), Rect2(), Hud.W)
+		hud.show_message(gold_line(gold), Rect2(), Hud.W, true)
 		await notice.wait(0)
 	for u in battle.goal_bonus():
 		await fx.level_up(u, 0)

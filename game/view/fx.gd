@@ -49,6 +49,14 @@ class Number extends Node2D:
 class Result extends Node2D:
 	var result := 0
 	var _window := Hud.window_style()
+	var _blink := 0
+
+	func _physics_process(_delta: float) -> void:
+		if result >= 0:
+			return
+		_blink += 1
+		if _blink % DialogBox.BLINK_FRAMES == 0:
+			queue_redraw()
 
 	func _draw() -> void:
 		if result >= 0:
@@ -57,6 +65,8 @@ class Result extends Node2D:
 		var width := Hud.FONT.get_string_size(Fx.DEFEAT_LINE, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.FONT_SIZE).x
 		Hud.text(self, Vector2(floorf(Fx.DEFEAT_BOX.get_center().x - width / 2), Fx.DEFEAT_BOX.position.y + 16),
 				Fx.DEFEAT_LINE, Hud.W)
+		if _blink / DialogBox.BLINK_FRAMES % 2 == 0:
+			DialogBox.draw_end_mark(self, Fx.DEFEAT_BOX.end - Hud.MARK_INSET)
 
 var level := 0  # index into LEVELS
 var retreat_lines := {}  # unit id -> what a named general says on retreating
@@ -183,7 +193,7 @@ func wait(frames: int) -> void:
 # A window over the map that keeps the unit `at` uncovered; it closes after `frames`, or sooner on
 # accept, cancel or a click.
 func notice(line: String, frames: int, at: Unit = null) -> Signal:
-	_hud.show_message(line, Rect2() if at == null else _avoid(at))
+	_hud.show_message(line, Rect2() if at == null else _avoid(at), Hud.Y, frames == 0)
 	return _notice.wait(frames)
 
 # The cell of a unit on screen, for a message window to leave uncovered.

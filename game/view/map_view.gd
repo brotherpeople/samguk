@@ -120,12 +120,13 @@ func _draw_marks() -> void:
 			marks.draw_rect(r, Hud.RED)
 
 # The corner brackets of a cell that cannot be stopped on, in map pixels: an 8×2 and a 2×8 bar
-# at each corner, so the unit standing there stays in view.
+# 3px in from each corner, clear of the cursor's 3px border and of the unit standing there.
 static func bracket_rects(c: Vector2i) -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	for right in [0, 1]:
 		for bottom in [0, 1]:
-			var corner := Vector2(c * CELL) + Vector2(right, bottom) * CELL
+			var corner := Vector2(c * CELL) + Vector2(right, bottom) * CELL \
+					+ (Vector2.ONE - 2 * Vector2(right, bottom)) * 3
 			for size: Vector2 in [Vector2(8, 2), Vector2(2, 8)]:
 				rects.append(Rect2(corner - Vector2(right, bottom) * size, size))
 	return rects

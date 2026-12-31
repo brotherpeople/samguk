@@ -210,6 +210,12 @@ func test_scholar_buff_raises_morale_up_to_the_max():
 	eq(s.log[-1].targets, [high, a])
 	eq(s.log[-1].morale, [100, 85])
 
+func test_scholar_buff_without_a_target_gives_no_exp():
+	var scholar = mk("scholar", Vector2i(3, 1)); mk("foot", Vector2i(4, 2))  # diagonal only
+	scholar.officer = "goheung"
+	s.scholar_buff(scholar)
+	ok(scholar.acted); eq(scholar.exp, 0)
+
 func test_village_heal_on_phase_start():
 	var u = mk("foot", Vector2i(4, 3), 0, 400)
 	var foe = mk("foot", Vector2i(0, 0), 1, 400)
@@ -384,8 +390,9 @@ func test_exp_for_attack_down_and_buff():
 	s.attack(att, foe)
 	eq(att.exp, 40, "30 in place of 10")
 	var scholar := officer("scholar", Vector2i(0, 2))
+	mk("foot", Vector2i(1, 2))
 	s.scholar_buff(scholar)
-	eq(scholar.exp, 10, "with no one to cheer too")
+	eq(scholar.exp, 10, "for cheering someone")
 	var nameless := mk("foot", Vector2i(6, 0))
 	s.attack(nameless, mk("foot", Vector2i(7, 0), 1))
 	eq(nameless.exp, 0)

@@ -30,7 +30,7 @@ func test_names_fit_16px():
 	for cls_name: String in Hud.CLASS_NAMES.values():
 		var width := Hud.FONT.get_string_size(cls_name, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.FONT_SIZE).x
 		ok(width <= Hud.NAME_WIDTH, "%s %f" % [cls_name, width])
-		ok(542 + width <= Hud.PANEL.end.x - 6, "beside the portrait: " + cls_name)
+		ok(544 + width <= Hud.PANEL.end.x - 6, "beside the portrait: " + cls_name)
 	ok(Hud.NAME_AT.x >= Hud.PANEL.position.x + 6 and Hud.NAME_AT.x + Hud.NAME_WIDTH <= Hud.PANEL.end.x - 6, "frame")
 	ok(Hud.NAME_AT.y >= Hud.PORTRAIT.end.y, "below the portrait")
 	ok(Hud.NAME_AT.y + Hud.FONT.get_height(Hud.FONT_SIZE) <= Hud.TROOPS_Y, "above the troop bar")

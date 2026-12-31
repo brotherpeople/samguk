@@ -46,9 +46,9 @@ const PANEL := Rect2(464, 4, 172, 392)
 const TABS: Array[String] = ["부대", "아군", "적군"]
 const TAB_RECTS: Array[Rect2] = [Rect2(472, 10, 52, 18), Rect2(524, 10, 52, 18), Rect2(576, 10, 52, 18)]
 const LIST_ROWS := 12
-const PORTRAIT := Rect2(470, 32, 68, 84)
-const NAME_AT := Vector2(470, 118)  # under the portrait, across the panel
-const NAME_WIDTH := 160
+const PORTRAIT := Rect2(472, 32, 68, 84)
+const NAME_AT := Vector2(472, 118)  # under the portrait, across the panel
+const NAME_WIDTH := 158
 const TROOPS_Y := 136
 const MORALE_Y := 166
 const PREVIEW_BOX := Rect2(472, 204, 156, 56)  # the attack preview, or the unit's thought
@@ -63,6 +63,7 @@ const CONFIRM_LINE := "턴을 종료합니다. 괜찮습니까?"
 const MESSAGE_BOX := Rect2(152, 196, 160, 40)  # middle of the map; grows for longer lines
 const MENU_GAP := 4  # between a cell and the window beside it
 const MESSAGE_GAP := 8  # between a message box and the cell it must not cover
+const MARK_INSET := Vector2(14, 14)  # the end mark, in from a waiting window's bottom right
 const CONDITION_TITLES: Array[String] = ["승리 조건", "패배 조건"]
 
 var shown_troops := {}  # Unit -> troops to draw, while an effect lags behind the rules
@@ -90,6 +91,8 @@ var _dots: Array = []  # [cell, side] of the units on the minimap, as of the las
 var _message := ""
 var _message_avoid := Rect2()
 var _message_color := Y
+var _message_waits := false  # the message stays until a click
+var _blink := 0  # of the end mark
 var _end_turn_enabled := true  # the 기능 button too
 var confirm_open := false
 var _confirm_mouse := Vector2(-1, -1)  # for the button under the mouse
@@ -280,11 +283,15 @@ func scroll_minimap(scroll: Vector2i) -> void:
 # The window of the victory and defeat conditions; [] removes it.
 func show_conditions(lines: Array[String]) -> void:
 	conditions = lines
+	_blink = 0
 	queue_redraw()
 
-# A line in a window over the map; "" removes it. `avoid` is a screen rect to leave uncovered.
-func show_message(line: String, avoid := Rect2(), color := Y) -> void:
+# A line in a window over the map; "" removes it. `avoid` is a screen rect to leave uncovered;
+# `waits` marks a window that only a click closes.
+func show_message(line: String, avoid := Rect2(), color := Y, waits := false) -> void:
 	_message = line
+	_message_waits = waits
+	_blink = 0
 	_message_avoid = avoid
 	_message_color = color
 	queue_redraw()
@@ -320,6 +327,21 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_cancel") or click == MOUSE_BUTTON_RIGHT \
 			or click == MOUSE_BUTTON_LEFT and CONFIRM_NO.has_point(event.position):
 		_close_confirm(false)
+
+# Whether a window that waits for a click is up.
+func waiting_window() -> bool:
+	return _message != "" and _message_waits or not conditions.is_empty()
+
+func _physics_process(_delta: float) -> void:
+	if not waiting_window():
+		return
+	_blink += 1
+	if _blink % DialogBox.BLINK_FRAMES == 0:
+		queue_redraw()
+
+func _draw_end_mark(box: Rect2) -> void:
+	if _blink / DialogBox.BLINK_FRAMES % 2 == 0:
+		DialogBox.draw_end_mark(self, box.end - MARK_INSET)
 
 # The mouse leaving the game window leaves no row lit.
 func _notification(what: int) -> void:
@@ -401,6 +423,8 @@ func _draw_message() -> void:
 	draw_style_box(_window, box)
 	var width := FONT.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 	text(self, Vector2(floorf(box.get_center().x - width / 2), box.position.y + 12), _message, _message_color)
+	if _message_waits:
+		_draw_end_mark(box)
 
 func _draw_conditions() -> void:
 	if conditions.is_empty():
@@ -417,6 +441,7 @@ func _draw_conditions() -> void:
 		var at := box.position + Vector2(16, 12 + i * FONT_SIZE * 3)
 		text(self, at, CONDITION_TITLES[i], Y)
 		text(self, at + Vector2(0, FONT_SIZE), conditions[i], W)
+	_draw_end_mark(box)
 
 func _draw_popup() -> void:
 	if _popup.is_empty():
@@ -461,10 +486,8 @@ func _draw_top_bar() -> void:
 	_draw_button(END_TURN, "턴 종료", 6)
 
 func _draw_button(rect: Rect2, label: String, pad: int) -> void:
-	_box(rect, B)
-	if not _end_turn_enabled:
-		_outline(rect, GREY)
-		_outline(rect.grow(-1), GREY)
+	draw_rect(rect, B)
+	_outline(rect, BROWN if _end_turn_enabled else GREY)  # one line: 16px inside for the glyphs
 	text(self, rect.position + Vector2(pad, 1), label, W if _end_turn_enabled else LIGHT_GREEN)
 
 func _draw_unit() -> void:
@@ -476,14 +499,14 @@ func _draw_unit() -> void:
 		draw_texture_rect_region(FACES, Rect2(PORTRAIT.position + Vector2(2, 2), FrameUi.FACE_SIZE),
 				Rect2(Vector2(column * FrameUi.FACE_SIZE.x, 0), FrameUi.FACE_SIZE))
 	text(self, NAME_AT, _unit.name, Y)
-	text(self, Vector2(542, 34), CLASS_NAMES[_unit.cls], W)
-	text(self, Vector2(542, 50), "Lv %d" % _unit.level, W)
+	text(self, Vector2(544, 34), CLASS_NAMES[_unit.cls], W)
+	text(self, Vector2(544, 50), "Lv %d" % _unit.level, W)
 	var values := [["무력", _unit.might, 82], ["통솔", _unit.lead, 98]]
 	if _unit.officer != "":
 		values.push_front(["경험", _unit.exp, 66])
 	for v: Array in values:
-		text(self, Vector2(542, v[2]), v[0], C)
-		text(self, Vector2(582, v[2]), str(v[1]), W)
+		text(self, Vector2(544, v[2]), v[0], C)
+		text(self, Vector2(584, v[2]), str(v[1]), W)
 	_draw_bar(TROOPS_Y, "병력", shown_troops.get(_unit, _unit.troops), _unit.max_troops, RED)
 	_draw_bar(MORALE_Y, "사기", shown_morale.get(_unit, _unit.morale), _rules.morale.max, Y)
 

@@ -261,7 +261,8 @@ func scholar_buff(u: Unit) -> void:
 		_shift_morale(other, int(rules.classes.scholar.buff_morale))
 		morale.append(other.morale)
 	log.append({"type": "buff", "unit": u, "targets": targets, "morale": morale})
-	_gain_exp(u, rules.growth.exp_buff)
+	if not targets.is_empty():  # nobody to encourage, nothing learned
+		_gain_exp(u, rules.growth.exp_buff)
 	finish(u)
 
 func finish(u: Unit) -> void:

@@ -593,6 +593,43 @@ func test_list_rows_skip_hidden_keep_down():
 	eq(v.hud.list_rows(1).size(), 11)
 	v.queue_free()
 
+func test_talk_hides_the_cursor():
+	var v := await _quiet()
+	ok(v.cursor.visible)
+	v.fx.talk([{"cmd": "say", "who": "geunchogo", "text": "가자."}])
+	ok(not v.cursor.visible, "no map cursor over the talk")
+	await _hear(v, "근초고왕", "가자.")
+	await until(func(): return v.state == v.State.IDLE, 60, "the talk over")
+	ok(v.cursor.visible)
+	v.queue_free()
+
+func test_attack_targeting_opens_the_unit_tab():
+	var v := await _quiet()
+	var king := _named_unit(v, "geunchogo")
+	var foe := _named_unit(v, "goguryeo_foot")
+	foe.cell = king.cell + Vector2i(1, 0)
+	v.selected = king
+	v.hud.tab = 2
+	v.cursor.jump(foe.cell)
+	eq(v.hud.tab, 2, "a hover leaves the tab")
+	v._open_menu()
+	v.hud._menu.chosen.emit("공격")
+	eq([v.state, v.hud.tab, v.hud.box_lines()[0]], [v.State.TARGET, 0, "공격 예상"])
+	v.queue_free()
+
+func test_end_mark_only_on_windows_that_wait():
+	var v := await _quiet()
+	v.fx.notice("알림", 60)
+	ok(not v.hud.waiting_window(), "closes by itself")
+	v.notice._close()
+	ok(not v.hud.waiting_window())
+	v.battle.result = 1
+	v._show_result()
+	await until(func(): return v.notice._open, 300, "the victory window")
+	eq([v.hud._message, v.hud.waiting_window()], [v.VICTORY_LINE, true])
+	await _to_the_end(v)
+	v.queue_free()
+
 func test_tabs_switch():
 	var v := await _quiet()
 	eq(v.hud.tab, 0)

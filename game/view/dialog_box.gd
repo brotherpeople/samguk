@@ -253,10 +253,14 @@ func _draw_tail(pane: Box) -> void:
 	var y := int(SIZE.y) - TAIL_LAP if down else TAIL_LAP - int(r[3])
 	pane.draw_texture_rect_region(FrameUi.SHEET, Rect2(x, y, r[2], r[3]), Rect2(r[0], r[1], r[2], r[3]))
 
+# The 8×8 box that says a click is awaited, its top left at `corner`.
+static func draw_end_mark(item: CanvasItem, corner: Vector2) -> void:
+	item.draw_rect(Rect2(corner + Vector2(1, 1), Vector2(6, 6)), Hud.Y, false, 2.0)
+
 # A box at the end of the words, an arrow while more pages follow.
 func _draw_mark(pane: Box, end: bool) -> void:
 	if end:
-		pane.draw_rect(Rect2(MARK_AT + Vector2(1, 1), Vector2(6, 6)), Hud.Y, false, 2.0)
+		draw_end_mark(pane, MARK_AT)
 		return
 	for i in 4:
 		pane.draw_rect(Rect2(MARK_AT + Vector2(i, i * 2), Vector2(8 - i * 2, 2)), Hud.Y)
