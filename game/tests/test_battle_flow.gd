@@ -57,6 +57,14 @@ func test_chiyang_names_faces_and_conditions():
 	eq(d.victory, "고구려 왕 고국원왕을 물리치거나 적을 모두 무찌른다")
 	eq(d.defeat, "근초고왕이 물러나거나 20턴이 지난다")
 
+func test_goal_cells_are_marked():
+	var v := await _view()
+	eq(v.map_view.goals, [])
+	v.battle.win = {"type": "reach", "units": ["geunchogo"], "cells": [[3, 2], [4, 2]]}
+	v._sync()
+	eq(v.map_view.goals, [Vector2i(3, 2), Vector2i(4, 2)])
+	v.queue_free()
+
 func test_defeat_restarts_same_battle_and_keeps_items():
 	var g := _game()
 	g.new_game_state_only(); g.state.gold = 123

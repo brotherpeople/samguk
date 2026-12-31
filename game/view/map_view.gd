@@ -15,7 +15,8 @@ const DARK: Array[Texture2D] = [
 var scroll := Vector2i.ZERO  # top left cell shown
 var map_size := Vector2i(24, 16)
 var layer := Node2D.new()
-var marks := Node2D.new()  # blocked cells; the battle view keeps it above the units
+var marks := Node2D.new()  # blocked and goal cells; the battle view keeps it above the units
+var goals: Array[Vector2i] = []  # cells the victory condition asks to be reached
 
 var _background := Sprite2D.new()
 var _range := Node2D.new()
@@ -84,6 +85,10 @@ func _scroll_to(to: Vector2i) -> void:
 	scroll = to.clamp(Vector2i.ZERO, map_size - VIEW)
 	layer.position = -scroll * CELL
 
+func set_goals(cells: Array[Vector2i]) -> void:
+	goals = cells
+	marks.queue_redraw()
+
 # Darkens the map outside `cells` and `blocked`, and crosses out the blocked ones.
 func show_range(cells: Dictionary, blocked: Array[Vector2i] = []) -> void:
 	_dim = true
@@ -111,5 +116,8 @@ func _draw_range() -> void:
 		_range.draw_texture_rect_region(bright, cell, cell)
 
 func _draw_marks() -> void:
+	for c in goals:
+		# A 2px line is centred on the rect's edge: inset by 1 to stay inside the cell.
+		marks.draw_rect(Rect2(c * CELL + Vector2i.ONE, Vector2i(CELL - 2, CELL - 2)), Hud.Y, false, 2.0)
 	for c in _blocked:
 		marks.draw_texture_rect_region(UI, Rect2(c * CELL, Vector2(CELL, CELL)), _blocked_region)

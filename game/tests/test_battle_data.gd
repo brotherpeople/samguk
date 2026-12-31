@@ -7,6 +7,9 @@ func test_battle_map_conditions():
 	var size := BattleMap.from_text(FileAccess.get_file_as_string(CHIYANG + ".txt"), RulesData.load_default()).size
 	var ids: Array = data.units.map(func(entry): return entry.id)
 	ok(not data.get("win", {}).is_empty() and not data.get("lose", {}).is_empty(), "win and lose")
+	var events: Array = data.get("events", []).map(func(e): return e.id)
+	for id in events:
+		eq(events.count(id), 1, "event id used twice: " + id)
 	# The map's own conditions, then those of each event.
 	for group: Dictionary in [data] + data.get("events", []):
 		var found: Array[Dictionary] = []

@@ -315,11 +315,25 @@ func _nearest_free(cls: String, from: Vector2i) -> Vector2i:
 				best_distance = distance
 	return best
 
-# Defeat first: an action that meets both loses.
+# Events first, as they may change the conditions. Then defeat: an action that meets both loses.
 func _check_result() -> void:
 	if result != 0:
 		return
+	_check_events()
 	if Conditions.met(lose, self):
 		result = -1
 	elif Conditions.met(win, self):
 		result = 1
+
+# Each event happens once, in the data's order, and changes only what it names.
+func _check_events() -> void:
+	for event: Dictionary in events:
+		if event.id in fired or not Conditions.met(event.when, self):
+			continue
+		fired.append(event.id)
+		win = event.get("win", win)
+		lose = event.get("lose", lose)
+		victory_text = event.get("victory", victory_text)
+		defeat_text = event.get("defeat", defeat_text)
+		log.append({"type": "event", "id": event.id, "talk": event.get("talk", []),
+				"changed": ["win", "lose", "victory", "defeat"].any(func(k): return event.has(k))})

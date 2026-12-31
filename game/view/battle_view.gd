@@ -422,7 +422,16 @@ func _sync() -> void:
 	for u: Unit in sprites:
 		sprites[u].refresh()
 		sprites[u].set_dim(u.acted and u.side == battle.phase)
+	map_view.set_goals(_goal_cells())
 	_refresh_hud()
+
+func _goal_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for leaf in Conditions.leaves(battle.win):
+		if leaf.type == "reach":
+			for c in leaf.cells:
+				cells.append(Vector2i(int(c[0]), int(c[1])))
+	return cells
 
 # The panel follows the cursor.
 func _refresh_hud() -> void:

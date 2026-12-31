@@ -4,6 +4,7 @@
   "defeat": "근초고왕이 물러나거나 20턴이 지난다",
   "win": {"any": [{"type": "defeat", "units": ["goguryeo_leader"]}, {"type": "defeat_all"}]},
   "lose": {"any": [{"type": "defeat", "units": ["geunchogo"]}, {"type": "turn_over", "turn": 20}]},
+  "events": [],
   "units": [
     {"id": "geunchogo", "face": "geunchogo", "name": "근초고왕", "side": 0, "nation": "baekje", "cls": "cavalry", "cell": [2, 6], "might": 82, "lead": 92, "level": 8, "troops": 600, "is_leader": true},
     {"id": "geungusu", "face": "geungusu", "name": "근구수", "side": 0, "nation": "baekje", "cls": "cavalry", "cell": [4, 6], "might": 80, "lead": 76, "level": 6, "troops": 500},
