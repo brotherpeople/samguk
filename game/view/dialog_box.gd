@@ -26,6 +26,10 @@ const TAIL_LAP := 2  # rows of the tail over the border
 
 var fast := false  # the right button is held: a page a frame
 var _held := -1  # frames the right button has been down; -1 while up
+var window := FrameUi.WINDOW:  # the boxes stand at its top and bottom
+	set(value):
+		window = value
+		_place()
 var at := Vector2(FrameUi.WINDOW.position.x, BOTTOM_Y)  # top left of the window being spoken in
 var keeps := false  # a script is on: a window stays after its words until clear()
 
@@ -54,12 +58,16 @@ var _faces: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://
 func _init() -> void:
 	z_index = 150  # above the frame, under the lists
 	visible = false
-	for slot in 2:
-		var window := _boxes[slot]
-		window.position = Vector2(at.x, [TOP_Y, BOTTOM_Y][slot])
-		window.visible = false
-		window.draw.connect(_draw_box.bind(window))
-		add_child(window)
+	for pane in _boxes:
+		pane.visible = false
+		pane.draw.connect(_draw_box.bind(pane))
+		add_child(pane)
+	_place()
+
+func _place() -> void:
+	_boxes[TalkSlots.TOP].position = window.position
+	_boxes[TalkSlots.BOTTOM].position = Vector2(window.position.x, window.end.y - SIZE.y)
+	at = _boxes[TalkSlots.BOTTOM].position
 
 # Await the returned signal. An unknown face, such as "", leaves its place empty. slot is
 # TalkSlots.TOP or BOTTOM; what the other window said last stays up, darker. tail_x points the
@@ -103,8 +111,8 @@ func box(slot: int) -> Box:
 # Both windows go; a narration's picture stays.
 func close_windows() -> void:
 	_open = false
-	for window in _boxes:
-		window.visible = false
+	for pane in _boxes:
+		pane.visible = false
 	visible = _narration
 
 func clear() -> void:
@@ -165,9 +173,9 @@ func _start(face: String, speaker: String, text: String, slot: int, tail_x: int,
 		_live.tail_x = tail_x
 		_live.plain = plain
 		_live.figure = null  # the caller says who, after
-		for window in _boxes:
-			window.modulate = Color.WHITE if window == _live else DIM
-			window.queue_redraw()
+		for pane in _boxes:
+			pane.modulate = Color.WHITE if pane == _live else DIM
+			pane.queue_redraw()
 		_live.visible = true
 		at.y = _live.position.y
 		_typed()
@@ -216,40 +224,39 @@ func _input(event: InputEvent) -> void:
 func _draw() -> void:
 	if not _narration:
 		return
-	var window := FrameUi.WINDOW
 	draw_rect(window, Hud.K)
 	if _picture != null:
-		var above := Vector2(window.size.x, BOTTOM_Y - window.position.y)
+		var above := Vector2(window.size.x, window.size.y - SIZE.y)
 		draw_texture(_picture, window.position + ((above - _picture.get_size()) / 2).floor())
 
-func _draw_box(window: Box) -> void:
+func _draw_box(pane: Box) -> void:
 	var r: Array = _rects.dialog
-	window.draw_texture_rect_region(FrameUi.SHEET, Rect2(Vector2.ZERO, SIZE), Rect2(r[0], r[1], r[2], r[3]))
-	if window.tail_x >= 0:
-		_draw_tail(window)
-	if _faces.has(window.face):
-		window.draw_texture_rect_region(FrameUi.FACES, Rect2(FACE_AT, FrameUi.FACE_SIZE),
-				Rect2(Vector2(_faces[window.face] * FrameUi.FACE_SIZE.x, 0), FrameUi.FACE_SIZE))
-	Hud.text(window, NAME_AT, window.speaker, Hud.Y)
-	var body := NARRATION_AT if window.plain else BODY_AT
-	var lines := window.words.split("\n")
+	pane.draw_texture_rect_region(FrameUi.SHEET, Rect2(Vector2.ZERO, SIZE), Rect2(r[0], r[1], r[2], r[3]))
+	if pane.tail_x >= 0:
+		_draw_tail(pane)
+	if _faces.has(pane.face):
+		pane.draw_texture_rect_region(FrameUi.FACES, Rect2(FACE_AT, FrameUi.FACE_SIZE),
+				Rect2(Vector2(_faces[pane.face] * FrameUi.FACE_SIZE.x, 0), FrameUi.FACE_SIZE))
+	Hud.text(pane, NAME_AT, pane.speaker, Hud.Y)
+	var body := NARRATION_AT if pane.plain else BODY_AT
+	var lines := pane.words.split("\n")
 	for i in lines.size():
-		Hud.text(window, body + Vector2(0, i * LINE), lines[i], Hud.W)
-	if window == _live and finished_page() and _blink / BLINK_FRAMES % 2 == 0:
-		_draw_mark(window, last_page())
+		Hud.text(pane, body + Vector2(0, i * LINE), lines[i], Hud.W)
+	if pane == _live and finished_page() and _blink / BLINK_FRAMES % 2 == 0:
+		_draw_mark(pane, last_page())
 
 # Out of the top window's bottom edge, or the bottom window's top edge, toward the scene.
-func _draw_tail(window: Box) -> void:
-	var down := window == _boxes[TalkSlots.TOP]
+func _draw_tail(pane: Box) -> void:
+	var down := pane == _boxes[TalkSlots.TOP]
 	var r: Array = _rects.tail_down if down else _rects.tail_up
-	var x := clampi(window.tail_x, TAIL_INSET, int(SIZE.x) - TAIL_INSET) - int(r[2]) / 2
+	var x := clampi(pane.tail_x, TAIL_INSET, int(SIZE.x) - TAIL_INSET) - int(r[2]) / 2
 	var y := int(SIZE.y) - TAIL_LAP if down else TAIL_LAP - int(r[3])
-	window.draw_texture_rect_region(FrameUi.SHEET, Rect2(x, y, r[2], r[3]), Rect2(r[0], r[1], r[2], r[3]))
+	pane.draw_texture_rect_region(FrameUi.SHEET, Rect2(x, y, r[2], r[3]), Rect2(r[0], r[1], r[2], r[3]))
 
 # A box at the end of the words, an arrow while more pages follow.
-func _draw_mark(window: Box, end: bool) -> void:
+func _draw_mark(pane: Box, end: bool) -> void:
 	if end:
-		window.draw_rect(Rect2(MARK_AT + Vector2(1, 1), Vector2(6, 6)), Hud.Y, false, 2.0)
+		pane.draw_rect(Rect2(MARK_AT + Vector2(1, 1), Vector2(6, 6)), Hud.Y, false, 2.0)
 		return
 	for i in 4:
-		window.draw_rect(Rect2(MARK_AT + Vector2(i, i * 2), Vector2(8 - i * 2, 2)), Hud.Y)
+		pane.draw_rect(Rect2(MARK_AT + Vector2(i, i * 2), Vector2(8 - i * 2, 2)), Hud.Y)

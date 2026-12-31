@@ -159,3 +159,94 @@ func test_portrait_faces():
 	eq(v.hud.faces.get("goguryeo_foot"), "goguryeo_soldier")
 	ok(not v.hud.faces.has("baekje_foot_1"), "no face, empty box")
 	v.queue_free()
+
+# The window being spoken in.
+func _live(v: Node) -> DialogBox.Box:
+	for slot in 2:
+		var box: DialogBox.Box = v.dialog.box(slot)
+		if box.visible and box.modulate == Color.WHITE:
+			return box
+	return null
+
+# Passes lines until the one of `speaker` is up.
+func _pass_to(v: Node, speaker: String) -> void:
+	await until(func(): return v.dialog.waiting(), 600, "the talk to start")
+	while _live(v).speaker != speaker:
+		v.dialog.next()
+		if not await until(func(): return v.dialog.waiting(), 600, "a line of " + speaker):
+			return
+
+func test_start_talk_then_conditions_then_turn():
+	var v := await _view()
+	await until(func(): return v.dialog.waiting(), 600, "the first line")
+	eq(v.state, v.State.TALK); ok(not v.cursor.active)
+	eq(_live(v).speaker, "근구수")
+	var said := []
+	while v.dialog.waiting():
+		said.append(_live(v).speaker)
+		v.dialog.next()  # the rest of the page
+		v.dialog.next()
+		await until(func(): return v.dialog.waiting() or not v.hud.conditions.is_empty(), 600, "what follows")
+	eq(said, ["근구수", "막고해", "고흥", "고국원왕", "근초고왕"])
+	ok(not v.hud.conditions.is_empty() and not v.dialog.visible, "the conditions, the talk gone")
+	v.notice._close()
+	await until(func(): return v.hud._message == "아군 차례 1턴", 60, "the turn notice")
+	await until(func(): return v.state == v.State.IDLE, 120, "the player's turn")
+	ok(v.cursor.active)
+	v.queue_free()
+
+func test_decision_key_passes_battle_talk():
+	var v := await _view()
+	await until(func(): return v.dialog.waiting(), 600, "the first line")
+	var key := InputEventAction.new()
+	key.action = "ui_accept"
+	key.pressed = true
+	v._unhandled_input(key)
+	ok(v.dialog.finished_page(), "the rest of the page")
+	v._unhandled_input(key)
+	await until(func(): return v.dialog.waiting(), 600, "the second line")
+	eq(_live(v).speaker, "막고해")
+	v.queue_free()
+
+func test_restored_battle_skips_talk():
+	_game().battle_dict = {"map": "chiyang", "win": "chiyang_after", "state": _battle().to_dict()}
+	var v := await _view()
+	for i in 90:
+		ok(not v.dialog.waiting() and v.hud.conditions.is_empty(), "frame %d" % i)
+		await Engine.get_main_loop().physics_frame
+	v.queue_free()
+
+func test_talk_camera_centres_the_speaker():
+	var v := await _view()
+	await _pass_to(v, "고국원왕")
+	eq(v.map_view.scroll, v.map_view.center_on(Vector2i(20, 4)))
+	ok(_live(v).tail_x != -1, "a tail toward the king")
+	for slot in 2:  # a tail left up follows its speaker, or goes with them out of sight
+		var box: DialogBox.Box = v.dialog.box(slot)
+		if box != _live(v) and box.visible:
+			eq(box.tail_x, -1, "고흥 is off the screen now")
+	v.queue_free()
+
+func test_voice_off_the_map_keeps_the_camera():
+	var v := await _view()
+	await until(func(): return v.state == v.State.TALK, 600, "the opening talk")
+	v.queue_free()
+	_game().battle_dict = {"map": "chiyang", "win": "chiyang_after", "state": _battle().to_dict()}
+	v = await _view()
+	await until(func(): return v.state == v.State.IDLE, 600, "the player's turn")
+	var scroll: Vector2i = v.map_view.scroll
+	var cases := [
+		[{"cmd": "say", "who": "goguryeo_ambush_1", "text": "…"}, "goguryeo_soldier", "고구려 매복 기병"],
+		[{"cmd": "say", "who": "herald", "face": "goheung", "name": "전령", "text": "…"}, "goheung", "전령"]]
+	for case: Array in cases:
+		v.fx.talk([case[0]])
+		await until(func(): return v.dialog.waiting(), 60, "the voice")
+		eq(v.state, v.State.TALK)
+		var box := _live(v)
+		eq([box, box.face, box.speaker, box.tail_x], [v.dialog.box(TalkSlots.BOTTOM), case[1], case[2], -1])
+		eq(v.map_view.scroll, scroll)
+		v.dialog.next()
+		v.dialog.next()
+		await until(func(): return v.state == v.State.IDLE, 60, "back from the talk")
+		ok(not v.dialog.visible and v.cursor.active)
+	v.queue_free()

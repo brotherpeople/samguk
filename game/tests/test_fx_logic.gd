@@ -84,7 +84,7 @@ func test_turn_line():
 func _stage(units: Array) -> Dictionary:
 	var tree: SceneTree = Engine.get_main_loop()
 	var st := {"seen": [], "map_view": MapView.new(), "cursor": Cursor.new(), "hud": Hud.new(),
-		"fx": Fx.new(), "notice": Notice.new(), "sprites": {}}
+		"fx": Fx.new(), "notice": Notice.new(), "dialog": DialogBox.new(), "sprites": {}}
 	st.battle = BattleState.load_battle("ggg\nggg\nggg", '{"units": []}', RulesData.load_default(), 1)
 	st.battle.units.assign(units)
 	st.cursor.setup(st.map_view)
@@ -94,16 +94,16 @@ func _stage(units: Array) -> Dictionary:
 		sprite.set_unit(u)
 		st.map_view.layer.add_child(sprite)
 		st.sprites[u] = sprite
-	for key in ["map_view", "hud", "fx", "notice"]:
+	for key in ["map_view", "hud", "fx", "notice", "dialog"]:
 		tree.root.add_child(st[key])
 	await tree.physics_frame
 	st.notice.closed.connect(func(): st.seen.append(st.hud._message))
-	st.fx.setup(st.battle, st.map_view, st.cursor, st.hud, st.sprites, st.notice)
+	st.fx.setup(st.battle, st.map_view, st.cursor, st.hud, st.sprites, st.notice, st.dialog)
 	st.fx.hold()
 	return st
 
 func _clear_stage(st: Dictionary) -> void:
-	for key in ["map_view", "cursor", "hud", "fx", "notice"]:
+	for key in ["map_view", "cursor", "hud", "fx", "notice", "dialog"]:
 		st[key].queue_free()
 
 # The scholar buffs the archer above and the foot unit below; the foot unit comes first in the

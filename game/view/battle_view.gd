@@ -4,7 +4,7 @@ extends Node2D
 
 signal conditions_closed
 
-enum State {IDLE, SELECTED, MOVED, TARGET, ANIM, HIT_AND_RUN, ENEMY_PHASE, RESULT, NOTICE, MENU}
+enum State {IDLE, SELECTED, MOVED, TARGET, ANIM, HIT_AND_RUN, ENEMY_PHASE, RESULT, NOTICE, MENU, TALK}
 
 const MAP := "chiyang"  # the only map so far
 
@@ -26,6 +26,9 @@ var hud := Hud.new()
 var fx := Fx.new()
 var notice := Notice.new()
 var func_menu := FuncMenu.new()
+var dialog := DialogBox.new()
+var _before_talk := State.IDLE  # the state and cursor a talk gives back
+var _cursor_before_talk := true
 var battle_name := ""
 var win := ""  # the scene after a victory
 var no_scene_change := false  # tests set it to stay on this screen
@@ -59,9 +62,13 @@ func _ready() -> void:
 	add_child(fx)
 	add_child(notice)
 	add_child(func_menu)
+	dialog.window = Rect2(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
+	add_child(dialog)  # last: it hears the mouse before the notice and the menu
+	dialog.advanced.connect(fx.sound.bind("accept"))
+	fx.talk_changed.connect(_on_talk_changed)
 	func_menu.sound.connect(fx.sound)
 	func_menu.fx = fx
-	fx.setup(battle, map_view, cursor, hud, sprites, notice)
+	fx.setup(battle, map_view, cursor, hud, sprites, notice, dialog)
 	hud.menu_accepted.connect(fx.sound.bind("accept"))
 	cursor.accepted.connect(_on_accept)
 	cursor.cancelled.connect(_on_cancel)
@@ -98,6 +105,7 @@ func _fade_in(conditions_first: bool) -> void:
 	fx.black_out()
 	await fx.fade(Fx.LEVELS.size() - 1, false)
 	if conditions_first:
+		await fx.talk(_info.get("start_talk", []))
 		await start_conditions()
 		state = State.ANIM
 	await _announce_turn()
@@ -106,7 +114,10 @@ func _fade_in(conditions_first: bool) -> void:
 	_refresh_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("end_turn"):
+	if state == State.TALK and event.is_action_pressed("ui_accept"):  # the box takes the mouse itself
+		get_viewport().set_input_as_handled()
+		dialog.next()
+	elif event.is_action_pressed("end_turn"):
 		get_viewport().set_input_as_handled()
 		_on_end_turn_pressed()
 
@@ -114,6 +125,16 @@ func _on_end_turn_pressed() -> void:
 	if state == State.IDLE:
 		fx.sound("accept")
 		_end_turn()
+
+func _on_talk_changed(on: bool) -> void:
+	if on:
+		_before_talk = state
+		_cursor_before_talk = cursor.active
+		state = State.TALK
+		cursor.active = false
+	else:
+		state = _before_talk
+		cursor.active = _cursor_before_talk
 
 # The victory and defeat conditions until a click. The caller sets the state that follows.
 func start_conditions() -> Signal:
@@ -249,11 +270,7 @@ func _focus(u: Unit) -> void:
 	cursor.active = false
 	_refresh_hud()
 	await sprites[u].blink(2)
-	var to := map_view.center_on(u.cell)
-	while map_view.scroll != to:
-		await fx.wait(2)
-		map_view.scroll_by((to - map_view.scroll).sign())
-		hud.scroll_minimap(map_view.scroll)
+	await fx.glide(u.cell)
 
 # An enemy's range with a message over it, then back to nothing selected.
 func _show_enemy(u: Unit) -> void:

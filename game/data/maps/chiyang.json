@@ -4,6 +4,13 @@
   "defeat": "근초고왕이 물러나거나 20턴이 지난다",
   "win": {"any": [{"type": "defeat", "units": ["goguryeo_leader"]}, {"type": "defeat_all"}]},
   "lose": {"any": [{"type": "defeat", "units": ["geunchogo"]}, {"type": "turn_over", "turn": 20}]},
+  "start_talk": [
+    {"cmd": "say", "who": "geungusu", "text": "대왕, 고구려 진이 보입니다. 붉은 깃발은 저 뒤쪽, 왕의 곁에 있습니다."},
+    {"cmd": "say", "who": "makgohae", "text": "보병은 어깨를 붙여 서라. 저들 기병은 치고 빠진다."},
+    {"cmd": "say", "who": "baekje_scholar", "text": "저는 곁의 군사들을 북돋겠습니다. 붓은 잠시 허리에 차지요."},
+    {"cmd": "say", "who": "goguryeo_leader", "text": "백제 태자가 왔다고? 한 번에 짓밟아 주마."},
+    {"cmd": "say", "who": "geunchogo", "text": "치양의 백성은 내 백성이다. 모두 나아가라!"}
+  ],
   "events": [],
   "units": [
     {"id": "geunchogo", "officer": "geunchogo", "face": "geunchogo", "name": "근초고왕", "side": 0, "nation": "baekje", "cls": "cavalry", "cell": [2, 6], "might": 82, "lead": 92, "level": 8, "troops": 600, "is_leader": true},

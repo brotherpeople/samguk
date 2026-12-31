@@ -40,3 +40,22 @@ func test_battle_map_units():
 		officers[entry.id] = entry.officer
 	eq(officers, {"geunchogo": "geunchogo", "geungusu": "geungusu", "makgohae": "makgohae",
 			"baekje_scholar": "goheung"})
+
+# Every talk of the map: only lines, each with a known speaker, on one page of the box.
+func test_battle_map_talk():
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CHIYANG + ".json"))
+	var ids: Array = data.units.map(func(entry): return entry.id)
+	var talks: Array = [data.get("start_talk", [])]
+	for group: Dictionary in [data] + data.get("events", []):
+		talks.append(group.get("talk", []))
+		for key in ["when", "win", "lose"]:
+			talks.append_array(Conditions.leaves(group.get(key, {})).map(func(leaf): return leaf.get("talk", [])))
+	ok(not talks[0].is_empty(), "an opening talk")
+	for talk: Array in talks:
+		for c: Dictionary in talk:
+			ok(c.cmd == "say" or (c.cmd == "narrate" and c.get("over", false)), str(c))
+			if c.cmd == "say":
+				ok(c.who in ids or (c.has("face") and c.has("name")), "speaker " + str(c))
+			eq(DialogLayout.pages(c.text).size(), 1, c.text)
+			for line in DialogLayout.pages(c.text)[0].split("\n"):
+				ok(DialogLayout.text_width(line) <= DialogLayout.MAX_WIDTH, line)

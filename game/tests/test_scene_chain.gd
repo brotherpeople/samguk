@@ -207,6 +207,25 @@ func test_dialogue_is_the_approved_one():
 		total += said.size()
 	eq(total, 162)
 
+# The battle lines of the document are the map's, in order: the opening, the retreats in unit order,
+# then the talk of the lose conditions.
+func test_battle_lines_are_the_documented_ones():
+	var path := ProjectSettings.globalize_path("res://").path_join("../docs/story/chapter3-dialogue.md")
+	var documented := []
+	for line in FileAccess.get_file_as_string(path).split("\n"):
+		var cells := Array(line.split("|")).map(func(c): return c.strip_edges())
+		if cells.size() >= 6 and cells[1].begins_with("전-"):
+			documented.append([cells[2].get_slice(" (", 1).trim_suffix(")"), cells[3]])
+	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/chiyang.json"))
+	var said: Array = map.get("start_talk", []).map(func(c): return [c.who, c.text])
+	for u: Dictionary in map.units:
+		if u.has("retreat_line"):
+			said.append([u.id, u.retreat_line])
+	for leaf in Conditions.leaves(map.lose):
+		said.append_array(leaf.get("talk", []).map(func(c): return [c.who, c.text]))
+	ok(not said.is_empty(), "battle lines")
+	eq(said, documented)
+
 # Runs a scene, passing every line, until it leaves or hands over to the player.
 func _auto(id: String) -> SceneView:
 	var v: SceneView = load("res://view/scene.tscn").instantiate()

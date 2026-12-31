@@ -659,3 +659,11 @@ func test_say_while_another_walks():
 	eq(v.actor("elder").cell, Vector2i(4, 4))
 	await _skip(v)
 	v.queue_free()
+
+func test_dialog_window_moves_the_boxes():
+	var box := DialogBox.new()
+	eq([box.box(TalkSlots.TOP).position.y, box.box(TalkSlots.BOTTOM).position.y], [8.0, 264.0])
+	box.window = Rect2(8, 40, 448, 352)
+	eq([box.box(TalkSlots.TOP).position.y, box.box(TalkSlots.BOTTOM).position.y], [40.0, 296.0])
+	eq(box.at, Vector2(8, 296))
+	box.free()

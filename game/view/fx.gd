@@ -7,6 +7,7 @@ extends Node
 signal played
 signal faded
 signal result_clicked
+signal talk_changed(on: bool)  # a talk started or ended
 
 const LEVELS: Array[float] = [1.0, 0.7, 0.4, 0.0]
 const FADE_FRAMES := 6  # per level
@@ -69,6 +70,7 @@ var _cursor: Cursor
 var _hud: Hud
 var _sprites: Dictionary  # Unit -> UnitSprite
 var _notice: Notice
+var _dialog: DialogBox
 var _troops := {}  # Unit -> troops on screen; the rules are ahead of it while events play
 var _morale := {}  # the same for morale
 var _shade := ColorRect.new()
@@ -116,13 +118,14 @@ static func notice_lines(event: Dictionary) -> Array[String]:
 	return lines
 
 func setup(battle: BattleState, map_view: MapView, cursor: Cursor, hud: Hud, sprites: Dictionary,
-		notice_holder: Notice) -> void:
+		notice_holder: Notice, dialog: DialogBox = null) -> void:
 	_battle = battle
 	_map_view = map_view
 	_cursor = cursor
 	_hud = hud
 	_sprites = sprites
 	_notice = notice_holder
+	_dialog = dialog
 	_notice.closed.connect(hud.show_message.bind(""))
 	_sync_shown()
 	hud.shown_troops = _troops
@@ -172,10 +175,66 @@ func wait(frames: int) -> void:
 func notice(line: String, frames: int, at: Unit = null) -> Signal:
 	var avoid := Rect2()
 	if at != null:
-		var cell := Vector2i((_sprites[at].position / MapView.CELL).round())
-		avoid = Rect2(_map_view.cell_to_screen(cell), Vector2.ONE * MapView.CELL)
+		avoid = Rect2(_map_view.cell_to_screen(_cell_of(_sprites[at])), Vector2.ONE * MapView.CELL)
 	_hud.show_message(line, avoid)
 	return _notice.wait(frames)
+
+# The lines of one talk ("say", or "narrate" over the map), one at a time.
+func talk(commands: Array) -> void:
+	if commands.is_empty():
+		return
+	talk_changed.emit(true)
+	var slots := TalkSlots.new()
+	var speakers := {}  # slot -> the sprite of whoever last spoke in it, null off the map
+	_dialog.keeps = true
+	for c: Dictionary in commands:
+		if c.cmd == "narrate":
+			speakers.clear()
+			await _dialog.tell(c.text)
+		else:
+			await _say(c, slots, speakers)
+	_dialog.keeps = false
+	_dialog.clear()
+	talk_changed.emit(false)
+
+# Brings c toward the middle of the window, a cell every 2 frames.
+func glide(c: Vector2i) -> void:
+	var to := _map_view.center_on(c)
+	while _map_view.scroll != to:
+		await wait(2)
+		_map_view.scroll_by((to - _map_view.scroll).sign())
+		_hud.scroll_minimap(_map_view.scroll)
+
+# The camera goes to a speaker on the map; a retreated, hidden or unknown one speaks from the bottom.
+func _say(c: Dictionary, slots: TalkSlots, speakers: Dictionary) -> void:
+	var unit: Unit = null
+	for u in _battle.units:
+		if u.id == c.who:
+			unit = u
+	var sprite: UnitSprite = _sprites.get(unit)
+	if sprite != null and not sprite.visible:
+		sprite = null
+	var speaker_y := -1
+	if sprite != null:
+		await glide(_cell_of(sprite))
+		speaker_y = _map_view.cell_to_screen(_cell_of(sprite)).y - int(_dialog.window.position.y) + MapView.CELL / 2
+	# A window that stays up keeps its tail on its speaker.
+	for slot: int in speakers:
+		_dialog.box(slot).tail_x = _tail_x(speakers[slot])
+		_dialog.box(slot).queue_redraw()
+	var slot := slots.slot_for(c.who, speaker_y, int(_dialog.window.size.y), c.get("box", ""), false)
+	speakers[slot] = sprite
+	await _dialog.say(c.get("face", _hud.faces.get(c.who, "")), c.get("name", "" if unit == null else unit.name),
+			c.text, slot, _tail_x(sprite))
+
+# A sprite's x inside the map window, -1 if there is none or it is out of sight.
+func _tail_x(sprite: UnitSprite) -> int:
+	if sprite == null or not Rect2i(_map_view.scroll, MapView.VIEW).has_point(_cell_of(sprite)):
+		return -1
+	return _map_view.cell_to_screen(_cell_of(sprite)).x - int(_dialog.window.position.x) + MapView.CELL / 2
+
+func _cell_of(sprite: UnitSprite) -> Vector2i:
+	return Vector2i((sprite.position / MapView.CELL).round())
 
 # Turns the striking unit to its target; only a unit countering means its target turns back.
 static func face_off(from: UnitSprite, to: UnitSprite, counter: bool) -> void:
