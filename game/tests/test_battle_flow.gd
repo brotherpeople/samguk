@@ -228,11 +228,8 @@ func test_talk_camera_centres_the_speaker():
 	v.queue_free()
 
 func test_voice_off_the_map_keeps_the_camera():
-	var v := await _view()
-	await until(func(): return v.state == v.State.TALK, 600, "the opening talk")
-	v.queue_free()
 	_game().battle_dict = {"map": "chiyang", "win": "chiyang_after", "state": _battle().to_dict()}
-	v = await _view()
+	var v := await _view()
 	await until(func(): return v.state == v.State.IDLE, 600, "the player's turn")
 	var scroll: Vector2i = v.map_view.scroll
 	var cases := [
@@ -249,4 +246,27 @@ func test_voice_off_the_map_keeps_the_camera():
 		v.dialog.next()
 		await until(func(): return v.state == v.State.IDLE, 60, "back from the talk")
 		ok(not v.dialog.visible and v.cursor.active)
+	v.queue_free()
+
+func test_narration_over_the_map_forgets_the_speakers():
+	_game().battle_dict = {"map": "chiyang", "win": "chiyang_after", "state": _battle().to_dict()}
+	var v := await _view()
+	await until(func(): return v.state == v.State.IDLE, 600, "the player's turn")
+	v.fx.talk([{"cmd": "say", "who": "geunchogo", "text": "…"},
+		{"cmd": "narrate", "over": true, "text": "날이 저문다."},
+		{"cmd": "say", "who": "herald", "name": "전령", "text": "…"}])
+	var top: DialogBox.Box = v.dialog.box(TalkSlots.TOP)
+	var bottom: DialogBox.Box = v.dialog.box(TalkSlots.BOTTOM)
+	await until(func(): return v.dialog.waiting(), 60, "the king")
+	ok(top.visible, "the king speaks from the top")
+	v.dialog.next()
+	v.dialog.next()
+	await until(func(): return v.dialog.waiting(), 60, "the narration")
+	ok(bottom.plain and bottom.visible and not top.visible, "told alone at the bottom")
+	v.dialog.next()
+	eq(bottom.words, "날이 저문다.")
+	top.tail_x = 99  # a speaker still remembered would be aimed at again
+	v.dialog.next()
+	await until(func(): return v.dialog.waiting(), 60, "the herald")
+	eq([top.tail_x, bottom.speaker, bottom.plain], [99, "전령", false])
 	v.queue_free()

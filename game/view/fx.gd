@@ -197,13 +197,20 @@ func talk(commands: Array) -> void:
 	_dialog.clear()
 	talk_changed.emit(false)
 
-# Brings c toward the middle of the window, a cell every 2 frames.
-func glide(c: Vector2i) -> void:
+# Brings c toward the middle of the window, a cell every 2 frames. The windows left up by `speakers`
+# (slot -> sprite) keep their tails on them.
+func glide(c: Vector2i, speakers := {}) -> void:
 	var to := _map_view.center_on(c)
 	while _map_view.scroll != to:
 		await wait(2)
 		_map_view.scroll_by((to - _map_view.scroll).sign())
 		_hud.scroll_minimap(_map_view.scroll)
+		_aim_tails(speakers)
+
+func _aim_tails(speakers: Dictionary) -> void:
+	for slot: int in speakers:
+		_dialog.box(slot).tail_x = _tail_x(speakers[slot])
+		_dialog.box(slot).queue_redraw()
 
 # The camera goes to a speaker on the map; a retreated, hidden or unknown one speaks from the bottom.
 func _say(c: Dictionary, slots: TalkSlots, speakers: Dictionary) -> void:
@@ -216,12 +223,8 @@ func _say(c: Dictionary, slots: TalkSlots, speakers: Dictionary) -> void:
 		sprite = null
 	var speaker_y := -1
 	if sprite != null:
-		await glide(_cell_of(sprite))
+		await glide(_cell_of(sprite), speakers)
 		speaker_y = _map_view.cell_to_screen(_cell_of(sprite)).y - int(_dialog.window.position.y) + MapView.CELL / 2
-	# A window that stays up keeps its tail on its speaker.
-	for slot: int in speakers:
-		_dialog.box(slot).tail_x = _tail_x(speakers[slot])
-		_dialog.box(slot).queue_redraw()
 	var slot := slots.slot_for(c.who, speaker_y, int(_dialog.window.size.y), c.get("box", ""), false)
 	speakers[slot] = sprite
 	await _dialog.say(c.get("face", _hud.faces.get(c.who, "")), c.get("name", "" if unit == null else unit.name),
