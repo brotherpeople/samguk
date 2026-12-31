@@ -249,3 +249,30 @@ func test_event_talk_notice_and_conditions():
 func test_defeat_line_fits_its_window():
 	var width := Hud.FONT.get_string_size(Fx.DEFEAT_LINE, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.FONT_SIZE).x
 	ok(width <= Fx.DEFEAT_BOX.size.x - 32, "%d px" % width)
+
+# The scroll when `att` first moves in its lunge at `def`.
+func _scroll_at_the_lunge(att_side: int, type: String) -> Array:
+	var att := _named("기", "cavalry", Vector2i(12, 8))
+	att.side = att_side
+	var def := _named("궁", "archer", Vector2i(11, 8))
+	def.side = 1 - att_side
+	var st: Dictionary = await _stage([att, def])
+	var from: UnitSprite = st.sprites[att]
+	var home := from.position
+	var seen := []
+	var record := func():
+		if seen.is_empty() and from.position != home:
+			seen.append(st.map_view.scroll)
+	Engine.get_main_loop().physics_frame.connect(record)
+	await st.fx.play([{"type": type, "unit": att, "target": def, "damage": 1, "troops": 99, "phalanx": 0.0}])
+	Engine.get_main_loop().physics_frame.disconnect(record)
+	seen.append(st.map_view.center_on(att.cell))
+	_clear_stage(st)
+	return seen
+
+func test_enemy_attack_centres_the_attacker():
+	var seen := await _scroll_at_the_lunge(1, "attack")
+	eq(seen[0], seen[1], "centred before the strike")
+	for other in [[0, "attack"], [1, "counter"]]:
+		seen = await _scroll_at_the_lunge(other[0], other[1])
+		ok(seen[0] != seen[1], "%s only follows" % [other])

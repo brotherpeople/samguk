@@ -7,6 +7,7 @@ signal end_turn_pressed
 signal func_pressed
 signal menu_accepted
 signal minimap_clicked(cell: Vector2i)
+signal confirm_closed(yes: bool)
 signal _menu_closed(option: String)
 
 const FONT := preload("res://assets/fonts/HBIOS-SYS.ttf")
@@ -49,6 +50,10 @@ const PREVIEW_BOX := Rect2(472, 200, 156, 60)
 const MINIMAP_BOX := Rect2(472, 264, 156, 124)
 const MINIMAP_CELL := 4
 const BAR_WIDTH := 112
+const CONFIRM_BOX := Rect2(104, 180, 256, 72)  # the end turn question
+const CONFIRM_YES := Rect2(160, 220, 56, 20)
+const CONFIRM_NO := Rect2(248, 220, 56, 20)
+const CONFIRM_LINE := "턴을 종료합니다. 괜찮습니까?"
 const MESSAGE_BOX := Rect2(152, 196, 160, 40)  # middle of the map; grows for longer lines
 const MENU_GAP := 4  # between a cell and the window beside it
 const MESSAGE_GAP := 8  # between a message box and the cell it must not cover
@@ -76,6 +81,8 @@ var _message := ""
 var _message_avoid := Rect2()
 var _message_color := Y
 var _end_turn_enabled := true  # the 기능 button too
+var confirm_open := false
+var _confirm_mouse := Vector2(-1, -1)  # for the button under the mouse
 var _face_columns: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/faces.json"))
 
 static func menu_options(cls: String, can_attack: bool) -> Array[String]:
@@ -238,6 +245,34 @@ func set_end_turn_enabled(on: bool) -> void:
 	_end_turn_enabled = on
 	queue_redraw()
 
+# A coroutine: await it for the answer to the end turn question.
+func ask_end_turn() -> bool:
+	confirm_open = true
+	_confirm_mouse = Vector2(-1, -1)
+	queue_redraw()
+	return await confirm_closed
+
+func _close_confirm(yes: bool) -> void:
+	confirm_open = false
+	queue_redraw()
+	confirm_closed.emit(yes)
+
+# While the question is up nothing else gets the input; the mouse may still move.
+func _input(event: InputEvent) -> void:
+	if not confirm_open:
+		return
+	if event is InputEventMouseMotion:
+		_confirm_mouse = event.position
+		queue_redraw()
+		return
+	get_viewport().set_input_as_handled()
+	var click: int = event.button_index if event is InputEventMouseButton and event.pressed else 0
+	if event.is_action_pressed("ui_accept") or click == MOUSE_BUTTON_LEFT and CONFIRM_YES.has_point(event.position):
+		_close_confirm(true)
+	elif event.is_action_pressed("ui_cancel") or click == MOUSE_BUTTON_RIGHT \
+			or click == MOUSE_BUTTON_LEFT and CONFIRM_NO.has_point(event.position):
+		_close_confirm(false)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
@@ -266,6 +301,21 @@ func _draw() -> void:
 	_draw_popup()
 	_draw_message()
 	_draw_conditions()
+	_draw_confirm()
+
+func _draw_confirm() -> void:
+	if not confirm_open:
+		return
+	draw_style_box(_window, CONFIRM_BOX)  # its middle is N
+	_draw_centred(CONFIRM_LINE, CONFIRM_BOX, 192, W)
+	for button: Array in [[CONFIRM_YES, "예"], [CONFIRM_NO, "아니오"]]:
+		var rect: Rect2 = button[0]
+		_box(rect, B)
+		_draw_centred(button[1], rect, rect.position.y + 2, Y if rect.has_point(_confirm_mouse) else W)
+
+func _draw_centred(line: String, rect: Rect2, y: float, color: Color) -> void:
+	var width := FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+	text(self, Vector2(floorf(rect.get_center().x - width / 2), y), line, color)
 
 func _draw_message() -> void:
 	if _message == "":

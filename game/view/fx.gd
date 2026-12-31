@@ -397,6 +397,8 @@ func _step(shown: Dictionary, u: Unit, to: int, most: int) -> void:
 func _strike(att: Unit, def: Unit, damage: int, troops: int, counter: bool, phalanx: bool) -> void:
 	var from: UnitSprite = _sprites[att]
 	var to: UnitSprite = _sprites[def]
+	if att.side == 1 and not counter:  # the camera goes to an attacking enemy
+		await glide(_cell_of(from))
 	_follow(Vector2i(from.position) / MapView.CELL)
 	_follow(Vector2i(to.position) / MapView.CELL)
 	var apart := to.position - from.position

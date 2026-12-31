@@ -455,3 +455,116 @@ func test_turn_over_talk():
 	await _hear(v, "근초고왕", "날이 저문다…. 이대로는 치양을 되찾을 수 없구나.")
 	await until(func(): return v.fx._result.result == -1, 600, "the defeat window")
 	v.queue_free()
+
+# A battle on the player's first turn without the opening talk, with only the king and one foot
+# enemy left beside the enemy leader.
+func _quiet() -> Node:
+	var s := _battle()
+	for u in s.units:
+		if u.id not in ["geunchogo", "geungusu", "goguryeo_leader", "goguryeo_foot"]:
+			u.troops = 0
+	_game().battle_dict = {"map": "chiyang", "win": "chiyang_after", "state": s.to_dict()}
+	var v := await _view()
+	await until(func(): return v.state == v.State.IDLE, 600, "the player's turn")
+	return v
+
+func _click(v: Node, at: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.position = at
+	event.pressed = true
+	v.hud._input(event)
+
+func _end_turn_key(v: Node) -> void:
+	var key := InputEventAction.new()
+	key.action = "end_turn"
+	key.pressed = true
+	v._unhandled_input(key)
+
+func _asking(v: Node, how: String) -> void:
+	eq([v.hud.confirm_open, v.state, v.battle.phase, v.cursor.active],
+			[true, v.State.NOTICE, 0, false], how)
+
+func _next_turn(v: Node) -> void:
+	await until(func(): return v.state == v.State.IDLE and v.battle.turn > 1, 900, "the next turn")
+	eq([v.battle.turn, v.battle.phase], [2, 0])
+
+func test_end_turn_asks_first():
+	var v := await _quiet()
+	v.hud.end_turn_pressed.emit()
+	_asking(v, "the button")
+	_click(v, Hud.CONFIRM_NO.get_center())
+	_end_turn_key(v)
+	_asking(v, "the key")
+	_click(v, Hud.CONFIRM_NO.get_center())
+	_named_unit(v, "geungusu").acted = true
+	var king := _named_unit(v, "geunchogo")
+	v.battle.finish(king)
+	v._after_action()
+	_asking(v, "all have acted")
+	v.queue_free()
+
+func test_no_and_yes():
+	var v := await _quiet()
+	v.hud.end_turn_pressed.emit()
+	_click(v, Hud.CONFIRM_NO.get_center())
+	eq([v.hud.confirm_open, v.state, v.battle.phase, v.cursor.active], [false, v.State.IDLE, 0, true])
+	v.hud.end_turn_pressed.emit()
+	_click(v, Hud.CONFIRM_YES.get_center(), MOUSE_BUTTON_RIGHT)
+	eq([v.hud.confirm_open, v.state, v.battle.phase], [false, v.State.IDLE, 0], "right click")
+	v.hud.end_turn_pressed.emit()
+	_click(v, Hud.CONFIRM_BOX.position)
+	_asking(v, "a click beside the buttons")
+	_click(v, Hud.CONFIRM_YES.get_center())
+	ok(not v.hud.confirm_open)
+	await _next_turn(v)
+	v.queue_free()
+
+func test_end_turn_twice_opens_one_window():
+	var v := await _quiet()
+	var closed := []
+	v.hud.confirm_closed.connect(func(yes: bool): closed.append(yes))
+	v.hud.end_turn_pressed.emit()
+	v.hud.end_turn_pressed.emit()
+	v.hud.end_turn_pressed.emit()
+	_end_turn_key(v)
+	var key := InputEventAction.new()
+	key.action = "ui_accept"
+	key.pressed = true
+	v.hud._input(key)
+	eq(closed, [true])
+	await _next_turn(v)
+	v.queue_free()
+
+func test_click_on_unit_keeps_scroll():
+	var v := await _quiet()
+	var king := _named_unit(v, "geunchogo")
+	var foe := _named_unit(v, "goguryeo_foot")
+	foe.cell = king.cell + Vector2i(0, -2)
+	eq(v.battle.unit_at(foe.cell), foe, "a free cell for it")
+	v.map_view.scroll_by(Vector2i(1, 2) - v.map_view.scroll)
+	var scroll: Vector2i = v.map_view.scroll
+	ok(scroll != v.map_view.center_on(king.cell), "not centred to start with")
+	v._on_accept(king.cell)
+	await until(func(): return v.state == v.State.SELECTED, 300, "selected")
+	eq(v.map_view.scroll, scroll, "a unit of one's own")
+	v._on_cancel()
+	ok(scroll != v.map_view.center_on(foe.cell), "not centred to start with")
+	v._on_accept(foe.cell)
+	await until(func(): return v.notice._open, 300, "the enemy's range")
+	eq(v.map_view.scroll, scroll, "an enemy")
+	v.queue_free()
+
+func test_player_view_comes_back():
+	var v := await _quiet()
+	v.cursor.jump(Vector2i(5, 5))
+	v.map_view.scroll_by(Vector2i(3, 2) - v.map_view.scroll)
+	v.hud.end_turn_pressed.emit()
+	_click(v, Hud.CONFIRM_YES.get_center())
+	var moved := [false]
+	await until(func():
+		moved[0] = moved[0] or v.map_view.scroll != Vector2i(3, 2)
+		return v.hud._message == "아군 차례 2턴", 900, "the player's turn notice")
+	ok(moved[0], "the enemy phase moved the camera")
+	eq([v.map_view.scroll, v.cursor.cell, v.hud._scroll], [Vector2i(3, 2), Vector2i(5, 5), Vector2i(3, 2)])
+	v.queue_free()

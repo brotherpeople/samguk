@@ -127,7 +127,19 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_end_turn_pressed() -> void:
 	if state == State.IDLE:
 		fx.sound("accept")
+		_ask_end_turn()
+
+# The end turn question; the map is locked until it is answered.
+func _ask_end_turn() -> void:
+	state = State.NOTICE
+	cursor.active = false
+	_refresh_hud()
+	if await hud.ask_end_turn():
 		_end_turn()
+		return
+	cursor.active = true
+	state = State.IDLE
+	_refresh_hud()
 
 func _on_talk_changed(on: bool) -> void:
 	if on:
@@ -269,14 +281,13 @@ func _show_moves() -> void:
 func blocked_cells(u: Unit) -> Array[Vector2i]:
 	return battle.blocked_cells(u)
 
-# With input locked: blinks the unit twice, then brings it to the middle of the map window.
+# With input locked: blinks the unit twice. The camera stays.
 func _focus(u: Unit) -> void:
 	map_view.clear_range()
 	state = State.ANIM
 	cursor.active = false
 	_refresh_hud()
 	await sprites[u].blink(2)
-	await fx.glide(u.cell)
 
 # An enemy's range with a message over it, then back to nothing selected.
 func _show_enemy(u: Unit) -> void:
@@ -384,10 +395,12 @@ func _after_action() -> void:
 	if battle.result != 0:
 		_show_result()
 	elif not battle.units.any(func(u: Unit): return u.side == 0 and u.alive() and not u.hidden and not u.acted):
-		_end_turn()
+		_ask_end_turn()
 
 # The enemy phase, one unit at a time, then back to the player.
 func _end_turn() -> void:
+	var scroll := map_view.scroll
+	var cell := cursor.cell
 	selected = null
 	_begin_animation()
 	state = State.ENEMY_PHASE
@@ -410,6 +423,10 @@ func _end_turn() -> void:
 			_sync()
 			await fx.wait(Fx.STEP_PAUSE)
 	if battle.result == 0:
+		# The player's view at once, before the rules move on and the minimap would show it.
+		cursor.jump(cell)
+		map_view.scroll_by(scroll - map_view.scroll)
+		hud.scroll_minimap(map_view.scroll)
 		fx.hold()
 		battle.end_phase()
 		await _announce_turn()
