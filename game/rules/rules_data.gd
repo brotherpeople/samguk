@@ -11,7 +11,7 @@ var ai: Dictionary
 
 # Counts, costs and stats. Everything else stays float, so ratios never divide as integers.
 const INT_KEYS := ["move", "range_min", "range_max", "atk", "cost", "start", "max", "hit",
-		"ally_down", "kill", "waver_at", "waver_move", "max_turns", "min_damage", "level_mult",
+		"ally_down", "kill", "waver_at", "waver_move", "min_damage", "level_mult",
 		"atk_mult", "ambush_turn", "silla_archer_range", "hold_range"]
 
 static func load_default() -> RulesData:

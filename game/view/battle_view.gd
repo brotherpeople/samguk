@@ -87,6 +87,7 @@ func _load_battle(battle_json: String) -> bool:
 	if not saved.is_empty() and BattleState.valid_dict(saved.state) \
 			and BattleState.known_units(saved.state, battle_json):
 		battle = BattleState.from_dict(saved.state, map_txt, rules)
+		battle.read_conditions(_info)  # a save does not hold them
 		return true
 	battle = BattleState.load_battle(map_txt, battle_json, rules, randi())
 	return false
@@ -124,7 +125,7 @@ func _show_conditions() -> void:
 	state = State.NOTICE
 	cursor.active = false
 	_refresh_hud()
-	var lines: Array[String] = [_info.victory, _info.defeat]
+	var lines: Array[String] = [battle.victory_text, battle.defeat_text]
 	hud.show_conditions(lines)
 	await notice.wait(0)
 	hud.show_conditions([] as Array[String])
@@ -435,4 +436,7 @@ func _refresh_hud() -> void:
 	hud.draw_minimap(battle, map_view.scroll)
 
 func _show_top() -> void:
-	hud.show_top(battle_name, battle.turn, battle.rules.misc.max_turns, battle.phase)
+	var limit := Conditions.turn_limit(battle.lose)
+	if limit == 0:
+		limit = Conditions.turn_limit(battle.win)
+	hud.show_top(battle_name, battle.turn, limit, battle.phase)

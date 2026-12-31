@@ -319,11 +319,15 @@ func _box(rect: Rect2, fill: Color) -> void:
 	_outline(rect, BROWN)
 	_outline(rect.grow(-1), Y)
 
+# max_turns 0: the battle has no turn limit.
+static func turn_text(turn: int, max_turns: int) -> String:
+	return "제 %d 턴" % turn if max_turns == 0 else "제 %d / %d 턴" % [turn, max_turns]
+
 func _draw_top_bar() -> void:
 	draw_style_box(_window, TOP_BAR)
 	_draw_button(FUNC_BUTTON, "기능", 10)
 	text(self, Vector2(maxf(14, FUNC_BUTTON.end.x + 7), 11), _battle_name, Y)
-	text(self, Vector2(184, 11), "제 %d / %d 턴" % [_turn, _max_turns], W)
+	text(self, Vector2(184, 11), turn_text(_turn, _max_turns), W)
 	text(self, Vector2(300, 11), "아군 차례" if _phase == 0 else "적군 차례", C)
 	_draw_button(END_TURN, "턴 종료", 6)
 

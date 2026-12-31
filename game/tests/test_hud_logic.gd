@@ -12,6 +12,10 @@ func test_terrain_box_values():
 	eq(Hud.terrain_text(rules, "w", "foot"), "이동 불가", "강")
 	eq(Hud.terrain_text(rules, "m", ""), "이동 3, 받는 피해 75%", "부대 없음")
 
+func test_turn_text():
+	eq(Hud.turn_text(3, 20), "제 3 / 20 턴")
+	eq(Hud.turn_text(3, 0), "제 3 턴")
+
 func test_minimap_scale():
 	eq(Hud.minimap_size(Vector2i(24, 16)), Vector2i(96, 64))
 

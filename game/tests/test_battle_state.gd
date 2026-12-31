@@ -20,6 +20,16 @@ func mk(cls: String, cell: Vector2i, side := 0, troops := 500) -> Unit:
 	s.units.append(u)
 	return u
 
+# The given units stand in for the king and the boss under Chiyang's conditions.
+func use_chiyang(king: Unit, boss: Unit) -> void:
+	if king != null:
+		king.id = "geunchogo"
+	if boss != null:
+		boss.id = "goguryeo_leader"
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/chiyang.json"))
+	s.win = data.win
+	s.lose = data.lose
+
 func test_move_sets_facing_and_cancel_restores():
 	var u = mk("foot", Vector2i(3, 0)); u.facing = -1
 	var foe = mk("foot", Vector2i(6, 0), 1)
@@ -85,6 +95,7 @@ func test_counter_matches_preview_range():
 func test_counter_kills_attacker_triggers_defeat():
 	var king = mk("cavalry", Vector2i(3, 0), 0, 1); king.is_leader = true
 	var def = mk("tiger", Vector2i(4, 0), 1)
+	use_chiyang(king, null)
 	s.attack(king, def)
 	eq(s.result, -1)
 
@@ -235,10 +246,12 @@ func test_victory_and_turn_limit():
 	var att = mk("foot", Vector2i(3, 0)); var boss = mk("cavalry", Vector2i(4, 0), 1, 1)
 	boss.is_leader = true
 	mk("foot", Vector2i(7, 3), 1)
+	use_chiyang(null, boss)
 	s.attack(att, boss)
 	eq(s.result, 1)
 	before_each()
 	mk("foot", Vector2i(0, 0)); mk("foot", Vector2i(7, 3), 1)
+	use_chiyang(null, null)
 	s.turn = 19
 	s.end_phase(); s.end_phase()
 	eq(s.result, 0); eq(s.turn, 20)
@@ -251,6 +264,13 @@ func test_victory_when_visible_enemies_gone():
 	var att = mk("foot", Vector2i(3, 0)); var def = mk("foot", Vector2i(4, 0), 1, 1)
 	var hid = mk("cavalry", Vector2i(7, 3), 1); hid.hidden = true
 	s.attack(att, def)
+	eq(s.result, 1)
+
+func test_reach_checked_on_move():
+	var a = mk("foot", Vector2i(3, 0)); mk("foot", Vector2i(7, 3), 1)
+	a.id = "a"
+	s.win = {"type": "reach", "units": [a.id], "cells": [[5, 0]]}
+	s.move(a, Vector2i(5, 0))
 	eq(s.result, 1)
 
 func test_load_chiyang():

@@ -11,6 +11,17 @@ var result := 0  # 0 ongoing, 1 victory, -1 defeat
 var rng := RandomNumberGenerator.new()
 var flag_fallen: Array[bool] = [false, false]
 var log: Array = []  # events for the view, in order
+var win := DEFAULT_WIN.duplicate()  # see Conditions
+var lose := DEFAULT_LOSE.duplicate()
+var victory_text := ""  # the conditions as the player reads them
+var defeat_text := ""
+var fired: Array[String] = []  # ids of the events that have happened
+var events: Array = []
+var ended_turn := 0  # the last turn whose enemy phase is over
+
+# For a map that names none.
+const DEFAULT_WIN := {"type": "defeat_all"}
+const DEFAULT_LOSE := {}
 
 var _moves := {}  # Unit -> {cell, facing, cost} of a move not yet acted on
 var _runner: Unit  # unit that attacked and may still move
@@ -28,7 +39,9 @@ static func load_battle(map_txt: String, battle_json: String, rules_data: RulesD
 	s.map = BattleMap.from_text(map_txt, rules_data)
 	s.combat = Combat.new(rules_data, s.map)
 	s.rng.seed = seed_value
-	for entry: Dictionary in JSON.parse_string(battle_json).units:
+	var data: Dictionary = JSON.parse_string(battle_json)
+	s.read_conditions(data)
+	for entry: Dictionary in data.units:
 		var u := Unit.new()
 		for key in _TEXT_FIELDS:
 			u.set(key, entry[key])
@@ -45,6 +58,14 @@ static func load_battle(map_txt: String, battle_json: String, rules_data: RulesD
 		u.appear_turn = int(entry.get("appear_turn", rules_data.flag.ambush_turn if u.hidden else -1))
 		s.units.append(u)
 	return s
+
+# The conditions, their texts and the events of the battle's data file.
+func read_conditions(data: Dictionary) -> void:
+	win = data.get("win", DEFAULT_WIN)
+	lose = data.get("lose", DEFAULT_LOSE)
+	victory_text = data.get("victory", "")
+	defeat_text = data.get("defeat", "")
+	events = data.get("events", [])
 
 # Only for a battle waiting for input: a move not yet acted on and a pending hit and run are not saved.
 func to_dict() -> Dictionary:
@@ -94,6 +115,7 @@ static func from_dict(d: Dictionary, map_txt: String, rules_data: RulesData) -> 
 	s.turn = int(d.turn)
 	s.phase = int(d.phase)
 	s.result = int(d.result)
+	s.ended_turn = s.turn - 1
 	s.flag_fallen.assign(d.flag_fallen)
 	s.rng.seed = int(d.rng_seed)
 	s.rng.state = int(d.rng_state)  # after the seed, which resets the state
@@ -134,6 +156,7 @@ func move(u: Unit, to: Vector2i) -> void:
 	u.cell = to
 	if running:
 		finish(u)
+	_check_result()
 
 func cancel_move(u: Unit) -> bool:
 	if u.acted or hit_and_run_pending(u) or not _moves.has(u):
@@ -206,8 +229,9 @@ func end_phase() -> void:
 	if result != 0:
 		return
 	if phase == 1:
-		if turn >= rules.misc.max_turns:
-			result = -1
+		ended_turn = turn
+		_check_result()
+		if result != 0:
 			return
 		turn += 1
 	phase = 1 - phase
@@ -291,15 +315,11 @@ func _nearest_free(cls: String, from: Vector2i) -> Vector2i:
 				best_distance = distance
 	return best
 
+# Defeat first: an action that meets both loses.
 func _check_result() -> void:
 	if result != 0:
 		return
-	var enemies_left := false
-	for u in units:
-		if u.is_leader and not u.alive():
-			result = 1 if u.side == 1 else -1
-			return
-		if u.side == 1 and u.alive() and not u.hidden:
-			enemies_left = true
-	if not enemies_left:
+	if Conditions.met(lose, self):
+		result = -1
+	elif Conditions.met(win, self):
 		result = 1

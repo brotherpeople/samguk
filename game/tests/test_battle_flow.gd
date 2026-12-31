@@ -23,6 +23,7 @@ func test_battle_restores_from_save_dict():
 	g.battle_dict = {"map": "chiyang", "win": "chiyang_after", "state": s.to_dict()}
 	var v := await _view()
 	eq(v.battle.turn, 4); eq(v.battle.units[2].troops, 77)
+	eq(Conditions.turn_limit(v.battle.lose), 20, "conditions come from the map, not the save")
 	eq(g.battle_dict, {}, "used once")
 	eq(v.sprites[v.battle.units[1]].texture, UnitSprite.SHEET_DIM, "a unit that had acted is dim")
 	v.queue_free()

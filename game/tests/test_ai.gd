@@ -134,13 +134,13 @@ func test_full_battle_autoplay():
 	for seed_value in range(1, 21):
 		s = BattleState.load_battle(map_text, json, R, seed_value)
 		# A phase that never ends the battle would loop forever, so cap the phases.
-		for i in R.misc.max_turns * 2:
+		for i in Conditions.turn_limit(s.lose) * 2:
 			if s.result != 0:
 				break
 			ai.run_phase(s)
 			s.end_phase()
 		ok(s.result != 0, "seed %d has no result" % seed_value)
-		ok(s.turn <= R.misc.max_turns + 1, "seed %d turn %d" % [seed_value, s.turn])
+		ok(s.turn <= Conditions.turn_limit(s.lose), "seed %d turn %d" % [seed_value, s.turn])
 		wins += int(s.result == 1)
 		losses += int(s.result == -1)
 		turns.append(s.turn)
