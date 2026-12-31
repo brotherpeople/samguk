@@ -3,6 +3,10 @@ extends RefCounted
 # Victory and defeat conditions as data: a leaf {"type": ...}, or {"any": [...]} and {"all": [...]} of them.
 
 const LEAVES: Array[String] = ["defeat", "defeat_all", "reach", "survive", "turn_over", "turn", "count"]
+# What met reads of each, besides the type and the talk every leaf may have.
+const _LEAF_KEYS := {"defeat": ["units"], "defeat_all": ["side"], "reach": ["units", "cells"],
+		"survive": ["turn"], "turn_over": ["turn"], "turn": ["turn", "phase"],
+		"count": ["side", "at_least", "at_most"]}
 
 static func met(cond: Dictionary, s: BattleState) -> bool:
 	if cond.has("any"):
@@ -32,7 +36,7 @@ static func met(cond: Dictionary, s: BattleState) -> bool:
 
 # Whether cond has all that met reads, in the right types, all the way down. {} is never met.
 static func valid(cond) -> bool:
-	if not cond is Dictionary or (cond.has("talk") and not cond.talk is Array):
+	if not cond is Dictionary or (cond.has("talk") and not (cond.talk is Array and cond.talk.all(_is_line))):
 		return false
 	if cond.is_empty():
 		return true
@@ -41,6 +45,8 @@ static func valid(cond) -> bool:
 			return cond[key] is Array and cond[key].all(valid)
 	var type = cond.get("type")
 	if not (type is String and type in LEAVES):
+		return false
+	if not cond.keys().all(func(k): return k in ["type", "talk"] or k in _LEAF_KEYS[type]):
 		return false
 	match type:
 		"defeat":
@@ -57,6 +63,11 @@ static func valid(cond) -> bool:
 		_:  # count
 			return ["side", "at_least", "at_most"].all(func(k): return SaveStore.is_number(cond.get(k, 0))) \
 					and cond.has("side")
+
+# A line of talk as fx.talk reads it.
+static func _is_line(c) -> bool:
+	return c is Dictionary and c.get("cmd") in ["say", "narrate"] and c.get("text") is String \
+			and (c.cmd == "narrate" or c.get("who") is String)
 
 # The leaves that are true now.
 static func deciding(cond: Dictionary, s: BattleState) -> Array[Dictionary]:

@@ -430,9 +430,12 @@ func test_defeat_flow():
 	var king := _named_unit(v, "geunchogo")
 	var foe := _named_unit(v, "goguryeo_foot")
 	king.troops = 1
+	king.exp = 60
+	g.state.exp = {"geunchogo": 30}
 	foe.cell = king.cell + Vector2i.UP
 	var gold: int = g.state.gold
 	var levels: Dictionary = g.state.levels.duplicate()
+	var exp: Dictionary = g.state.exp.duplicate()
 	_strike(v, foe, king)
 	await _hear(v, "근초고왕", "내가 여기서 물러나다니…. 백성들 볼 낯이 없구나.")
 	await until(func(): return v.fx._result.result == -1, 600, "the defeat window")
@@ -442,6 +445,7 @@ func test_defeat_flow():
 	v.fx.result_clicked.emit()
 	eq(v.last_action, "restart")
 	eq([g.state.gold, g.state.levels], [gold, levels])
+	eq(g.state.exp, exp)
 	v.queue_free()
 
 func test_turn_over_talk():

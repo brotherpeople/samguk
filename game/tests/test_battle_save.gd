@@ -57,6 +57,14 @@ func test_old_battle_save_loads():
 	eq(back.units[0].officer, "geunchogo"); eq(back.units[0].exp, 0)
 	eq(back.units[6].officer, "goheung"); eq(back.units[3].officer, "")
 
+func test_bad_saved_talk_loads_nothing():
+	var R := RulesData.load_default()
+	var txt := FileAccess.get_file_as_string("res://data/maps/chiyang.txt")
+	var json := FileAccess.get_file_as_string("res://data/maps/chiyang.json")
+	var d := BattleState.load_battle(txt, json, R, 3).to_dict().duplicate(true)
+	d.lose = {"type": "turn_over", "turn": 20, "talk": [5]}
+	ok(BattleState.from_dict(d, txt, R, json) == null)
+
 func test_bad_optional_keys_rejected():
 	var good := BattleState.load_battle(FileAccess.get_file_as_string("res://data/maps/chiyang.txt"),
 			FileAccess.get_file_as_string("res://data/maps/chiyang.json"), RulesData.load_default(), 3).to_dict()
@@ -74,13 +82,24 @@ func test_bad_optional_keys_rejected():
 			{"type": "reach", "units": ["geunchogo"], "cells": [[1]]}, {"type": "defeat", "units": "geunchogo"},
 			{"type": "defeat", "units": [1]}, {"type": "count"}, {"type": "count", "side": 1, "at_most": "x"},
 			{"type": "defeat_all", "side": "x"}, {"type": "defeat_all", "talk": 1},
-			{"any": [{"all": [{"type": "survive"}]}]}]:
+			{"any": [{"all": [{"type": "survive"}]}]},
+			{"type": "count", "side": 1, "at_leats": 3}, {"type": "defeat", "units": [], "unit": "a"},
+			{"type": "defeat_all", "sides": 1}, {"type": "reach", "units": [], "cells": [], "cell": [1, 2]},
+			{"type": "survive", "turn": 2, "phase": 1}, {"type": "turn_over", "turn": 2, "turns": 3},
+			{"type": "turn", "turn": 2, "phas": 1}, {"any": [{"type": "defeat_all", "tlak": []}]},
+			{"type": "defeat_all", "talk": [5]},
+			{"type": "defeat_all", "talk": [{"who": "geunchogo", "text": "…"}]},
+			{"type": "defeat_all", "talk": [{"cmd": "say", "text": "…"}]},
+			{"type": "defeat_all", "talk": [{"cmd": "say", "who": 1, "text": "…"}]},
+			{"type": "defeat_all", "talk": [{"cmd": "say", "who": "geunchogo"}]},
+			{"type": "defeat_all", "talk": [{"cmd": "narrate", "text": 1}]}]:
 		for key in ["win", "lose"]:
 			var d := good.duplicate(true)
 			d[key] = cond
 			ok(not BattleState.valid_dict(d), key + " " + str(cond))
 	for cond in [{}, {"type": "count", "side": 1, "at_least": 2}, {"type": "turn", "turn": 2},
-			{"all": [{"type": "reach", "units": ["geunchogo"], "cells": [[1, 2]]}, {"any": []}]}]:
+			{"all": [{"type": "reach", "units": ["geunchogo"], "cells": [[1, 2]]}, {"any": []}]},
+			{"type": "count", "side": 1, "at_most": 2, "talk": [{"cmd": "narrate", "text": "…", "over": true}]}]:
 		var d := good.duplicate(true)
 		d.win = cond
 		ok(BattleState.valid_dict(d), str(cond))
