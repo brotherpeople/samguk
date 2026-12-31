@@ -51,6 +51,10 @@ func test_battle_map_talk():
 		for key in ["when", "win", "lose"]:
 			talks.append_array(Conditions.leaves(group.get(key, {})).map(func(leaf): return leaf.get("talk", [])))
 	ok(not talks[0].is_empty(), "an opening talk")
+	var retreats: Array = data.units.filter(func(u): return u.has("retreat_line"))
+	eq(retreats.map(func(u): return u.id),
+			["geunchogo", "geungusu", "makgohae", "baekje_scholar", "goguryeo_leader"], "named generals")
+	talks.append(retreats.map(func(u): return {"cmd": "say", "who": u.id, "text": u.retreat_line}))
 	for talk: Array in talks:
 		for c: Dictionary in talk:
 			ok(c.cmd == "say" or (c.cmd == "narrate" and c.get("over", false)), str(c))

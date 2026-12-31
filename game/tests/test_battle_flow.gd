@@ -270,3 +270,30 @@ func test_narration_over_the_map_forgets_the_speakers():
 	await until(func(): return v.dialog.waiting(), 60, "the herald")
 	eq([top.tail_x, bottom.speaker, bottom.plain], [99, "전령", false])
 	v.queue_free()
+
+func test_an_event_on_a_move_marks_the_goal_cells():
+	_game().battle_dict = {"map": "chiyang", "win": "chiyang_after", "state": _battle().to_dict()}
+	var v := await _view()
+	await until(func(): return v.state == v.State.IDLE, 600, "the player's turn")
+	v.battle.events = [{"id": "flee", "when": {"type": "count", "side": 1, "at_least": 1},
+		"win": {"type": "reach", "units": ["geunchogo"], "cells": [[3, 2], [4, 2]]},
+		"victory": "근초고왕이 성채에 이른다"}]
+	var king: Unit = v.battle.units[0]
+	v._on_accept(king.cell)  # select, then stay where it stands
+	await until(func(): return v.state == v.State.SELECTED, 300, "selected")
+	v._on_accept(king.cell)
+	await until(func(): return not v.hud.conditions.is_empty(), 300, "the changed conditions")
+	eq(v.hud.conditions[0], "근초고왕이 성채에 이른다")
+	v.notice._close()
+	await until(func(): return v.state == v.State.MOVED, 60, "the action menu")
+	eq(v.map_view.goals, [Vector2i(3, 2), Vector2i(4, 2)], "marked while the menu is up")
+	v.hud._menu.chosen.emit("대기")
+	eq(v.state, v.State.IDLE)
+	v.queue_free()
+
+func test_retreat_lines_come_from_the_map():
+	var v := await _view()
+	eq(v.fx.retreat_lines.keys(),
+			["geunchogo", "geungusu", "makgohae", "baekje_scholar", "goguryeo_leader"])
+	eq(v.fx.retreat_lines.get("goguryeo_leader"), "이런…. 퇴각해야겠다.")
+	v.queue_free()

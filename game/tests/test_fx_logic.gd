@@ -74,6 +74,8 @@ func test_notice_lines_of_the_other_events():
 		eq(Fx.notice_lines({"type": type, "phalanx": 0.2}), ["방진! 피해 20% 감소"])
 		eq(Fx.notice_lines({"type": type, "phalanx": 0.0}), [])
 	eq(Fx.notice_lines({"type": "move"}), [])
+	eq(Fx.notice_lines({"type": "event", "changed": true}), ["승리 조건이 바뀌었습니다"])
+	eq(Fx.notice_lines({"type": "event", "changed": false}), [])
 	eq(Fx.notice_lines({"type": "level", "unit": _named("근초고왕")}), ["근초고왕의 레벨이 올랐습니다"])
 
 func test_turn_line():
@@ -173,4 +175,73 @@ func test_level_up_is_announced():
 	var st: Dictionary = await _stage([_named("근초고왕")])
 	await st.fx.play([{"type": "level", "unit": st.battle.units[0]}])
 	eq(st.seen, ["근초고왕의 레벨이 올랐습니다"])
+	_clear_stage(st)
+
+func test_retreat_line_before_the_blink():
+	var unit := _named("근구수", "cavalry", Vector2i(1, 1))
+	unit.id = "geungusu"
+	var st: Dictionary = await _stage([unit])
+	st.fx.retreat_lines = {"geungusu": "아직 끝나지 않았는데…. 대왕, 먼저 물러나겠습니다."}
+	var done := []
+	st.fx.played.connect(func(): done.append(true))
+	st.fx.play([{"type": "down", "unit": unit}])
+	await until(func(): return st.dialog.waiting(), 120, "the retreat line")
+	ok(st.sprites[unit].visible and st.seen.is_empty(), "still there while it speaks")
+	var box: DialogBox.Box = st.dialog.box(TalkSlots.TOP)
+	if not box.visible:
+		box = st.dialog.box(TalkSlots.BOTTOM)
+	eq([box.speaker, st.dialog._pages.size()], ["근구수", 1])
+	st.dialog.next()
+	st.dialog.next()
+	await until(func(): return not done.is_empty(), 300, "the retreat")
+	ok(not st.sprites[unit].visible and not st.dialog.visible)
+	eq(st.seen, ["근구수가 퇴각하였습니다"])
+	_clear_stage(st)
+
+func test_no_line_for_nameless_units():
+	var unit := _named("백제 보병")
+	unit.id = "baekje_foot_1"
+	var st: Dictionary = await _stage([unit])
+	st.fx.retreat_lines = {"geungusu": "…"}
+	var spoke := []
+	var done := []
+	st.fx.played.connect(func(): done.append(true))
+	st.fx.play([{"type": "down", "unit": unit}])
+	await until(func():
+		if st.dialog.waiting():
+			spoke.append(true)
+		return not done.is_empty(), 300, "the retreat")
+	eq(spoke, [])
+	eq(st.seen, ["백제 보병이 퇴각하였습니다"])
+	_clear_stage(st)
+
+func test_event_talk_notice_and_conditions():
+	var st: Dictionary = await _stage([_named("근초고왕")])
+	st.battle.victory_text = "성채에 이른다"
+	st.battle.defeat_text = "8턴이 지난다"
+	var talk := [{"cmd": "say", "who": "herald", "name": "전령", "text": "복병이다!"}]
+	var done := []
+	st.fx.played.connect(func(): done.append(true))
+	st.fx.play([{"type": "event", "id": "x", "talk": talk, "changed": true}])
+	await until(func(): return st.dialog.waiting(), 60, "the event talk")
+	eq([st.seen, st.hud.conditions.size()], [[], 0], "the talk comes first")
+	st.dialog.next()
+	st.dialog.next()
+	await until(func(): return not st.hud.conditions.is_empty(), 200, "the conditions")
+	eq(st.seen, ["승리 조건이 바뀌었습니다"])
+	eq(st.hud.conditions, ["성채에 이른다", "8턴이 지난다"] as Array[String])
+	await st.fx.wait(Fx.MESSAGE_FRAMES * 2)
+	ok(done.is_empty() and not st.hud.conditions.is_empty(), "stays until a click")
+	st.notice._close()
+	await until(func(): return not done.is_empty(), 60, "the end of the event")
+	eq(st.hud.conditions.size(), 0)
+
+	st.seen.clear()
+	done.clear()
+	st.fx.play([{"type": "event", "id": "y", "talk": talk, "changed": false}])
+	await until(func(): return st.dialog.waiting(), 60, "the talk alone")
+	st.dialog.next()
+	st.dialog.next()
+	await until(func(): return not done.is_empty(), 60, "nothing after the talk")
+	eq([st.seen, st.hud.conditions.size()], [[], 0])
 	_clear_stage(st)

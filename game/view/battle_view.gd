@@ -58,6 +58,8 @@ func _ready() -> void:
 	for entry: Dictionary in _info.units:
 		if entry.has("face"):
 			hud.faces[entry.id] = entry.face
+		if entry.has("retreat_line"):
+			fx.retreat_lines[entry.id] = entry.retreat_line
 	add_child(hud)
 	add_child(fx)
 	add_child(notice)
@@ -319,6 +321,7 @@ func _play_new() -> void:
 	_playing = true
 	await fx.play(events)
 	_playing = false
+	map_view.set_goals(_goal_cells())  # an event may have changed them, and a move's menu comes before _sync
 
 func _attackable() -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []

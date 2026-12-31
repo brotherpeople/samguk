@@ -63,6 +63,7 @@ class Result extends Node2D:
 		Hud.text(self, Vector2(floorf(middle - width / 2), y), line, color)
 
 var level := 0  # index into LEVELS
+var retreat_lines := {}  # unit id -> what a named general says on retreating
 
 var _battle: BattleState
 var _map_view: MapView
@@ -105,6 +106,9 @@ static func notice_lines(event: Dictionary) -> Array[String]:
 			lines.append("매복이다!")
 		"level":
 			lines.append(event.unit.name + "의 레벨이 올랐습니다")
+		"event":
+			if event.changed:
+				lines.append("승리 조건이 바뀌었습니다")
 		"buff":
 			for u: Unit in event.targets:
 				lines.append(u.name + "의 사기가 올라갑니다")
@@ -297,7 +301,11 @@ func _play(events: Array) -> void:
 				for line in lines:
 					await notice(line, MESSAGE_FRAMES, event.target)
 			"down":
-				_follow(Vector2i(_sprites[event.unit].position) / MapView.CELL)
+				var said: String = retreat_lines.get(event.unit.id, "")
+				if said == "":
+					_follow(Vector2i(_sprites[event.unit].position) / MapView.CELL)
+				else:  # the camera glides to the speaker first
+					await talk([{"cmd": "say", "who": event.unit.id, "text": said}])
 				await _sprites[event.unit].blink(4)
 				_sprites[event.unit].visible = false
 				await notice(lines[0], MESSAGE_FRAMES, event.unit)
@@ -315,6 +323,14 @@ func _play(events: Array) -> void:
 				if i + 1 == events.size() or events[i + 1].type != "ambush":
 					await notice(lines[0], MESSAGE_FRAMES, event.unit)
 				ambushed = true
+			"event":
+				await talk(event.talk)
+				if event.changed:
+					await notice(lines[0], MESSAGE_FRAMES)
+					var texts: Array[String] = [_battle.victory_text, _battle.defeat_text]
+					_hud.show_conditions(texts)
+					await _notice.wait(0)
+					_hud.show_conditions([] as Array[String])
 			"level":
 				_follow(event.unit.cell)
 				await notice(lines[0], MESSAGE_FRAMES, event.unit)

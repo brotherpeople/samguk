@@ -429,6 +429,11 @@
 | 전-3 | 고흥 (baekje_scholar) | 저는 곁의 군사들을 북돋겠습니다. 붓은 잠시 허리에 차지요. | `start_talk` |
 | 전-4 | 고국원왕 (goguryeo_leader) | 백제 태자가 왔다고? 한 번에 짓밟아 주마. | `start_talk` |
 | 전-5 | 근초고왕 (geunchogo) | 치양의 백성은 내 백성이다. 모두 나아가라! | `start_talk` |
+| 전-6 | 근초고왕 (geunchogo) | 내가 여기서 쓰러지다니…. 백성들 볼 낯이 없구나. | `retreat_line` |
+| 전-7 | 근구수 (geungusu) | 아직 끝나지 않았는데…. 대왕, 먼저 물러나겠습니다. | `retreat_line` |
+| 전-8 | 막고해 (makgohae) | 아…. 여기까지인가. | `retreat_line` |
+| 전-9 | 고흥 (baekje_scholar) | 붓을 놓을 때가 아닌데…. 물러나겠습니다. | `retreat_line` |
+| 전-10 | 고국원왕 (goguryeo_leader) | 이런…. 퇴각해야겠다. | `retreat_line` |
 
 ---
 
