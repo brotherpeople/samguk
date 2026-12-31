@@ -48,14 +48,17 @@ func preview(att: Unit, def: Unit, units: Array, turn: int) -> Dictionary:
 
 # Share of damage taken off a Baekje foot unit by the Baekje foot units beside it.
 func phalanx_cut(def: Unit, units: Array) -> float:
+	return minf(phalanx_supporters(def, units).size() * _rules.nation.phalanx_per, _rules.nation.phalanx_max)
+
+func phalanx_supporters(def: Unit, units: Array) -> Array[Unit]:
+	var found: Array[Unit] = []
 	if def.nation != "baekje" or def.cls != "foot":
-		return 0.0
-	var count := 0
+		return found
 	for other: Unit in units:
 		if other != def and other.alive() and not other.hidden and other.side == def.side \
 				and other.nation == "baekje" and other.cls == "foot" and _distance(other.cell, def.cell) == 1:
-			count += 1
-	return minf(count * _rules.nation.phalanx_per, _rules.nation.phalanx_max)
+			found.append(other)
+	return found
 
 func _distance(a: Vector2i, b: Vector2i) -> int:
 	return absi(a.x - b.x) + absi(a.y - b.y)

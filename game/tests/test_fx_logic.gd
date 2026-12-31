@@ -73,10 +73,18 @@ func test_notice_lines_of_the_other_events():
 	for type in ["attack", "counter"]:
 		eq(Fx.notice_lines({"type": type, "phalanx": 0.2}), ["방진! 피해 20% 감소"])
 		eq(Fx.notice_lines({"type": type, "phalanx": 0.0}), [])
-	eq(Fx.notice_lines({"type": "move"}), [])
+	eq(Fx.notice_lines({"type": "move", "run": false}), [])
 	eq(Fx.notice_lines({"type": "event", "changed": true}), ["승리 조건이 바뀌었습니다"])
 	eq(Fx.notice_lines({"type": "event", "changed": false}), [])
 	eq(Fx.notice_lines({"type": "level", "unit": _named("근초고왕")}), ["근초고왕의 레벨이 올랐습니다"])
+
+func test_notice_lines_for_run_and_heal():
+	var a := _named("근구수")
+	eq(Fx.notice_lines({"type": "move", "run": true}), ["치고 빠지기!"])
+	eq(Fx.notice_lines({"type": "move", "run": false}), [])
+	for c in [[50, 10, "병력과 사기가"], [50, 0, "병력이"], [0, 5, "사기가"]]:
+		eq(Fx.notice_lines({"type": "heal", "unit": a, "amount": c[0], "morale": c[1]}),
+			["근구수의 %s 회복됐습니다!" % c[2]])
 
 func test_turn_line():
 	eq(Fx.turn_line(0, 1), "아군 차례 1턴")
@@ -169,6 +177,48 @@ func test_one_notice_for_a_batch_of_ambushers():
 	await st.fx.play([{"type": "ambush", "unit": a, "cell": a.cell}, {"type": "ambush", "unit": b, "cell": b.cell}])
 	eq(st.seen, ["매복이다!"])
 	ok(st.sprites[a].visible and st.sprites[b].visible)
+	_clear_stage(st)
+
+func test_phalanx_supporters_blink():
+	var foe := _named("기", "cavalry", Vector2i(0, 1))
+	foe.side = 1
+	foe.nation = "goguryeo"
+	var st: Dictionary = await _stage([foe, _named("보", "foot", Vector2i(1, 1)),
+		_named("옆", "foot", Vector2i(2, 1)), _named("뒤", "foot", Vector2i(1, 2))])
+	var beside: UnitSprite = st.sprites[st.battle.units[2]]
+	st.battle.attack(foe, st.battle.units[1])
+	var shown := [true]  # each change of the supporter's visibility, with the line then up
+	var lines := []
+	var record := func():
+		if beside.visible != shown[-1]:
+			shown.append(beside.visible)
+			lines.append(st.hud._message)
+	Engine.get_main_loop().physics_frame.connect(record)
+	await st.fx.play(st.battle.log)
+	Engine.get_main_loop().physics_frame.disconnect(record)
+	eq(st.seen, ["방진! 피해 20% 감소"])
+	eq(shown, [true, false, true], "one blink")
+	eq(lines, [st.seen[0], st.seen[0]], "while the line is up")
+	var below: UnitSprite = st.sprites[st.battle.units[3]]
+	var window := Hud.message_rect(Hud.message_box(st.seen[0]).size, st.hud._message_avoid)
+	var cell := Rect2(st.map_view.cell_to_screen(Vector2i(below.position) / MapView.CELL), Vector2.ONE * MapView.CELL)
+	ok(not window.intersects(cell), "the window leaves the one below uncovered")
+	_clear_stage(st)
+
+func test_run_and_heal_are_announced():
+	var u := _named("기", "cavalry", Vector2i(0, 0))
+	var st: Dictionary = await _stage([u])
+	var at := []  # where the sprite stands as each line closes
+	st.notice.closed.connect(func(): at.append(st.sprites[u].position))
+	u.cell = Vector2i(1, 0)
+	await st.fx.play([{"type": "move", "unit": u, "path": [u.cell] as Array[Vector2i], "to": u.cell, "run": true}])
+	eq(at, [Vector2.ZERO], "before walking")
+	u.morale = 80
+	st.fx._morale[u] = 70
+	var during := []
+	st.notice.closed.connect(func(): during.append(st.fx._morale[u]))
+	await st.fx.play([{"type": "heal", "unit": u, "amount": 0, "troops": 100, "morale": 10}])
+	eq([during, st.seen], [[80], ["치고 빠지기!", "기의 사기가 회복됐습니다!"]])
 	_clear_stage(st)
 
 func test_level_up_is_announced():

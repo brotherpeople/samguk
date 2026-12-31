@@ -11,6 +11,8 @@ func test_classes():
 func test_terrain():
 	eq(R.terrain.f.cost, 2); eq(R.terrain.m.cost, 3); eq(R.terrain.w.cost, -1)
 	near(R.terrain.f.def, 0.85); near(R.terrain.m.def, 0.75); near(R.terrain.v.def, 0.9); near(R.terrain.v.heal, 0.1)
+	eq([R.terrain.v.heal_morale, R.terrain.g.heal_morale], [10, 0])
+	eq(typeof(R.terrain.v.heal_morale), TYPE_INT)
 func test_attack_terrain():
 	near(R.classes.cavalry.attack_terrain.g, 1.1); near(R.classes.cavalry.attack_terrain.m, 0.7)
 	near(R.classes.archer.attack_terrain.f, 1.1); near(R.classes.tiger.attack_terrain.m, 1.2); near(R.classes.foot.attack_terrain.v, 1.1)

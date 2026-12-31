@@ -96,6 +96,16 @@ static func turn_line(phase: int, turn: int) -> String:
 static func notice_lines(event: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
 	match event.type:
+		"move":
+			if event.run:
+				lines.append("치고 빠지기!")
+		"heal":
+			var what := "병력과 사기가"
+			if event.morale == 0:
+				what = "병력이"
+			elif event.amount == 0:
+				what = "사기가"
+			lines.append("%s의 %s 회복됐습니다!" % [event.unit.name, what])
 		"down":
 			lines.append(subject(event.unit.name) + " 퇴각하였습니다")
 		"ambush":
@@ -173,11 +183,12 @@ func wait(frames: int) -> void:
 # A window over the map that keeps the unit `at` uncovered; it closes after `frames`, or sooner on
 # accept, cancel or a click.
 func notice(line: String, frames: int, at: Unit = null) -> Signal:
-	var avoid := Rect2()
-	if at != null:
-		avoid = Rect2(_map_view.cell_to_screen(_cell_of(_sprites[at])), Vector2.ONE * MapView.CELL)
-	_hud.show_message(line, avoid)
+	_hud.show_message(line, Rect2() if at == null else _avoid(at))
 	return _notice.wait(frames)
+
+# The cell of a unit on screen, for a message window to leave uncovered.
+func _avoid(u: Unit) -> Rect2:
+	return Rect2(_map_view.cell_to_screen(_cell_of(_sprites[u])), Vector2.ONE * MapView.CELL)
 
 # A unit's new level on the panel, then the line saying so; frames = 0 waits for the player.
 func level_up(u: Unit, frames: int) -> Signal:
@@ -297,12 +308,23 @@ func _play(events: Array) -> void:
 		var lines := notice_lines(event)
 		match event.type:
 			"move":
+				for line in lines:  # before the unit leaves
+					_follow(_cell_of(_sprites[event.unit]))
+					await notice(line, MESSAGE_FRAMES, event.unit)
 				await _move(event.unit, event.path, event.to)
 			"attack", "counter":
 				await _strike(event.unit, event.target, event.damage, event.troops, event.type == "counter",
 						event.phalanx > 0.0)
-				for line in lines:
-					await notice(line, MESSAGE_FRAMES, event.target)
+				for line in lines:  # phalanx: the units beside blink while the line is up
+					var avoid := _avoid(event.target)
+					for u: Unit in event.supporters:
+						avoid = avoid.merge(_avoid(u))  # the window must not cover who blinks
+					_hud.show_message(line, avoid)
+					var blinked: Signal
+					for u: Unit in event.supporters:
+						blinked = _sprites[u].blink(1)
+					await blinked
+					await _notice.wait(MESSAGE_FRAMES)
 			"down":
 				var said: String = retreat_lines.get(event.unit.id, "")
 				if said == "":
@@ -341,10 +363,14 @@ func _play(events: Array) -> void:
 				_follow(event.unit.cell)
 				_troops[event.unit] = event.troops
 				_hud.show_unit(event.unit)
-				var number := _number(event.unit, "+%d" % event.amount)
-				await _rise(number)
-				await wait(STEP_PAUSE)
-				number.queue_free()
+				if event.amount > 0:
+					var number := _number(event.unit, "+%d" % event.amount)
+					await _rise(number)
+					await wait(STEP_PAUSE)
+					number.queue_free()
+				_morale[event.unit] += event.morale
+				_hud.queue_redraw()
+				await notice(lines[0], MESSAGE_FRAMES, event.unit)
 			"buff":
 				# One at a time: a sprite still blinking when play() ends would be left hidden.
 				for k in event.targets.size():

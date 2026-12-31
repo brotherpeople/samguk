@@ -197,7 +197,8 @@ func move(u: Unit, to: Vector2i) -> void:
 		return
 	if not running:
 		_moves[u] = {"cell": u.cell, "facing": u.facing, "cost": reach[u.cell] - reach[to]}
-	log.append({"type": "move", "unit": u, "from": u.cell, "to": to, "path": map.path_to(u, units, to)})
+	log.append({"type": "move", "unit": u, "from": u.cell, "to": to, "path": map.path_to(u, units, to),
+			"run": running and to != u.cell})
 	_face(u, to)
 	u.cell = to
 	if running:
@@ -231,7 +232,7 @@ func attack(att: Unit, def: Unit) -> Dictionary:
 	def.troops = maxi(0, def.troops - out.damage)
 	_shift_morale(def, rules.morale.hit)
 	log.append({"type": "attack", "unit": att, "target": def, "damage": out.damage, "troops": def.troops,
-			"phalanx": combat.phalanx_cut(def, units)})
+			"phalanx": combat.phalanx_cut(def, units), "supporters": combat.phalanx_supporters(def, units)})
 	if not def.alive():
 		_down(def, att, out)
 	elif ratio > 0.0:
@@ -240,7 +241,7 @@ func attack(att: Unit, def: Unit) -> Dictionary:
 		att.troops = maxi(0, att.troops - out.counter)
 		_shift_morale(att, rules.morale.hit)
 		log.append({"type": "counter", "unit": def, "target": att, "damage": out.counter, "troops": att.troops,
-				"phalanx": combat.phalanx_cut(att, units)})
+				"phalanx": combat.phalanx_cut(att, units), "supporters": combat.phalanx_supporters(att, units)})
 		if not att.alive():
 			_down(att, def, out)
 	_gain_exp(att, rules.growth.exp_down if not def.alive() else rules.growth.exp_attack)
@@ -291,10 +292,13 @@ func end_phase() -> void:
 		if u.side != phase or not u.alive() or u.hidden:
 			continue
 		u.acted = false
-		var heal := mini(int(u.max_troops * rules.terrain[map.terrain_at(u.cell)].heal), u.max_troops - u.troops)
-		if heal > 0:
+		var ground: Dictionary = rules.terrain[map.terrain_at(u.cell)]
+		var heal := mini(int(u.max_troops * ground.heal), u.max_troops - u.troops)
+		var cheer := mini(ground.heal_morale, rules.morale.max - u.morale)
+		if heal > 0 or cheer > 0:
 			u.troops += heal
-			log.append({"type": "heal", "unit": u, "amount": heal, "troops": u.troops})
+			_shift_morale(u, cheer)
+			log.append({"type": "heal", "unit": u, "amount": heal, "troops": u.troops, "morale": cheer})
 	_check_result()
 
 # For a victory by reaching a place or holding out, every officer of the battle gets more experience,

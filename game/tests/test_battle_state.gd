@@ -222,6 +222,48 @@ func test_village_heal_on_phase_start():
 	s.end_phase(); s.end_phase()
 	eq(u.troops, 500)
 
+func test_phalanx_supporters_logged():
+	var foe = mk("cavalry", Vector2i(2, 0), 1)
+	var def = mk("foot", Vector2i(3, 0))
+	var right = mk("foot", Vector2i(4, 0)); var below = mk("foot", Vector2i(3, 1))
+	mk("archer", Vector2i(3, 2))
+	s.attack(foe, def)
+	eq(s.log[0].supporters, [right, below] as Array[Unit])
+	near(s.log[0].phalanx, 0.2)
+	right.troops = 0; below.troops = 0; foe.acted = false
+	s.log.clear()
+	s.attack(foe, def)
+	eq(s.log[0].supporters, [] as Array[Unit])
+
+func test_run_marked_on_move():
+	var cav = mk("cavalry", Vector2i(7, 0), 1); cav.hit_and_run = true
+	var def = mk("foot", Vector2i(4, 0))
+	s.move(cav, Vector2i(5, 0))
+	eq(s.log[-1].run, false)
+	s.attack(cav, def)
+	s.move(cav, Vector2i(7, 2))
+	eq(s.log[-1].run, true)
+	cav.acted = false
+	s.attack(cav, def)
+	s.move(cav, cav.cell)
+	eq(s.log[-1].run, false, "staying put is not running away")
+	ok(cav.acted)
+
+func test_village_heals_morale():
+	var u = mk("foot", Vector2i(4, 3))
+	var plain = mk("foot", Vector2i(0, 0))
+	mk("foot", Vector2i(7, 0), 1)
+	s.end_phase(); s.end_phase()
+	eq(u.morale, 80); eq(plain.morale, 70)
+	eq(s.log, [{"type": "heal", "unit": u, "amount": 0, "troops": 500, "morale": 10}])
+	u.morale = 95
+	s.log.clear()
+	s.end_phase(); s.end_phase()
+	eq([u.morale, s.log[0].morale], [100, 5])
+	s.log.clear()
+	s.end_phase(); s.end_phase()
+	eq(s.log, [], "nothing left to heal")
+
 func test_ambush_appears_turn5_nearest_free():
 	mk("foot", Vector2i(7, 3), 1)
 	var blocker = mk("foot", Vector2i(2, 2))

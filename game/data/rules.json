@@ -16,13 +16,13 @@
       "move_cost": {"f": 4, "m": 6}, "attack_terrain": {"g": 1.1, "f": 0.8, "m": 0.7, "v": 0.9, "b": 1.1, "r": 1.1}}
   },
   "terrain": {
-    "g": {"name": "평지", "cost": 1, "def": 1.0, "heal": 0.0},
-    "f": {"name": "숲", "cost": 2, "def": 0.85, "heal": 0.0},
-    "m": {"name": "산", "cost": 3, "def": 0.75, "heal": 0.0},
-    "w": {"name": "강", "cost": -1, "def": 1.0, "heal": 0.0},
-    "b": {"name": "다리", "cost": 1, "def": 1.0, "heal": 0.0},
-    "v": {"name": "마을", "cost": 1, "def": 0.9, "heal": 0.1},
-    "r": {"name": "길", "cost": 1, "def": 1.0, "heal": 0.0}
+    "g": {"name": "평지", "cost": 1, "def": 1.0, "heal": 0.0, "heal_morale": 0},
+    "f": {"name": "숲", "cost": 2, "def": 0.85, "heal": 0.0, "heal_morale": 0},
+    "m": {"name": "산", "cost": 3, "def": 0.75, "heal": 0.0, "heal_morale": 0},
+    "w": {"name": "강", "cost": -1, "def": 1.0, "heal": 0.0, "heal_morale": 0},
+    "b": {"name": "다리", "cost": 1, "def": 1.0, "heal": 0.0, "heal_morale": 0},
+    "v": {"name": "마을", "cost": 1, "def": 0.9, "heal": 0.1, "heal_morale": 10},
+    "r": {"name": "길", "cost": 1, "def": 1.0, "heal": 0.0, "heal_morale": 0}
   },
   "morale": {"start": 70, "max": 100, "hit": -5, "ally_down": -10, "kill": 10, "waver_at": 20, "waver_move": 1, "factor_base": 0.6, "factor_div": 250},
   "flag": {"collapse_ratio": 0.5, "ambush_turn": 5},
