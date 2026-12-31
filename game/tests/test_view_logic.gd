@@ -214,3 +214,15 @@ func test_notice_swallows_other_input_and_stays():
 	for event: InputEvent in [_key(KEY_E), _key(KEY_RIGHT), _click(MOUSE_BUTTON_WHEEL_UP)]:
 		eq(_feed(event), [0, 1], event.as_text())
 	eq(_feed(InputEventMouseMotion.new()), [0, 0], "motion passes")
+
+func test_bracket_rects():
+	var rects := MapView.bracket_rects(Vector2i(1, 2))
+	eq(rects.size(), 8)
+	var cell := Rect2(32, 64, 32, 32)
+	var flat := 0
+	var tall := 0
+	for r in rects:
+		ok(cell.encloses(r), str(r))
+		flat += int(r.size == Vector2(8, 2))
+		tall += int(r.size == Vector2(2, 8))
+	eq([flat, tall], [4, 4])

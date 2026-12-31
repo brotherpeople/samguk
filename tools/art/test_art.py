@@ -97,24 +97,33 @@ def test_dark_colours_only_pass_in_dark_maps(tmp_path):
     assert [p.name for p, *_ in check_palette.check(tmp_path)] == ["map_0.png"]
 
 
-def test_blocked_mark_in_ui():
-    ui = json.loads((ASSETS / "ui.json").read_text(encoding="utf-8"))
-    x, y, w, h = ui["blocked"]
-    assert (w, h) == (32, 32)
-    mark = load("ui.png").crop((x, y, x + w, y + h))
-    assert mark.getbbox() == (20, 0, 32, 12)  # 오른쪽 위 12×12
-    assert MIX["K"] + (255,) in mark.get_flattened_data()
-    assert MIX["r"] + (255,) in mark.get_flattened_data()
-
-
 def test_ui_layout():
     ui = json.loads((ASSETS / "ui.json").read_text(encoding="utf-8"))
     sheet = load("ui.png")
-    for x, y, w, h in ui["cursor"] + [ui["window"]["rect"]]:
-        assert sheet.crop((x, y, x + w, y + h)).getbbox()
-    assert len(ui["cursor"]) == 2
-    assert "range" not in ui and sheet.size == (184, 32)
-    assert ui["window"]["rect"][2:] == [24, 24] and ui["window"]["slice"] == 8
+    assert "cursor" not in ui and "blocked" not in ui and "range" not in ui
+    assert sheet.size == (232, 48)
+    assert sheet.crop((64, 0, 88, 24)).getbbox()
+    assert ui["window"] == {"rect": [64, 0, 24, 24], "slice": 8}
+    assert ui["frame_rich"] == {"rect": [184, 0, 48, 48], "slice": 16}
+
+
+def test_frame_rich():
+    """밖에서부터 K 1px, 뇌문 띠 4px(R·Y), Y 1px. 가운데는 N, 네 모서리는 서로 거울상"""
+    x, y, w, h = json.loads((ASSETS / "ui.json").read_text(encoding="utf-8"))["frame_rich"]["rect"]
+    im = load("ui.png").crop((x, y, x + w, y + h))
+    assert im.size == (48, 48)
+    c = {k: MIX[k] + (255,) for k in MIX}
+    assert set(im.get_flattened_data()) <= set(c.values())
+    assert im.getpixel((0, 24)) == c["K"] and im.getpixel((5, 24)) == c["y"] and im.getpixel((24, 24)) == c["N"]
+    assert {im.getpixel((i, 24)) for i in range(1, 5)} <= {c["R"], c["y"]}
+    corner = im.crop((0, 0, 16, 16))
+    lr, tb = Image.Transpose.FLIP_LEFT_RIGHT, Image.Transpose.FLIP_TOP_BOTTOM
+    assert im.crop((32, 0, 48, 16)).tobytes() == corner.transpose(lr).tobytes()
+    assert im.crop((0, 32, 16, 48)).tobytes() == corner.transpose(tb).tobytes()
+    assert im.crop((32, 32, 48, 48)).tobytes() == corner.transpose(lr).transpose(tb).tobytes()
+    assert all(corner.getpixel((i, j)) == c["N"] for i in range(6, 16) for j in range(6, 16))
+    # 위쪽 막대(높이 30)는 세로 조각을 15로 쓴다: 15번째 줄과 칸은 곧은 변과 같다
+    assert [im.getpixel((i, 15)) for i in range(16)] == [im.getpixel((i, 24)) for i in range(16)]
 
 
 def test_arrows_in_ui():

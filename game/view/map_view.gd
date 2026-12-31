@@ -6,7 +6,6 @@ extends Control
 const ORIGIN := Vector2i(8, 40)
 const VIEW := Vector2i(14, 11)
 const CELL := 32
-const UI := preload("res://assets/ui.png")
 const FRAMES: Array[Texture2D] = [
 	preload("res://assets/maps/chiyang_0.png"), preload("res://assets/maps/chiyang_1.png")]
 const DARK: Array[Texture2D] = [
@@ -23,15 +22,12 @@ var _range := Node2D.new()
 var _dim := false  # a range is shown: dark map outside it
 var _lit := {}  # cells drawn bright
 var _blocked: Array[Vector2i] = []
-var _blocked_region: Rect2
 
 func _init() -> void:
 	position = ORIGIN
 	size = VIEW * CELL
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var rect: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui.json")).blocked
-	_blocked_region = Rect2(rect[0], rect[1], rect[2], rect[3])
 	_background.texture = FRAMES[0]
 	_background.centered = false
 	_range.draw.connect(_draw_range)
@@ -89,7 +85,7 @@ func set_goals(cells: Array[Vector2i]) -> void:
 	goals = cells
 	marks.queue_redraw()
 
-# Darkens the map outside `cells` and `blocked`, and crosses out the blocked ones.
+# Darkens the map outside `cells` and `blocked`, and brackets the blocked ones.
 func show_range(cells: Dictionary, blocked: Array[Vector2i] = []) -> void:
 	_dim = true
 	_lit = cells.duplicate()
@@ -120,4 +116,16 @@ func _draw_marks() -> void:
 		# A 2px line is centred on the rect's edge: inset by 1 to stay inside the cell.
 		marks.draw_rect(Rect2(c * CELL + Vector2i.ONE, Vector2i(CELL - 2, CELL - 2)), Hud.Y, false, 2.0)
 	for c in _blocked:
-		marks.draw_texture_rect_region(UI, Rect2(c * CELL, Vector2(CELL, CELL)), _blocked_region)
+		for r in bracket_rects(c):
+			marks.draw_rect(r, Hud.RED)
+
+# The corner brackets of a cell that cannot be stopped on, in map pixels: an 8×2 and a 2×8 bar
+# at each corner, so the unit standing there stays in view.
+static func bracket_rects(c: Vector2i) -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	for right in [0, 1]:
+		for bottom in [0, 1]:
+			var corner := Vector2(c * CELL) + Vector2(right, bottom) * CELL
+			for size: Vector2 in [Vector2(8, 2), Vector2(2, 8)]:
+				rects.append(Rect2(corner - Vector2(right, bottom) * size, size))
+	return rects

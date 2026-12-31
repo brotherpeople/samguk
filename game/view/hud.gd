@@ -40,8 +40,8 @@ const TERRAIN_COLORS := {"g": GREEN, "f": DARK_GREEN, "m": BROWN, "w": BLUE, "b"
 const SIDE_COLORS: Array[Color] = [Y, RED]  # Baekje, Goguryeo
 
 const TOP_BAR := Rect2(4, 4, 456, 30)
-const FUNC_BUTTON := Rect2(9, 9, 52, 20)
-const END_TURN := Rect2(384, 9, 68, 20)
+const FUNC_BUTTON := Rect2(10, 10, 52, 18)  # inside the top bar's 6px frame
+const END_TURN := Rect2(384, 10, 68, 18)
 const PANEL := Rect2(464, 4, 172, 392)
 const TABS: Array[String] = ["부대", "아군", "적군"]
 const TAB_RECTS: Array[Rect2] = [Rect2(472, 10, 52, 18), Rect2(524, 10, 52, 18), Rect2(576, 10, 52, 18)]
@@ -139,6 +139,18 @@ static func window_style() -> StyleBoxTexture:
 	style.set_texture_margin_all(window.slice)
 	return style
 
+# The patterned 9-slice frame of the top bar and the right panel. The edges tile, so the pattern
+# keeps its pixels.
+static func rich_style() -> StyleBoxTexture:
+	var frame: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui.json")).frame_rich
+	var style := StyleBoxTexture.new()
+	style.texture = UI
+	style.region_rect = Rect2(frame.rect[0], frame.rect[1], frame.rect[2], frame.rect[3])
+	style.set_texture_margin_all(frame.slice)
+	style.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	style.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	return style
+
 # Top left of a window of `size` beside the cell at unit_screen: on its left, or on its right where
 # that would leave the map window (the other way round without left_first). It stays inside the
 # window vertically.
@@ -175,8 +187,12 @@ static func text(item: CanvasItem, at: Vector2, line: String, color: Color, widt
 		HORIZONTAL_ALIGNMENT_LEFT if width < 0 else HORIZONTAL_ALIGNMENT_RIGHT, width, FONT_SIZE, color)
 
 var _window := window_style()
+var _rich := rich_style()
+var _bar := rich_style()  # the top bar is 30px high: two slices of 15
 
 func _init() -> void:
+	_bar.texture_margin_top = 15
+	_bar.texture_margin_bottom = 15
 	add_child(_menu)
 	_menu.chosen.connect(func(option: String):
 		menu_accepted.emit()
@@ -351,7 +367,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _draw() -> void:
 	_draw_background()
 	_draw_top_bar()
-	draw_style_box(_window, PANEL)
+	draw_style_box(_rich, PANEL)
 	_draw_tabs()
 	if tab == 0:
 		_draw_unit()
@@ -412,13 +428,13 @@ func _draw_popup() -> void:
 # Fills everything around the map window and frames it.
 func _draw_background() -> void:
 	var map := Rect2(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
-	var frame := map.grow(2)
+	var frame := map.grow(4)
 	draw_rect(Rect2(0, 0, 640, frame.position.y), DARK_RED)
 	draw_rect(Rect2(0, frame.end.y, 640, 400 - frame.end.y), DARK_RED)
 	draw_rect(Rect2(0, frame.position.y, frame.position.x, frame.size.y), DARK_RED)
 	draw_rect(Rect2(frame.end.x, frame.position.y, 640 - frame.end.x, frame.size.y), DARK_RED)
-	_outline(frame, K)
-	_outline(map.grow(1), Y)
+	for i in 4:  # 1px each, outermost first
+		_outline(frame.grow(-i), [K, Y, BROWN, Y][i])
 
 # One pixel border drawn inside the rect.
 func _outline(rect: Rect2, color: Color) -> void:
@@ -437,7 +453,7 @@ static func turn_text(turn: int, max_turns: int) -> String:
 	return "제 %d 턴" % turn if max_turns == 0 else "제 %d / %d 턴" % [turn, max_turns]
 
 func _draw_top_bar() -> void:
-	draw_style_box(_window, TOP_BAR)
+	draw_style_box(_bar, TOP_BAR)
 	_draw_button(FUNC_BUTTON, "기능", 10)
 	text(self, Vector2(maxf(14, FUNC_BUTTON.end.x + 7), 11), _battle_name, Y)
 	text(self, Vector2(184, 11), turn_text(_turn, _max_turns), W)
@@ -449,7 +465,7 @@ func _draw_button(rect: Rect2, label: String, pad: int) -> void:
 	if not _end_turn_enabled:
 		_outline(rect, GREY)
 		_outline(rect.grow(-1), GREY)
-	text(self, rect.position + Vector2(pad, 2), label, W if _end_turn_enabled else LIGHT_GREEN)
+	text(self, rect.position + Vector2(pad, 1), label, W if _end_turn_enabled else LIGHT_GREEN)
 
 func _draw_unit() -> void:
 	_box(PORTRAIT, B)

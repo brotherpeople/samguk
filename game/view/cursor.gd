@@ -25,7 +25,6 @@ var targets: Array[Vector2i] = []  # when not empty, the only cells the cursor c
 var arrow := ""  # the mouse cursor shown, "" for the system's own
 
 var _map_view: MapView
-var _frames: Array[Rect2] = []
 var _arrows := {}  # name -> 16×16 Image
 var _scaled := {}  # [name, scale] -> [Image, hotspot]
 var _scale := 1  # the window's integer scale; the system draws the mouse cursor unscaled
@@ -37,8 +36,6 @@ var _edge_frames := 0
 func setup(map_view: MapView) -> void:
 	_map_view = map_view
 	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui.json"))
-	for r: Array in layout.cursor:
-		_frames.append(Rect2(r[0], r[1], r[2], r[3]))
 	for key: String in layout.arrow:
 		var r: Array = layout.arrow[key]
 		_arrows[key] = UI.get_image().get_region(Rect2i(r[0], r[1], r[2], r[3]))
@@ -171,5 +168,13 @@ func _process(delta: float) -> void:
 		_wait += REPEAT_NEXT
 		_step(ARROWS[_held])
 
+# A solid 3px box inside the cell: 1px of K around 2px of W.
 func _draw() -> void:
-	draw_texture_rect_region(UI, Rect2(cell * CELL, Vector2(CELL, CELL)), _frames[UnitSprite.idle_frame()])
+	var box := Rect2(cell * CELL, Vector2(CELL, CELL))
+	for i in 3:  # 1px rings, outermost first, as filled bars so that no pixel is off
+		var r := box.grow(-i)
+		var color := Hud.K if i == 0 else Hud.W
+		draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), color)
+		draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), color)
+		draw_rect(Rect2(r.position, Vector2(1, r.size.y)), color)
+		draw_rect(Rect2(r.end.x - 1, r.position.y, 1, r.size.y), color)
