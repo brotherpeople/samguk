@@ -1,7 +1,8 @@
 extends "res://tests/t.gd"
 var R; var M; var C
 func before_each():
-	R = RulesData.load_default(); M = BattleMap.from_text("gggg\ngffg\ngggg", R); C = Combat.new(R, M)
+	R = RulesData.load_default(); R.misc.damage_mult = 1.0  # the formula before the multiplier
+	M = BattleMap.from_text("gggg\ngffg\ngggg", R); C = Combat.new(R, M)
 func u(cls, cell, nat, might, lead, lv := 5, side := 0):
 	var x = Unit.new(); x.cls = cls; x.cell = cell; x.nation = nat; x.might = might; x.lead = lead; x.level = lv
 	x.side = side; x.troops = 500; x.morale = 70; x.buff_turn = -1; return x
@@ -17,6 +18,10 @@ func test_phalanx_two_neighbors():
 	var a = u("cavalry", Vector2i(1, 0), "goguryeo", 50, 50, 5, 1); var d = u("foot", Vector2i(2, 0), "baekje", 50, 50)
 	var n1 = u("foot", Vector2i(3, 0), "baekje", 1, 1); var n2 = u("foot", Vector2i(2, 1), "baekje", 1, 1)
 	eq(C.expected(a, d, [a, d, n1, n2], 1), 57)  # 74 × 0.88 × 1.1 × 0.8 = 57.3 → 57
+func test_damage_mult():
+	var a = u("foot", Vector2i(0, 1), "baekje", 70, 50); var d = u("cavalry", Vector2i(1, 1), "goguryeo", 50, 60, 5, 1)
+	R.misc.damage_mult = 1.8
+	eq(C.expected(a, d, [a, d], 1), 135)  # 74.8 × 1.8 = 134.6
 func test_min_damage_and_roll_range():
 	var a = u("scholar", Vector2i(0, 0), "baekje", 1, 1, 1); var d = u("foot", Vector2i(1, 0), "silla", 99, 99, 30, 1)
 	eq(C.expected(a, d, [a, d], 1), 10)

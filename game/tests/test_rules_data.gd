@@ -23,7 +23,7 @@ func test_morale_flag_nation():
 	eq(R.nation.silla_archer_range, 3); near(R.misc.rand, 0.1); eq(R.misc.min_damage, 10)
 	near(R.classes.scholar.buff, 0.2)
 func test_formula_constants():
-	eq(R.misc.level_mult, 2); eq(R.misc.atk_mult, 2); near(R.morale.factor_base, 0.6); eq(R.morale.factor_div, 250.0)
+	eq(R.misc.level_mult, 2); eq(R.misc.atk_mult, 2); near(R.misc.damage_mult, 1.8); near(R.morale.factor_base, 0.6); eq(R.morale.factor_div, 250.0)
 	eq(R.morale.waver_move, 1); eq(R.ai.hold_range, 4)
 	near(R.flag.collapse_ratio, 0.5); eq(R.flag.ambush_turn, 5)
 func test_number_types():

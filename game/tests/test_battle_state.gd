@@ -184,6 +184,7 @@ func test_tiger_and_flag_have_no_hit_and_run():
 		u.troops = 0
 
 func test_scholar_buff_lasts_until_next_player_phase():
+	R.misc.damage_mult = 1.0
 	var scholar = mk("scholar", Vector2i(3, 1)); var a = mk("foot", Vector2i(4, 1))
 	var diagonal = mk("foot", Vector2i(4, 2)); var foe = mk("foot", Vector2i(3, 0), 1)
 	var target = mk("foot", Vector2i(5, 1), 1)
