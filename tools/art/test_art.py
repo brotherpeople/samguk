@@ -310,6 +310,18 @@ def test_story_ui_layout():
         assert sheet.crop((x, y, x + w, y + h)).getbbox(), name
 
 
+def test_marker_has_black_outline():
+    """말하는 표시의 속(노랑)은 대각선까지 검정에 둘러싸인다"""
+    x, y, w, h = story_json("story_ui")["marker"]
+    im = load("story/story_ui.png").crop((x, y, x + w, y + h))
+    black = MIX["K"] + (255,)
+    clear = lambda i, j: not (0 <= i < w and 0 <= j < h) or im.getpixel((i, j))[3] == 0
+    for j in range(h):
+        for i in range(w):
+            if not clear(i, j) and any(clear(i + a, j + b) for a in (-1, 0, 1) for b in (-1, 0, 1)):
+                assert im.getpixel((i, j)) == black, (i, j)
+
+
 def test_cursors():
     ui, sheet = story_json("story_ui"), load("story/story_ui.png")
     for name in "cursor_arrow cursor_hand cursor_next".split():

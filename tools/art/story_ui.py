@@ -154,7 +154,7 @@ def exit_arrows():
 
 
 # 말하는 조형 머리 위의 ▼
-MARKER = ["KKKKKKKKK", "KyyyyyyyK", ".KyyyyyK.", "..KyyyK..", "...KyK...", "....K...."]
+MARKER = ["KKKKKKKKK", "KyyyyyyyK", "KKyyyyyKK", ".KKyyyKK.", "..KKyKK..", "...KKK..."]  # 검정이 대각선까지 두른다
 
 
 def tail():

@@ -210,6 +210,27 @@ func test_view_scrolls_inside_the_scene():
 	eq(SceneView.push_dir(Vector2(455, 359)), Vector2i(1, 1))
 	eq(SceneView.push_dir(Vector2(470, 180)), Vector2i.ZERO, "the panel")
 
+func test_marker_bobs_two_pixels_once_a_second():
+	eq(ActorSprite.MARKER_BOB.size(), 60)
+	eq(ActorSprite.MARKER_BOB.min(), -2); eq(ActorSprite.MARKER_BOB.max(), 0)
+	eq(ActorSprite.marker_lift(0), ActorSprite.marker_lift(60))
+
+func test_marker_bob_runs_while_speaking():
+	var a := ActorSprite.new()
+	a.setup("man", Vector2i(1, 1), "dr")
+	a.speaking = true
+	var lifts := []
+	for i in 60:
+		lifts.append(ActorSprite.marker_lift(a._bob))
+		a._physics_process(0.0)
+	eq(lifts, Array(ActorSprite.MARKER_BOB))
+	a.speaking = true  # the next line is theirs too: the bob goes on
+	eq(a._bob, 60)
+	a.speaking = false
+	a.speaking = true
+	eq(a._bob, 0, "a new speaker starts low")
+	a.free()
+
 func test_one_cell_walk_shows_the_step_frame():
 	for speed in 3:
 		Game.settings.speed = speed
