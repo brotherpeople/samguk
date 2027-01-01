@@ -1,0 +1,6 @@
+{
+  "geunchogo": {"name": "근초고왕", "face": "geunchogo", "cls": "cavalry", "might": 82, "lead": 92, "int": 78, "troops": 600},
+  "geungusu": {"name": "근구수", "face": "geungusu", "cls": "cavalry", "might": 80, "lead": 76, "int": 60, "troops": 500},
+  "makgohae": {"name": "막고해", "face": "makgohae", "cls": "foot", "might": 74, "lead": 72, "int": 72, "troops": 500},
+  "goheung": {"name": "고흥", "face": "goheung", "cls": "scholar", "might": 30, "lead": 54, "int": 90, "troops": 300}
+}

@@ -65,7 +65,7 @@ func test_talking_in_free_movement_locks_until_passed():
 	ok(v.dialog.visible)
 	var at := v.player.cell
 	v.click_cell(Vector2i(0, 5))
-	v._on_icon("func")
+	v._on_button("시스템")
 	ok(v._func.list.lines.is_empty(), "no menu while talking")
 	await _skip(v)
 	eq(v.player.cell, at)

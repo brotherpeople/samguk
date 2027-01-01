@@ -295,10 +295,8 @@ def test_long_walls_are_one_cell_pieces():
 def test_story_ui_layout():
     ui = story_json("story_ui")
     sheet = load("story/story_ui.png")
-    for name in "icon_officers icon_items icon_map icon_func".split():
-        assert ui[name][2:] == [32, 32], name
     assert ui["dialog"][2:] == [448, 108]
-    for name in "dialog title exit_dl exit_dr exit_ul exit_ur icon_officers icon_items icon_map icon_func".split():
+    for name in "dialog title exit_dl exit_dr exit_ul exit_ur".split():
         x, y, w, h = ui[name]
         assert sheet.crop((x, y, x + w, y + h)).getbbox(), name
     for name in "exit_dl exit_dr exit_ul exit_ur".split():

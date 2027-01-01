@@ -11,7 +11,7 @@ static func at(view: SceneView, pos: Vector2) -> Dictionary:
 		var who := view.other_at(c)
 		if who != null:
 			return {"kind": "actor", "name": who.data.get("name",
-					Game.items.officer_names.get(who.id, "")), "target": who}
+					Game.officer_name(who.id)), "target": who}
 		var door := view.door_at(c)
 		if not door.is_empty():
 			return {"kind": "exit" if view.is_exit(door) else "door", "name": door.get("name", ""),

@@ -23,7 +23,6 @@ const PUSH := 16
 const PUSH_FRAMES := 8
 const HELD_MULT := 2  # of the edge scrolling, while the left button is held
 const BACK := -2000  # z of the floor; keeps every prop and figure under the frame
-const LIST_AT := Vector2i(12, 12)
 const NOWHERE := Vector2i(-1, -1)
 const ARROW_LIFT := 8  # an exit's arrow stands this far above its cell
 const ARROW_FRAMES := 32  # bright and dimmed, in turn
@@ -50,7 +49,7 @@ var _slots := TalkSlots.new()
 var _data := {}
 var _world := Node2D.new()
 var _frame := FrameUi.new()
-var _officers := ListMenu.new()
+var _officers := OfficerView.new()
 var _func := FuncMenu.new()
 var _fx := Fx.new()
 var _tag := Cursors.NameTag.new()
@@ -93,7 +92,7 @@ func _init() -> void:
 	dialog.advanced.connect(_fx.sound.bind("accept"))
 	_func.sound.connect(_fx.sound)
 	_func.fx = _fx
-	_frame.icon_pressed.connect(_on_icon)
+	_frame.button_pressed.connect(_on_button)
 
 func _ready() -> void:
 	_start.call_deferred()
@@ -212,8 +211,9 @@ func _play() -> void:
 
 func _show_info() -> void:
 	_frame.show_info(player.data.get("face", player.id) if player != null else "",
-			Game.items.officer_names.get(player.id, "") if player != null else "",
-			Game.state.gold, Game.state.place, Game.state.chapter, _data.get("building", ""))
+			Game.officer_name(player.id) if player != null else "",
+			Game.state.gold, Game.state.levels.get("geunchogo", 1), Game.state.place,
+			Game.state.chapter, _data.get("building", ""))
 
 # Carries out the commands in turn; "free" or the end of the list hands the scene to the player.
 func run_script(commands: Array) -> void:
@@ -328,17 +328,6 @@ func next_line(who: ActorSprite) -> String:
 	var i: int = _lines_said.get(who, 0)
 	_lines_said[who] = i + 1
 	return lines[mini(i, lines.size() - 1)]
-
-# The officers and what they carry, one line each.
-static func officer_lines() -> Array[String]:
-	var lines: Array[String] = []
-	for officer in Game.state.officers:
-		var equip: String = Game.state.equip.get(officer, "")
-		var carried: Array = Game.state.bag.get(officer, []).map(
-				func(item): return Game.items.consumables.get(item, {}).get("name", item))
-		lines.append("%s  %s  %s" % [Game.items.officer_names.get(officer, officer),
-				Game.items.equipment.get(equip, {}).get("name", equip), ", ".join(carried)])
-	return lines
 
 static func _cell(a: Array) -> Vector2i:
 	return Vector2i(int(a[0]), int(a[1]))
@@ -602,7 +591,7 @@ func _say(who: String, to: Variant, text: String, box := "", voice := {}) -> voi
 				await speaker.hop()
 			tail_x = _tail_x(speaker)
 		face = speaker.data.get("face", who)
-		speaker_name = speaker.data.get("name", Game.items.officer_names.get(who, ""))
+		speaker_name = speaker.data.get("name", Game.officer_name(who))
 		speaker_y = int(speaker.position.y) - scroll.y
 	var slot := _slots.slot_for(who, speaker_y, int(FrameUi.WINDOW.size.y), box, hidden)
 	var passed := dialog.say(face, speaker_name, text, slot, tail_x)
@@ -665,18 +654,21 @@ func _stop_all() -> void:
 	if player != null:
 		Game.state.player_cell = player.cell
 
-func _on_icon(which: String) -> void:
-	if busy():
+func _on_button(which: String) -> void:
+	if busy() or which == "도구":  # 도구 is not made yet
 		return
 	_menu_open = true
 	_stop_all()
-	if which == "officers":
-		_officers.open(officer_lines(), LIST_AT)
-		await _officers.chosen  # to look at only
-	elif which == "func":
-		var result: String = await _func.open(false)
-		if result in ["loaded", "quit"]:
-			return  # the scene is changing: stay locked
+	var result := ""
+	match which:
+		"장수":
+			await _officers.open(Game.state.officers)  # to look at only
+		"저장":
+			result = await _func.open_save()
+		"시스템":
+			result = await _func.open_system()
+	if result in ["loaded", "quit"]:
+		return  # the scene is changing: stay locked
 	_menu_open = false
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -764,7 +756,7 @@ func _point() -> void:
 		_tag.visible = false
 	else:
 		_tag.show_over(on.name, _head(on, pos), FrameUi.WINDOW)
-	var listing := not (shop.list.lines.is_empty() and _func.list.lines.is_empty() and _officers.lines.is_empty())
+	var listing := not (shop.list.lines.is_empty() and _func.list.lines.is_empty() and not _officers.visible)
 	if dialog.waiting() and not listing:
 		Cursors.set_kind("next" if dialog.finished_page() else "arrow")
 	else:

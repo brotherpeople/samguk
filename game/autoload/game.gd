@@ -10,6 +10,7 @@ var settings: Settings
 var store: SaveStore
 var settings_path := SETTINGS_PATH  # tests point it, and store, elsewhere
 var items: Dictionary
+var officers: Dictionary  # officers.json: id -> {name, face, cls, might, lead, int, troops}
 var battle_dict := {}  # a loaded battle for the battle screen to restore; {} if none
 var pending_win := ""  # the scene after the battle is won
 var no_scene_change := false  # tests: only record where the game would go
@@ -17,6 +18,7 @@ var last_change := ""
 
 func _init() -> void:
 	items = JSON.parse_string(FileAccess.get_file_as_string("res://data/items.json"))
+	officers = JSON.parse_string(FileAccess.get_file_as_string("res://data/officers.json"))
 	settings = Settings.load_from(settings_path)
 	store = SaveStore.new("user://")
 	new_game_state_only()
@@ -29,6 +31,10 @@ func new_game_state_only() -> void:
 	state = GameState.new_game(items)
 	battle_dict = {}
 	pending_win = ""
+
+# "" or `fallback` for a figure that is not an officer.
+func officer_name(id: String, fallback := "") -> String:
+	return officers.get(id, {}).get("name", fallback)
 
 # Without a cell the hero stands where the scene's data puts them.
 func goto_scene(id: String, cell = null) -> void:

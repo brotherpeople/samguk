@@ -39,7 +39,7 @@ func test_walk_locks_input_and_ends_in_the_city_scene():
 	var v := _view()
 	v.click_city("chiyang")
 	ok(v.busy(), "walking")
-	v._on_icon("func")
+	v._on_button("시스템")
 	ok(v._func.list.lines.is_empty(), "no menu while walking")
 	v.click_city("hanseong")
 	await v.arrived
@@ -65,7 +65,7 @@ func test_closed_city_sounds_blocked_and_menu_locks():
 	Game.settings.sfx = sfx
 	eq(v._fx._players[0].stream, Fx.SOUNDS.blocked)
 	ok(not v.busy())
-	v._on_icon("func")
+	v._on_button("시스템")
 	v.click_city("chiyang")
 	await _frames(3)
 	eq(v.hero_at, Vector2i(311, 244), "busy")
@@ -182,7 +182,7 @@ func test_no_hover_behind_the_menu_and_the_arrow_is_left_behind():
 	var at := _screen(v, "chiyang")
 	v.mouse = func() -> Vector2: return at
 	await _frames(2)
-	v._on_icon("func")
+	v._on_button("시스템")
 	await _frames(2)
 	eq(Cursors.kind, "arrow")
 	ok(not v._ring.visible)

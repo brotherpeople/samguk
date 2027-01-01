@@ -34,7 +34,7 @@ var _ring := Sprite2D.new()  # the outline that blinks over the hovered castle, 
 var _tag := Cursors.NameTag.new()
 var _art: Texture2D  # the region's picture
 var _frame := FrameUi.new()
-var _officers := ListMenu.new()
+var _officers := OfficerView.new()
 var _func := FuncMenu.new()
 var _fx := Fx.new()
 var _path: Array[Vector2i] = []  # one position per frame
@@ -69,7 +69,7 @@ func _init() -> void:
 	_func.fx = _fx
 	add_child(_fx)
 	_fx.setup_screen()
-	_frame.icon_pressed.connect(_on_icon)
+	_frame.button_pressed.connect(_on_button)
 
 func _ready() -> void:
 	_load_map()
@@ -78,8 +78,8 @@ func _ready() -> void:
 	_put_hero(Vector2i(_point(map.cities[Game.state.city].pos)))
 	scroll = _clamp(hero_at - SceneView.VIEW / 2)
 	_place_map()
-	_frame.show_info(HERO, Game.items.officer_names[HERO], Game.state.gold, Game.state.place,
-			Game.state.chapter, "")
+	_frame.show_info(HERO, Game.officer_name(HERO), Game.state.gold, Game.state.levels.get(HERO, 1),
+			Game.state.place, Game.state.chapter, "")
 	_start.call_deferred()
 
 func _exit_tree() -> void:
@@ -152,17 +152,20 @@ func _enter(id: String) -> void:
 		Game.goto_scene(last_goto, SceneView._cell(city.at) if city.has("at") else null)
 	arrived.emit(id)
 
-func _on_icon(which: String) -> void:
-	if busy():
+func _on_button(which: String) -> void:
+	if busy() or which == "도구":  # 도구 is not made yet
 		return
 	_menu_open = true
-	if which == "officers":
-		_officers.open(SceneView.officer_lines(), SceneView.LIST_AT)
-		await _officers.chosen  # to look at only
-	elif which == "func":
-		var result: String = await _func.open(false)
-		if result in ["loaded", "quit"]:
-			return  # the scene is changing: stay locked
+	var result := ""
+	match which:
+		"장수":
+			await _officers.open(Game.state.officers)  # to look at only
+		"저장":
+			result = await _func.open_save()
+		"시스템":
+			result = await _func.open_system()
+	if result in ["loaded", "quit"]:
+		return  # the scene is changing: stay locked
 	_menu_open = false
 
 func _unhandled_input(event: InputEvent) -> void:

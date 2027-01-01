@@ -165,13 +165,6 @@ func test_func_menu_save_and_empty_load():
 	ok(g.store.summary(0) != "비어 있음")
 	menu.free()
 
-func test_frame_icons():
-	eq(FrameUi.icon_at(FrameUi.icon_rect(0).get_center()), "officers")
-	eq(FrameUi.icon_at(FrameUi.icon_rect(3).get_center()), "func")
-	eq(FrameUi.icon_at(FrameUi.icon_rect(1).get_center()), "", "items are off")
-	eq(FrameUi.icon_at(FrameUi.icon_rect(2).get_center()), "", "map is off")
-	ok(FrameUi.PANEL.encloses(FrameUi.icon_rect(3)))
-
 func test_title_empty_load_is_heard():
 	var title: Node2D = load("res://view/title.tscn").instantiate()
 	Engine.get_main_loop().root.add_child(title)
@@ -214,13 +207,13 @@ func test_a_save_that_cannot_be_written_is_refused_and_the_screen_stays_usable()
 	var v := _world()
 	var sounds := []
 	v._func.sound.connect(func(key): sounds.append(key))
-	v._on_icon("func")
-	v._func.list.click_line(2)  # save
+	v._on_button("저장")
+	v._func.list.click_line(0)  # save
 	v._func.list.click_line(0)
 	eq(sounds, ["blocked"])
 	eq(v._func.list.lines.size(), 3, "still on the slots")
 	v._func.list.right_click()
-	eq(v._func.list.lines.size(), 5, "back to the menu")
+	eq(v._func.list.lines.size(), 2, "back to the menu")
 	v._func.list.right_click()
 	ok(not v.busy())
 	v.queue_free()
@@ -233,7 +226,7 @@ func test_settings_that_cannot_be_written_only_sound():
 	var v := _world()
 	var sounds := []
 	v._func.sound.connect(func(key): sounds.append(key))
-	v._on_icon("func")
+	v._on_button("시스템")
 	v._func.list.click_line(1)  # sound on or off
 	eq(sounds, ["blocked"])
 	v._func.list.click_line(0)  # speed
@@ -258,8 +251,8 @@ func test_menu_load_goes_dark_and_then_to_the_saved_screen():
 		g.new_game_state_only()
 		g.last_change = ""
 		var v := _world()
-		v._on_icon("func")
-		v._func.list.click_line(3)  # load
+		v._on_button("저장")
+		v._func.list.click_line(1)  # load
 		v._func.list.click_line(0)
 		eq(g.last_change, "", "not before it is dark: " + case[0])
 		ok(v.busy())
@@ -277,8 +270,8 @@ func test_menu_load_goes_dark_and_then_to_the_saved_screen():
 func test_menu_quit_goes_dark_first():
 	var g := _game()
 	var v := _world()
-	v._on_icon("func")
-	v._func.list.click_line(4)  # quit
+	v._on_button("시스템")
+	v._func.list.click_line(2)  # quit
 	eq(g.last_change, "")
 	ok(v.busy())
 	await _frames(40)

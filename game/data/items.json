@@ -10,7 +10,6 @@
     "tangyak": {"name": "탕약", "effect": "병력+800", "price": 150},
     "takju": {"name": "탁주", "effect": "사기+20", "price": 80}
   },
-  "officer_names": {"geunchogo": "근초고왕", "geungusu": "근구수", "makgohae": "막고해", "goheung": "고흥"},
   "start": {
     "gold": 500,
     "officers": ["geunchogo", "geungusu", "makgohae", "goheung"],
