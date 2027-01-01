@@ -418,7 +418,8 @@ func _build_actors() -> void:
 	var hero: Dictionary = _data.player
 	player = _add_actor(hero, hero.get("sprite", hero.id))
 	var saved := Game.state.player_cell
-	if grid.walkable(saved) and _actors.all(
+	# A hero seated on a chair, a blocked cell, stays there whatever the save says.
+	if grid.walkable(player.cell) and grid.walkable(saved) and _actors.all(
 			func(a): return a == player or a in _residents or a.cell != saved):
 		player.place(saved)
 	Game.state.player_cell = player.cell

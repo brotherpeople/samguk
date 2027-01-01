@@ -14,6 +14,11 @@ func _cell(a: Array) -> Vector2i:
 func _commands(d: Dictionary) -> Array:
 	return d.get("once", {}).get("script", []) + d.get("script", [])
 
+# The one figure that may stand on a blocked cell: one sitting still on a chair.
+func _on_chair(d: Dictionary, a: Dictionary) -> bool:
+	return a.get("still", true) and d.get("props", []).any(
+			func(p): return p.kind == "chair" and _cell(p.cell) == _cell(a.cell))
+
 func _image_exists(c: Dictionary) -> bool:
 	return c.get("image", "") == "" or ResourceLoader.exists("res://assets/story/%s.png" % c.image)
 
@@ -50,7 +55,7 @@ func test_every_script_id_and_cell_is_sound():
 		var ids := {}
 		if d.has("player"):
 			ids[d.player.id] = true
-			ok(g.walkable(_cell(d.player.cell)), "%s player cell" % id)
+			ok(g.walkable(_cell(d.player.cell)) or _on_chair(d, d.player), "%s player cell" % id)
 		for row: String in d.get("floor", []):
 			eq(row.length(), int(d.size[0]), "%s floor row" % id)
 		eq(d.get("floor", []).size(), int(d.get("size", [0, 0])[1]), "%s floor rows" % id)
@@ -59,7 +64,7 @@ func test_every_script_id_and_cell_is_sound():
 		for a in d.get("actors", []):
 			ok(not ids.has(a.id), "%s actor id twice %s" % [id, a.id])
 			ids[a.id] = true
-			ok(g.walkable(_cell(a.cell)), "%s actor cell %s" % [id, a.id])
+			ok(g.walkable(_cell(a.cell)) or _on_chair(d, a), "%s actor cell %s" % [id, a.id])
 			ok(a.get("facing", "dr") in FACINGS, "%s facing %s" % [id, a.id])
 			if not a.get("still", true):
 				var z := Rect2i(a.zone[0], a.zone[1], a.zone[2], a.zone[3])
