@@ -35,6 +35,7 @@ var _tag := Cursors.NameTag.new()
 var _art: Texture2D  # the region's picture
 var _frame := FrameUi.new()
 var _officers := OfficerView.new()
+var _items := ItemsView.new()
 var _func := FuncMenu.new()
 var _fx := Fx.new()
 var _path: Array[Vector2i] = []  # one position per frame
@@ -64,6 +65,7 @@ func _init() -> void:
 	add_child(_frame)
 	add_child(_tag)
 	add_child(_officers)
+	add_child(_items)
 	add_child(_func)
 	_func.sound.connect(_fx.sound)
 	_func.fx = _fx
@@ -153,13 +155,15 @@ func _enter(id: String) -> void:
 	arrived.emit(id)
 
 func _on_button(which: String) -> void:
-	if busy() or which == "도구":  # 도구 is not made yet
+	if busy():
 		return
 	_menu_open = true
 	var result := ""
 	match which:
 		"장수":
 			await _officers.open(Game.state.officers)  # to look at only
+		"도구":
+			await _items.open(Game.state)
 		"저장":
 			result = await _func.open_save()
 		"시스템":

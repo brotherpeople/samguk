@@ -82,8 +82,12 @@ func test_each_button_opens_its_screen():
 		v._func.list.right_click()
 		ok(not v.busy())
 		v._frame.button_pressed.emit("도구")
-		ok(not v.busy(), "not made yet")
-		ok(v._func.list.lines.is_empty() and not v._officers.visible)
+		ok(v._items.visible, path)
+		eq(v._items.list.lines.size(), 4)
+		ok(v.busy())
+		v._items.list.right_click()
+		ok(not v._items.visible)
+		ok(not v.busy())
 		v.queue_free()
 
 func test_panel_buttons_wait_while_busy():
@@ -94,6 +98,7 @@ func test_panel_buttons_wait_while_busy():
 		v._frame.button_pressed.emit(which)
 	ok(not v._officers.visible)
 	ok(v._func.list.lines.is_empty())
+	ok(not v._items.visible)
 	v.queue_free()
 
 func test_officer_view_shows_one_officer():

@@ -50,6 +50,7 @@ var _data := {}
 var _world := Node2D.new()
 var _frame := FrameUi.new()
 var _officers := OfficerView.new()
+var _items := ItemsView.new()
 var _func := FuncMenu.new()
 var _fx := Fx.new()
 var _tag := Cursors.NameTag.new()
@@ -83,6 +84,7 @@ func _init() -> void:
 	add_child(_tag)
 	add_child(dialog)
 	add_child(_officers)
+	add_child(_items)
 	add_child(_func)
 	add_child(_fx)
 	_fx.setup_screen()
@@ -655,7 +657,7 @@ func _stop_all() -> void:
 		Game.state.player_cell = player.cell
 
 func _on_button(which: String) -> void:
-	if busy() or which == "도구":  # 도구 is not made yet
+	if busy():
 		return
 	_menu_open = true
 	_stop_all()
@@ -663,6 +665,8 @@ func _on_button(which: String) -> void:
 	match which:
 		"장수":
 			await _officers.open(Game.state.officers)  # to look at only
+		"도구":
+			await _items.open(Game.state)
 		"저장":
 			result = await _func.open_save()
 		"시스템":
@@ -756,7 +760,7 @@ func _point() -> void:
 		_tag.visible = false
 	else:
 		_tag.show_over(on.name, _head(on, pos), FrameUi.WINDOW)
-	var listing := not (shop.list.lines.is_empty() and _func.list.lines.is_empty() and not _officers.visible)
+	var listing := not (shop.list.lines.is_empty() and _func.list.lines.is_empty() and not _officers.visible and not _items.visible)
 	if dialog.waiting() and not listing:
 		Cursors.set_kind("next" if dialog.finished_page() else "arrow")
 	else:
