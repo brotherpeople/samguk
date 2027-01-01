@@ -3,3 +3,4 @@ game/.godot/
 __pycache__/
 tools/art/preview_left.png
 tools/art/preview_story.png
+internal/
