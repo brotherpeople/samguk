@@ -173,7 +173,7 @@ FACINGS = [(fc, f) for fc in ("dr", "dl", "ur", "ul") for f in (0, 1)]  # people
 
 
 def people_sheet():
-    names = list(people.LOOKS)
+    names = list(people.LOOKS) + list(people.SEATED)
     sheet = Image.new("RGBA", (24 * 8, 32 * len(names)))
     for row, who in enumerate(names):
         for col, (fc, f) in enumerate(FACINGS):

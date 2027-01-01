@@ -181,11 +181,13 @@ def test_face_size():
 
 STORY = ASSETS / "story"
 PEOPLE = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child soldier myeongrimu jinjeong refugee_m refugee_f gogugwon goguryeo_soldier".split()
+SEATED = ["geunchogo_seated", "gogugwon_seated"]
 FACES = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child gogugwon goguryeo_soldier myeongrimu jinjeong refugee_m refugee_f".split()
-TILES = "dirt yard grass field wood mat tent".split()
+TILES = "dirt yard grass field wood mat tent tent_inside".split()
 PROPS = ("pillar dais daebed curtain screen lamp banner choga pit_house office earth_wall mud_wall gate fence well jar jars_row tree "
          "shop_front shelf chest cloth iron_bars counter tent stockade "
-         "tent_wall_l tent_wall_r banner_stand_red brazier map_table").split()
+         "tent_wall_l tent_wall_r banner_stand_red brazier map_table chair "
+         "tent_inside_wall_l tent_inside_wall_r tent_inside_wall_red_l tent_inside_wall_red_r").split()
 
 
 def story_json(name):
@@ -193,7 +195,7 @@ def story_json(name):
 
 
 def test_story_sheets_list_every_name():
-    assert set(story_json("people")) == set(PEOPLE)
+    assert set(story_json("people")) == set(PEOPLE + SEATED)
     assert set(story_json("faces")) == set(FACES)
     props = story_json("props")
     for name in "choga pit_house office earth_wall gate jar well shop_front tent daebed lamp".split():
@@ -245,9 +247,11 @@ def test_tiles_sheet():
 def test_people_sheet():
     index = story_json("people")
     sheet = load("story/people.png")
-    assert sheet.size == (24 * 8, 32 * len(PEOPLE))
-    assert sorted(index.values()) == list(range(len(PEOPLE)))
+    assert sheet.size == (24 * 8, 32 * len(PEOPLE + SEATED))
+    assert sorted(index.values()) == list(range(len(PEOPLE + SEATED)))
     for name, row in index.items():
+        if name in SEATED:
+            continue
         cells = [sheet.crop((c * 24, row * 32, c * 24 + 24, row * 32 + 32)) for c in range(8)]
         assert all(c.getbbox() for c in cells), name
         assert len({c.tobytes() for c in cells}) == 8, name  # every direction and frame is its own drawing
@@ -288,7 +292,8 @@ def test_props_layout():
 
 def test_long_walls_are_one_cell_pieces():
     props = story_json("props")
-    for name in "earth_wall earth_wall_y earth_wall_corner mud_wall mud_wall_y fence fence_y stockade stockade_y curtain curtain_y tent_wall_l tent_wall_r".split():
+    for name in ("earth_wall earth_wall_y earth_wall_corner mud_wall mud_wall_y fence fence_y stockade stockade_y curtain curtain_y tent_wall_l tent_wall_r "
+                 "tent_inside_wall_l tent_inside_wall_r tent_inside_wall_red_l tent_inside_wall_red_r").split():
         assert props[name]["footprint"] == [[0, 0]], name
 
 
@@ -463,3 +468,36 @@ def test_cutscene_touch_layer(tmp_path):
     assert touched.size == (416, 224)
     assert touched.crop((0, 0, 208, 224)).getcolors() == [(208 * 224, MIX["r"] + (255,))]
     assert touched.crop((208, 0, 416, 224)).tobytes() == plain.crop((208, 0, 416, 224)).tobytes()
+
+
+def test_seated_kings():
+    """앉은 왕은 선 조형과 같은 24×32 틀이고 dl 한 방향뿐이다: 8칸이 모두 같은 그림"""
+    index, sheet = story_json("people"), load("story/people.png")
+    for name in SEATED:
+        stand = name.removesuffix("_seated")
+        cells = [sheet.crop((c * 24, index[name] * 32, c * 24 + 24, index[name] * 32 + 32)) for c in range(8)]
+        assert cells[0].getbbox() and len({c.tobytes() for c in cells}) == 1, name
+        standing = sheet.crop((48, index[stand] * 32, 72, index[stand] * 32 + 32))  # dl
+        assert cells[0].size == standing.size == (24, 32)
+        assert cells[0].tobytes() != standing.tobytes(), name
+        assert cells[0].getbbox()[1] > standing.getbbox()[1], name  # lower when seated
+
+
+def test_camp_furniture():
+    props = story_json("props")
+    assert props["chair"]["footprint"] == [[0, 0]]
+    xs, ys = zip(*props["map_table"]["footprint"])
+    assert max(xs) >= 1 and max(ys) >= 1 and len(xs) == (max(xs) + 1) * (max(ys) + 1)
+
+
+@pytest.mark.parametrize("side", "lr")
+def test_camp_walls_carry_nation_trim(side):
+    props, sheet = story_json("props"), load("story/props.png")
+
+    def colours(name):
+        x, y, w, h = props[name]["rect"]
+        return {p[:3] for p in sheet.crop((x, y, x + w, y + h)).get_flattened_data() if p[3]}
+
+    baekje, goguryeo = colours(f"tent_inside_wall_{side}"), colours(f"tent_inside_wall_red_{side}")
+    assert MIX["y"] in baekje and not {MIX["r"], MIX["R"]} & baekje
+    assert {MIX["r"], MIX["R"]} <= goguryeo and MIX["y"] not in goguryeo
