@@ -52,7 +52,7 @@ func _go_dark() -> Signal:
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 640, 400), Hud.DARK_RED)
 	var box := Rect2(240, 108, 160, 50)
-	draw_style_box(Hud.window_style(), box)
+	draw_style_box(Hud.box_style(box.size), box)
 	var r: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/story_ui.json")).title
 	var size := Vector2(r[2], r[3])
 	draw_texture_rect_region(SHEET, Rect2((box.get_center() - size / 2).floor(), size),

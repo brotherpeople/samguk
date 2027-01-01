@@ -63,8 +63,12 @@ const CONFIRM_LINE := "턴을 종료합니다. 괜찮습니까?"
 const MESSAGE_BOX := Rect2(152, 196, 160, 40)  # middle of the map; grows for longer lines
 const MENU_GAP := 4  # between a cell and the window beside it
 const MESSAGE_GAP := 8  # between a message box and the cell it must not cover
-const MARK_INSET := Vector2(14, 14)  # the end mark, in from a waiting window's bottom right
+const RICH_FROM := 40  # a box at least this wide and high takes the 6px frame, a lower one the thin
+const POPUP_PAD := 10  # inside the terrain popup, clear of its 6px frame
+const MARK_INSET := Vector2(16, 16)  # the end mark, in from a waiting window's bottom right
 const CONDITION_TITLES: Array[String] = ["승리 조건", "패배 조건"]
+
+static var _box_styles: Array[StyleBoxTexture] = []  # thin, rich
 
 var shown_troops := {}  # Unit -> troops to draw, while an effect lags behind the rules
 var shown_morale := {}  # the same for morale
@@ -142,10 +146,22 @@ static func window_style() -> StyleBoxTexture:
 	style.set_texture_margin_all(window.slice)
 	return style
 
-# The patterned 9-slice frame of the top bar and the right panel. The edges tile, so the pattern
-# keeps its pixels.
+# The patterned 9-slice frame of the boxes. The edges tile, so the pattern keeps its pixels.
 static func rich_style() -> StyleBoxTexture:
-	var frame: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui.json")).frame_rich
+	return _tiled_style("frame_rich")
+
+# The same pattern, 4px deep, for low boxes.
+static func thin_style() -> StyleBoxTexture:
+	return _tiled_style("frame_thin")
+
+# The frame every box of `size` is drawn with. Shared: do not change the returned style.
+static func box_style(size: Vector2) -> StyleBoxTexture:
+	if _box_styles.is_empty():
+		_box_styles = [thin_style(), rich_style()]
+	return _box_styles[int(minf(size.x, size.y) >= RICH_FROM)]
+
+static func _tiled_style(key: String) -> StyleBoxTexture:
+	var frame: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui.json"))[key]
 	var style := StyleBoxTexture.new()
 	style.texture = UI
 	style.region_rect = Rect2(frame.rect[0], frame.rect[1], frame.rect[2], frame.rect[3])
@@ -189,7 +205,6 @@ static func text(item: CanvasItem, at: Vector2, line: String, color: Color, widt
 	item.draw_string(FONT, at + Vector2(0, FONT.get_ascent(FONT_SIZE)), line,
 		HORIZONTAL_ALIGNMENT_LEFT if width < 0 else HORIZONTAL_ALIGNMENT_RIGHT, width, FONT_SIZE, color)
 
-var _window := window_style()
 var _rich := rich_style()
 var _bar := rich_style()  # the top bar is 30px high: two slices of 15
 
@@ -238,7 +253,7 @@ func show_terrain_popup(cell_screen: Vector2i, t: String, cls: String) -> void:
 	var width := 0.0
 	for line in _popup:
 		width = maxf(width, FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
-	var size := Vector2i(ceili(width) + 16, _popup.size() * FONT_SIZE + 16)
+	var size := Vector2i(ceili(width) + 2 * POPUP_PAD, _popup.size() * FONT_SIZE + 2 * POPUP_PAD)
 	_popup_rect = Rect2(menu_position(cell_screen, size, false), size)
 	queue_redraw()
 
@@ -405,7 +420,7 @@ func _draw() -> void:
 func _draw_confirm() -> void:
 	if not confirm_open:
 		return
-	draw_style_box(_window, CONFIRM_BOX)  # its middle is N
+	draw_style_box(box_style(CONFIRM_BOX.size), CONFIRM_BOX)  # its middle is N
 	_draw_centred(CONFIRM_LINE, CONFIRM_BOX, 192, W)
 	for button: Array in [[CONFIRM_YES, "예"], [CONFIRM_NO, "아니오"]]:
 		var rect: Rect2 = button[0]
@@ -420,7 +435,7 @@ func _draw_message() -> void:
 	if _message == "":
 		return
 	var box := message_rect(message_box(_message).size, _message_avoid)
-	draw_style_box(_window, box)
+	draw_style_box(box_style(box.size), box)
 	var width := FONT.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 	text(self, Vector2(floorf(box.get_center().x - width / 2), box.position.y + 12), _message, _message_color)
 	if _message_waits:
@@ -436,7 +451,7 @@ func _draw_conditions() -> void:
 	var size := Vector2(ceilf(width) + 32, FONT_SIZE * 5 + 24)
 	var map := Rect2(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
 	var box := Rect2((map.get_center() - size / 2).floor(), size)
-	draw_style_box(_window, box)
+	draw_style_box(box_style(box.size), box)
 	for i in conditions.size():
 		var at := box.position + Vector2(16, 12 + i * FONT_SIZE * 3)
 		text(self, at, CONDITION_TITLES[i], Y)
@@ -446,9 +461,9 @@ func _draw_conditions() -> void:
 func _draw_popup() -> void:
 	if _popup.is_empty():
 		return
-	draw_style_box(_window, _popup_rect)
+	draw_style_box(box_style(_popup_rect.size), _popup_rect)
 	for i in _popup.size():
-		text(self, _popup_rect.position + Vector2(8, 8 + i * FONT_SIZE), _popup[i], Y if i == 0 else W)
+		text(self, _popup_rect.position + Vector2(POPUP_PAD, POPUP_PAD + i * FONT_SIZE), _popup[i], Y if i == 0 else W)
 
 # Fills everything around the map window and frames it.
 func _draw_background() -> void:

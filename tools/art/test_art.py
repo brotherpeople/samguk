@@ -101,10 +101,11 @@ def test_ui_layout():
     ui = json.loads((ASSETS / "ui.json").read_text(encoding="utf-8"))
     sheet = load("ui.png")
     assert "cursor" not in ui and "blocked" not in ui and "range" not in ui
-    assert sheet.size == (232, 48)
+    assert sheet.size == (264, 48)
     assert sheet.crop((64, 0, 88, 24)).getbbox()
     assert ui["window"] == {"rect": [64, 0, 24, 24], "slice": 8}
     assert ui["frame_rich"] == {"rect": [184, 0, 48, 48], "slice": 16}
+    assert ui["frame_thin"] == {"rect": [232, 0, 32, 32], "slice": 8}
 
 
 def test_frame_rich():
@@ -124,6 +125,26 @@ def test_frame_rich():
     assert all(corner.getpixel((i, j)) == c["N"] for i in range(6, 16) for j in range(6, 16))
     # 위쪽 막대(높이 30)는 세로 조각을 15로 쓴다: 15번째 줄과 칸은 곧은 변과 같다
     assert [im.getpixel((i, 15)) for i in range(16)] == [im.getpixel((i, 24)) for i in range(16)]
+
+
+def test_frame_thin():
+    """frame_rich의 얇은 판: 밖에서부터 K 1px, 뇌문 띠 3px(R·y), 안은 N"""
+    ui = json.loads((ASSETS / "ui.json").read_text(encoding="utf-8"))
+    sheet = load("ui.png")
+    cuts = {}
+    for name in ("frame_thin", "frame_rich"):
+        x, y, w, h = ui[name]["rect"]
+        cuts[name] = sheet.crop((x, y, x + w, y + h))
+    thin = cuts["frame_thin"]
+    c = {k: MIX[k] + (255,) for k in MIX}
+    assert set(thin.get_flattened_data()) <= set(c.values())
+    assert thin.getpixel((0, 16)) == c["K"]
+    assert {thin.getpixel((i, j)) for i in range(1, 4) for j in range(8, 24)} == {c["R"], c["y"]}
+    depth = {name: next(i for i in range(16) if all(im.getpixel((j, im.height // 2)) == c["N"] for j in range(i, 16)))
+             for name, im in cuts.items()}
+    assert depth["frame_thin"] == 4 < depth["frame_rich"] == 6
+    lr, tb = Image.Transpose.FLIP_LEFT_RIGHT, Image.Transpose.FLIP_TOP_BOTTOM
+    assert thin.tobytes() == thin.transpose(lr).tobytes() == thin.transpose(tb).tobytes()
 
 
 def test_arrows_in_ui():

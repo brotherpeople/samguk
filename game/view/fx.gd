@@ -48,7 +48,6 @@ class Number extends Node2D:
 # The window that ends a defeat, drawn above the fade so it keeps its colours on black.
 class Result extends Node2D:
 	var result := 0
-	var _window := Hud.window_style()
 	var _blink := 0
 
 	func _physics_process(_delta: float) -> void:
@@ -61,7 +60,7 @@ class Result extends Node2D:
 	func _draw() -> void:
 		if result >= 0:
 			return
-		draw_style_box(_window, Fx.DEFEAT_BOX)
+		draw_style_box(Hud.box_style(Fx.DEFEAT_BOX.size), Fx.DEFEAT_BOX)
 		var width := Hud.FONT.get_string_size(Fx.DEFEAT_LINE, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.FONT_SIZE).x
 		Hud.text(self, Vector2(floorf(Fx.DEFEAT_BOX.get_center().x - width / 2), Fx.DEFEAT_BOX.position.y + 16),
 				Fx.DEFEAT_LINE, Hud.W)

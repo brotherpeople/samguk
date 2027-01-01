@@ -18,7 +18,6 @@ const SHEET := preload("res://assets/story/story_ui.png")
 const FACES := preload("res://assets/story/faces.png")
 
 var _info := {}
-var _window := Hud.window_style()
 var _rects: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/story_ui.json"))
 var _faces: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/faces.json"))
 
@@ -69,14 +68,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	_draw_surround()
-	draw_style_box(_window, PANEL)
+	draw_style_box(Hud.box_style(PANEL.size), PANEL)
 	for i in ICONS.size():
 		var shade := Color(0.4, 0.4, 0.4) if ICONS[i] in OFF else Color.WHITE
 		draw_texture_rect_region(SHEET, icon_rect(i), _sheet("icon_" + ICONS[i]), shade)
 	var title := _sheet("title")
 	var cells := band_cells(_info.get("chapter", ""), _info.get("building", ""), title.size.x)
 	for cell: Rect2 in cells.values():
-		draw_style_box(_window, cell)
+		draw_style_box(Hud.box_style(cell.size), cell)
 	if cells.has("title"):
 		var at: Vector2 = (cells.title.get_center() - title.size / 2).floor()
 		draw_texture_rect_region(SHEET, Rect2(at, title.size), title)

@@ -16,7 +16,6 @@ var _disabled: Array[int] = []
 var _at := Vector2i.ZERO  # top left of the window
 var _width := 0  # of a line
 var _hover := -1
-var _window := Hud.window_style()
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -75,7 +74,7 @@ func _input(event: InputEvent) -> void:
 func _draw() -> void:
 	if lines.is_empty():
 		return
-	draw_style_box(_window, box())
+	draw_style_box(Hud.box_style(box().size), box())
 	for i in lines.size():
 		var color := Hud.W
 		if i in _disabled:
