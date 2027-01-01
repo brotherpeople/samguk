@@ -8,14 +8,14 @@ extends Node2D
 signal advanced  # a page was passed
 signal finished  # the last page was passed
 
-const SIZE := Vector2(448, 104)
+const SIZE := Vector2(448, 108)
 const TOP_Y := 8
-const BOTTOM_Y := 256
-const TEXT_INSET := 14  # from the outer edge to the words: the 6px border and 8 more
-const FACE_AT := Vector2(12, 12)  # inside the window, as are the rest; the picture may sit nearer the edge
+const BOTTOM_Y := 252
+const TEXT_INSET := 16  # from the outer edge to the words: the 8px frame and 8 more
+const FACE_AT := Vector2(12, 14)  # inside the window, as are the rest; the picture may sit nearer the edge
 const NAME_AT := Vector2(88, TEXT_INSET)
 const BODY_AT := Vector2(88, 34)
-const NARRATION_AT := Vector2(32, 24)  # no face or name
+const NARRATION_AT := Vector2(32, 26)  # no face or name
 const MARK_AT := SIZE - Vector2(8 + TEXT_INSET, 8 + TEXT_INSET)  # the 8x8 end marker
 const BLINK_FRAMES := 16
 const DIM := Color(0.7, 0.7, 0.7)  # the box of whoever spoke before

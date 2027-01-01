@@ -79,7 +79,7 @@ func test_box_types_two_characters_a_frame():
 	box.advanced.connect(func(): passed.append(true))
 	await _frames(1)  # to be at a frame's start: physics_frame comes before the nodes step
 	box.say("man", "주민", "가나다라마바사아자차", TalkSlots.BOTTOM).connect(func(): done.append(true))
-	eq(box.at.y, 256.0)
+	eq(box.at.y, 252.0)
 	await _frames(2)
 	eq(box.shown_text(), "가나다라")
 	box.next()
@@ -128,7 +128,7 @@ func test_narration_keeps_the_picture_until_cleared():
 	var box := DialogBox.new()
 	Engine.get_main_loop().root.add_child(box)
 	box.narrate("art_chiyang", "고구려군이 치양에 진을 쳤다.")
-	eq(box.at.y, 256.0)
+	eq(box.at.y, 252.0)
 	box.next()
 	box.next()
 	ok(box.visible, "stays up while the scene fades out")
@@ -182,7 +182,7 @@ func test_voice_is_spoken_from_the_bottom():
 	await _skip(v)
 	v.run_script([{"cmd": "say", "who": "sagwan_voice", "to": null, "text": "적어 두리다."}])
 	ok(v.dialog.visible)
-	eq(v.dialog.at.y, 256.0)
+	eq(v.dialog.at.y, 252.0)
 	await _skip(v)
 	v.queue_free()
 
@@ -244,7 +244,7 @@ func test_narration_closes_the_other_box():
 	_pass(v)
 	await _up(v)
 	_pass(v)
-	eq(v.dialog.at.y, 256.0)
+	eq(v.dialog.at.y, 252.0)
 	ok(not v.dialog.box(TalkSlots.TOP).visible)
 	ok(v.dialog.box(TalkSlots.BOTTOM).visible)
 	await _skip(v)
@@ -266,7 +266,7 @@ func test_box_key_picks_the_slot():
 	var v := _view()
 	await _skip(v)
 	var say := _say("villager", "말")
-	for case in [["top", 8.0], ["bottom", 256.0]]:
+	for case in [["top", 8.0], ["bottom", 252.0]]:
 		say["box"] = case[0]
 		v.run_script([say])
 		await _up(v)
@@ -281,7 +281,7 @@ func test_each_talk_picks_by_position():
 		v.talk(v.actor(who))
 		await _up(v)
 		var y := int(v.actor(who).position.y) - v.scroll.y
-		eq(v.dialog.at.y, 8.0 if DialogLayout.box_on_top(y, 352) else 256.0, who)
+		eq(v.dialog.at.y, 8.0 if DialogLayout.box_on_top(y, 352) else 252.0, who)
 		await _skip(v)
 	v.queue_free()
 
@@ -662,8 +662,8 @@ func test_say_while_another_walks():
 
 func test_dialog_window_moves_the_boxes():
 	var box := DialogBox.new()
-	eq([box.box(TalkSlots.TOP).position.y, box.box(TalkSlots.BOTTOM).position.y], [8.0, 256.0])
+	eq([box.box(TalkSlots.TOP).position.y, box.box(TalkSlots.BOTTOM).position.y], [8.0, 252.0])
 	box.window = Rect2(8, 40, 448, 352)
-	eq([box.box(TalkSlots.TOP).position.y, box.box(TalkSlots.BOTTOM).position.y], [40.0, 288.0])
-	eq(box.at, Vector2(8, 288))
+	eq([box.box(TalkSlots.TOP).position.y, box.box(TalkSlots.BOTTOM).position.y], [40.0, 284.0])
+	eq(box.at, Vector2(8, 284))
 	box.free()

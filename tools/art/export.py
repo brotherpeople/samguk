@@ -278,8 +278,8 @@ def story_preview():
     out = Image.new("RGBA", (1270, 1254), MIX["l"] + (255,))
     out.alpha_composite(psheet, (4, 4)); out.alpha_composite(fsheet.crop((0, 0, 448, 80)), (200, 4)); out.alpha_composite(fsheet.crop((448, 0, 896, 80)), (200, 88)); out.alpha_composite(fsheet.crop((896, 0, 1152, 80)), (200, 172))
     out.alpha_composite(town, (200, 256)); out.alpha_composite(palace, (4, 624)); out.alpha_composite(shop, (240, 654)); out.alpha_composite(camp, (430, 624))
-    out.alpha_composite(box, (4, 844)); out.alpha_composite(story_ui.sheet()[0].crop((0, story_ui.DIALOG[1], 448, story_ui.DIALOG[1] + 36)), (4, 952))
-    out.alpha_composite(story_ui.chiyang_art(), (4, 992))
+    out.alpha_composite(box, (4, 844)); out.alpha_composite(story_ui.sheet()[0].crop((0, story_ui.DIALOG[1], 448, story_ui.DIALOG[1] + 36)), (4, 956))
+    out.alpha_composite(story_ui.chiyang_art(), (4, 996))
     out.alpha_composite(maps[0], (690, 4)); out.alpha_composite(maps[1], (690, 520))
     return out.resize((out.width * 2, out.height * 2), Image.Resampling.NEAREST)
 
