@@ -79,7 +79,7 @@ def dialog_frame(w, h):
     return im
 
 
-DIALOG = (448, 96)  # 대화창 크기(장면 창 폭, 높이 96)
+DIALOG = (448, 104)  # 대화창 크기(장면 창 폭, 높이 104)
 
 
 def plaque(glyph):

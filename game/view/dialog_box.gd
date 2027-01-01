@@ -8,14 +8,15 @@ extends Node2D
 signal advanced  # a page was passed
 signal finished  # the last page was passed
 
-const SIZE := Vector2(448, 96)
+const SIZE := Vector2(448, 104)
 const TOP_Y := 8
-const BOTTOM_Y := 264
-const FACE_AT := Vector2(12, 8)  # inside the window, as are the rest
-const NAME_AT := Vector2(92, 12)
-const BODY_AT := Vector2(92, 32)
-const NARRATION_AT := Vector2(32, 18)  # no face or name
-const MARK_AT := SIZE - Vector2(20, 20)  # the 8x8 end marker, 12 inside the border
+const BOTTOM_Y := 256
+const TEXT_INSET := 14  # from the outer edge to the words: the 6px border and 8 more
+const FACE_AT := Vector2(12, 12)  # inside the window, as are the rest; the picture may sit nearer the edge
+const NAME_AT := Vector2(88, TEXT_INSET)
+const BODY_AT := Vector2(88, 34)
+const NARRATION_AT := Vector2(32, 24)  # no face or name
+const MARK_AT := SIZE - Vector2(8 + TEXT_INSET, 8 + TEXT_INSET)  # the 8x8 end marker
 const BLINK_FRAMES := 16
 const DIM := Color(0.7, 0.7, 0.7)  # the box of whoever spoke before
 const LINE := 20
@@ -252,6 +253,13 @@ func _draw_tail(pane: Box) -> void:
 	var x := clampi(pane.tail_x, TAIL_INSET, int(SIZE.x) - TAIL_INSET) - int(r[2]) / 2
 	var y := int(SIZE.y) - TAIL_LAP if down else TAIL_LAP - int(r[3])
 	pane.draw_texture_rect_region(FrameUi.SHEET, Rect2(x, y, r[2], r[3]), Rect2(r[0], r[1], r[2], r[3]))
+
+# Where words may stand in a window, in its own coordinates: beside the face and under the name,
+# or, without a face, across the middle.
+static func text_rect(has_face: bool) -> Rect2:
+	var x := BODY_AT.x if has_face else NARRATION_AT.x
+	var width := DialogLayout.MAX_WIDTH if has_face else DialogLayout.NARRATION_WIDTH
+	return Rect2(x, TEXT_INSET, width, SIZE.y - 2 * TEXT_INSET)
 
 # The 8×8 box that says a click is awaited, its top left at `corner`.
 static func draw_end_mark(item: CanvasItem, corner: Vector2) -> void:

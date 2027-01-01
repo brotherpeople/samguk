@@ -297,7 +297,7 @@ def test_story_ui_layout():
     sheet = load("story/story_ui.png")
     for name in "icon_officers icon_items icon_map icon_func".split():
         assert ui[name][2:] == [32, 32], name
-    assert ui["dialog"][2:] == [448, 96]
+    assert ui["dialog"][2:] == [448, 104]
     for name in "dialog title exit_dl exit_dr exit_ul exit_ur icon_officers icon_items icon_map icon_func".split():
         x, y, w, h = ui[name]
         assert sheet.crop((x, y, x + w, y + h)).getbbox(), name
