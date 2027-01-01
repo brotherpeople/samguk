@@ -21,6 +21,7 @@ const HEADROOM := 64  # above the back cells, for walls and pillars
 const EDGE := 8  # the mouse this close to the window's edge pushes the view
 const PUSH := 16
 const PUSH_FRAMES := 8
+const HELD_MULT := 2  # of the edge scrolling, while the left button is held
 const BACK := -2000  # z of the floor; keeps every prop and figure under the frame
 const LIST_AT := Vector2i(12, 12)
 const NOWHERE := Vector2i(-1, -1)
@@ -42,6 +43,8 @@ var dialog := DialogBox.new()
 var shop: ShopView
 # Where the mouse is on screen; tests replace it.
 var mouse := func() -> Vector2: return get_viewport().get_mouse_position()
+# Whether the left button is down; tests replace it.
+var held := func() -> bool: return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
 var _slots := TalkSlots.new()
 var _data := {}
@@ -153,6 +156,9 @@ static func push_dir(mouse: Vector2) -> Vector2i:
 	var at := mouse - window.position
 	return Vector2i(int(at.x >= window.size.x - EDGE) - int(at.x < EDGE),
 			int(at.y >= window.size.y - EDGE) - int(at.y < EDGE))
+
+static func push_step(held: bool) -> int:
+	return PUSH * (HELD_MULT if held else 1)
 
 func load_scene(id: String) -> void:
 	var d := read_scene(id)
@@ -684,6 +690,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not FrameUi.WINDOW.has_point(event.position):
 		return
 	get_viewport().set_input_as_handled()
+	var way := push_dir(event.position)
+	if way != Vector2i.ZERO and clamp_scroll(scroll + way, _bounds()) != scroll:
+		return  # on an edge the view can go past: held for speed, not a click
 	click_cell(cell_at(event.position))
 
 # The cell a click at a screen position means: a figure's own, else that of a door whose picture
@@ -792,9 +801,9 @@ func _push() -> void:
 	_push_wait = maxi(_push_wait - 1, 0)
 	if _push_wait > 0 or (player != null and player.walking()):
 		return
-	var way := push_dir(get_viewport().get_mouse_position())
+	var way := push_dir(mouse.call())
 	if way != Vector2i.ZERO:
-		scroll = clamp_scroll(scroll + way * PUSH, _bounds())
+		scroll = clamp_scroll(scroll + way * push_step(held.call()), _bounds())
 		_following = false
 		_push_wait = PUSH_FRAMES
 

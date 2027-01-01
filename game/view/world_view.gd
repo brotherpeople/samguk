@@ -21,6 +21,7 @@ const HERO_FRAMES := 8  # per walk frame
 var map_id: String  # which region, from the hero's city
 var map: WorldMap
 var mouse := func() -> Vector2: return get_viewport().get_mouse_position()  # tests replace it
+var held := func() -> bool: return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)  # likewise
 var no_scene_change := false  # tests: only record where the scene would go
 var last_goto := ""
 var scroll := Vector2i.ZERO  # map pixel at the window's top left
@@ -167,6 +168,10 @@ func _on_icon(which: String) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
+	var way := SceneView.push_dir(event.position)
+	if way != Vector2i.ZERO and _clamp(scroll + way) != scroll:  # held on an edge for speed, not a click
+		get_viewport().set_input_as_handled()
+		return
 	var id := city_at(event.position)
 	if id != "":
 		get_viewport().set_input_as_handled()
@@ -224,7 +229,7 @@ func _push() -> void:
 		return
 	var way := SceneView.push_dir(mouse.call())
 	if way != Vector2i.ZERO:
-		scroll = _clamp(scroll + way * SceneView.PUSH)
+		scroll = _clamp(scroll + way * SceneView.push_step(held.call()))
 		_push_wait = SceneView.PUSH_FRAMES
 
 func _clamp(at: Vector2i) -> Vector2i:

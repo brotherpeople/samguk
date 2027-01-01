@@ -23,6 +23,8 @@ var cell := Vector2i.ZERO
 var active := true  # takes input
 var targets: Array[Vector2i] = []  # when not empty, the only cells the cursor can be on
 var arrow := ""  # the mouse cursor shown, "" for the system's own
+# Whether the left button is down; tests replace it.
+var held := func() -> bool: return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
 var _map_view: MapView
 var _arrows := {}  # name -> 16×16 Image
@@ -91,6 +93,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_hover(_map_view.screen_to_cell(event.position))
 		return
 	if event is InputEventMouseButton and event.pressed:
+		var way := _map_view.edge_direction(event.position)
+		if event.button_index == MOUSE_BUTTON_LEFT and _map_view.can_scroll(way):
+			get_viewport().set_input_as_handled()  # held on an edge for speed, not a click
+			return
 		if event.button_index == MOUSE_BUTTON_LEFT and _hover(_map_view.screen_to_cell(event.position)):
 			get_viewport().set_input_as_handled()
 			accepted.emit(cell)
@@ -128,7 +134,7 @@ func _physics_process(_delta: float) -> void:
 		_edge_frames = 0
 		return
 	_edge_frames += 1
-	if _edge_frames < SCROLL_FRAMES:
+	if _edge_frames < SCROLL_FRAMES / (SceneView.HELD_MULT if held.call() else 1):
 		return
 	_edge_frames = 0
 	var before := _map_view.scroll
