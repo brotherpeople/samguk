@@ -171,6 +171,8 @@ func test_leaving_commands_end_the_script():
 		await _skip(v)
 		Game.state.open_cities.clear()
 		v.run_script([case[0], {"cmd": "open", "cities": ["chiyang"]}])
+		if case[0].cmd == "battle":
+			v._func.ask.answer(false)  # no save before it
 		await _frames(40)
 		eq(v.last_goto, case[1])
 		ok(v.busy(), "leaving")

@@ -75,15 +75,14 @@ func test_saved_conditions_outlast_the_map():
 	eq(v.battle.victory_text, "바뀐 조건")
 	v.queue_free()
 
-func test_unknown_unit_id_is_rejected():
+# A unit nobody knows is from an older battle: the save is kept, the battle starts over.
+func test_unknown_unit_id_starts_the_battle_over():
 	var g := _game()
 	var d := _battle().to_dict()
 	d.units[0].id = "nobody"
-	g.new_game_state_only()
 	g.save(2, {"map": "chiyang", "win": "chiyang_after", "state": d})
-	g.state.gold = 9
-	ok(not g.read_slot(2), "unknown id")
-	eq(g.state.gold, 9, "nothing changes"); eq(g.battle_dict, {})
+	ok(g.read_slot(2), "unknown id")
+	eq(g.battle_dict, {"map": "chiyang", "win": "chiyang_after", "sortie": true})
 	g.battle_dict = {"map": "chiyang", "win": "chiyang_after", "state": d}
 	var v := await _view()
 	eq(v.battle.units[0].id, "geunchogo", "a fresh battle instead")

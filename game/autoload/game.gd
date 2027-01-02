@@ -13,6 +13,8 @@ var items: Dictionary
 var officers: Dictionary  # officers.json: id -> {name, face, cls, might, lead, int, troops}
 var battle_dict := {}  # a loaded battle for the battle screen to restore; {} if none
 var pending_win := ""  # the scene after the battle is won
+var march := {}  # {map, win, from, to} for the city map to play before that battle; {} if none
+var maps_dir := "res://data/maps/"  # tests point it elsewhere
 var no_scene_change := false  # tests: only record where the game would go
 var last_change := ""
 
@@ -31,6 +33,7 @@ func new_game_state_only() -> void:
 	state = GameState.new_game(items)
 	battle_dict = {}
 	pending_win = ""
+	march = {}
 
 # "" or `fallback` for a figure that is not an officer.
 func officer_name(id: String, fallback := "") -> String:
@@ -50,10 +53,20 @@ func goto_battle(_map: String, win: String) -> void:  # there is one map so far
 	pending_win = win
 	_change("res://view/battle.tscn")
 
+# The army's way to a battle as its data gives it, {from, to}; {} where the player walked there.
+func march_of(map: String) -> Dictionary:
+	return SaveStore.read_json(maps_dir + map + ".json").get("march", {})
+
+# To the city map, which marches the army and goes on to the battle.
+func goto_march(map: String, win: String) -> void:
+	march = march_of(map).merged({"map": map, "win": win})
+	_change("res://view/world.tscn")
+
 func goto_title() -> void:
 	_change("res://view/title.tscn")
 
-# battle is {} in a story scene, or {map, win, state} in a battle.
+# battle is {} in a story scene, {map, win, state} in a battle, or {map, win, sortie: true} before
+# its sortie screen.
 func save(slot: int, battle: Dictionary) -> bool:
 	var time := Time.get_datetime_string_from_system(false, true).left(16)  # to the minute
 	return store.write(slot, {"meta": {"chapter": state.chapter, "place": state.place, "time": time},
@@ -70,10 +83,17 @@ func read_slot(slot: int) -> bool:
 	var loaded := GameState.from_dict(saved)
 	if loaded == null:
 		return false
-	if not battle.is_empty() and not (battle.get("map") == "chiyang" and battle.get("win") is String
-			and BattleState.valid_dict(battle.get("state")) and BattleState.known_units(battle.state,
-					FileAccess.get_file_as_string("res://data/maps/chiyang.json"))):
-		return false
+	if not battle.is_empty():
+		if not (battle.get("map") == "chiyang" and battle.get("win") is String):
+			return false
+		var sortie = battle.get("sortie")
+		if not (sortie is bool and sortie):
+			if not BattleState.valid_dict(battle.get("state")):
+				return false
+			# A unit nobody knows is from before the officers: that battle starts over.
+			if not BattleState.known_units(battle.state,
+					FileAccess.get_file_as_string("res://data/maps/chiyang.json")):
+				battle = {"map": battle.map, "win": battle.win, "sortie": true}
 	state = loaded
 	battle_dict = battle
 	return true

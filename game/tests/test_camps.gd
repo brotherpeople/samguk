@@ -141,6 +141,8 @@ func test_goguryeo_front_is_the_goguryeo_camp():
 	v.dialog.fast = true
 	await until(func():
 			v.dialog.next()
+			if v._func.ask.question != "":  # the save offered before the battle
+				v._func.ask.answer(false)
 			return v.last_goto != "", 900, "goguryeo_front")
 	eq(v.actor("goguryeo_soldier").cell, Vector2i(int(camp.actors[2].cell[0]), 11), "out by the way in")
 	v.queue_free()

@@ -2,9 +2,10 @@ class_name WorldView
 extends Node2D
 
 # The city travel map: the region of the hero's city under the story frame, its cities and the roads
-# between them.
+# between them. Before a battle with a march it only shows the army going, then leaves for it.
 
 signal arrived(id: String)  # the hero is in city `id` and the screen has gone dark
+signal marched  # the army of march() is where it was going
 
 const CITIES := preload("res://assets/story/cities.png")  # plain castle, ringed castle
 const CITIES_DIM := preload("res://assets/story/cities_dim_.png")
@@ -17,6 +18,9 @@ const ROAD := Color("bbaa99")  # h
 const NATIONS := {"goguryeo": Hud.RED, "silla": Hud.C, "gaya": Hud.BLUE}
 const HERO := "geunchogo"
 const HERO_FRAMES := 8  # per walk frame
+const SOLDIER := "soldier"  # the men behind him on a march
+const SOLDIERS := 2
+const RANK := Vector2i(16, 8)  # from one of the file to the next
 
 var map_id: String  # which region, from the hero's city
 var map: WorldMap
@@ -40,6 +44,8 @@ var _func := FuncMenu.new()
 var _fx := Fx.new()
 var _path: Array[Vector2i] = []  # one position per frame
 var _to := ""  # the city the hero walks to
+var _army := false  # he leads an army: march() and not a walk of the player's
+var _pending := {}  # Game.march, taken over
 var _facing := "dr"
 var _walked := 0  # frames, for the two walk frames
 var _hover := ""
@@ -51,7 +57,7 @@ var _push_wait := 0
 var _held_frames := 0  # physics frames the left button has been down
 var _tap := ""  # the city of a press on an edge, until it is let go
 var _tap_frames := 0
-var _hero_row: int = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/people.json"))[HERO]
+var _rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/people.json"))
 
 func _init() -> void:
 	_map.z_index = SceneView.BACK
@@ -78,10 +84,15 @@ func _init() -> void:
 
 func _ready() -> void:
 	add_to_group("dev_view")
-	_load_map()
-	if not map.cities.has(Game.state.city):
-		Game.state.city = "hanseong"
-	_put_hero(Vector2i(_point(map.cities[Game.state.city].pos)))
+	_pending = Game.march
+	Game.march = {}
+	var at: String = _pending.get("from", Game.state.city)
+	_load_map(at)
+	if not map.cities.has(at):
+		at = "hanseong"
+		Game.state.city = at
+	_leaving = not _pending.is_empty()  # a march takes no orders
+	_put_hero(Vector2i(_point(map.cities[at].pos)))
 	scroll = _clamp(hero_at - SceneView.VIEW / 2)
 	_place_map()
 	dev_refresh()
@@ -107,8 +118,8 @@ func _exit_tree() -> void:
 	Cursors.set_kind("arrow")
 
 # The picture and data of the city's region, with the enemy's land darkened.
-func _load_map() -> void:
-	map_id = WorldMap.map_of(Game.state.city)
+func _load_map(city: String) -> void:
+	map_id = WorldMap.map_of(city)
 	map = WorldMap.load(FileAccess.get_file_as_string("res://data/world/%s.json" % map_id))
 	_art = load("res://assets/story/world_%s.png" % map_id)
 	var dark: Texture2D = load("res://assets/story/world_%s_dark_.png" % map_id)
@@ -121,14 +132,39 @@ func _load_map() -> void:
 			_map.add_child(shade)
 			_map.move_child(shade, _marks.get_index())
 
-# Only as the game's current scene; a test drives the map as soon as it is added.
+# The fade is only as the game's current scene; a test drives the map as soon as it is added.
 func _start() -> void:
-	if get_tree().current_scene != self:
-		return
-	_fading = true
-	_fx.black_out()
-	await _fx.fade(Fx.LEVELS.size() - 1, false)
-	_fading = false
+	if get_tree().current_scene == self:
+		_fading = true
+		_fx.black_out()
+		await _fx.fade(Fx.LEVELS.size() - 1, false)
+		_fading = false
+	if not _pending.is_empty():
+		_march_to_battle()
+
+# Marches the army, offers the save at its goal and leaves for the battle.
+func _march_to_battle() -> void:
+	await march(_pending.from, _pending.to)
+	Game.state.city = _pending.to
+	await _func.offer_save({"map": _pending.map, "win": _pending.win, "sortie": true})
+	_fx.sound("accept")
+	await _fx.fade(Fx.LEVELS.size() - 1, true)
+	last_goto = "battle " + _pending.map
+	if not no_scene_change:
+		Game.goto_battle(_pending.map, _pending.win)
+
+# An army goes along the road from one city of this map to another; await the returned signal.
+func march(from: String, to: String) -> Signal:
+	_army = true
+	_to = to
+	_put_hero(Vector2i(_point(map.cities[from].pos)))
+	scroll = _clamp(hero_at - SceneView.VIEW / 2)
+	_path = map.walk_points(from, to, Game.move_px())
+	_marks.queue_redraw()
+	if _path.is_empty():  # no road: they are there at once
+		_put_hero(Vector2i(_point(map.cities[to].pos)))
+		marched.emit.call_deferred()
+	return marched
 
 func busy() -> bool:
 	return _menu_open or _fading or _leaving or not _path.is_empty()
@@ -258,7 +294,11 @@ func _walk_frame() -> void:
 	_put_hero(next)
 	# Twice his pace, so a view that was pushed away catches up.
 	scroll = _clamp(SceneView.follow_step(scroll, hero_at, Vector2i.ONE * Game.move_px() * 2))
-	if _path.is_empty():
+	if not _path.is_empty():
+		return
+	if _army:
+		marched.emit()
+	else:
 		_enter(_to)
 
 func _push() -> void:
@@ -293,9 +333,9 @@ func _draw_marks() -> void:
 				func(p): return _point(p) + Vector2(0.5, 0.5))), ROAD)
 	for t: Dictionary in map.territories:
 		if t.kind != "own":  # our own land needs no flag
-			_draw_flag(_point(t.flag), NATIONS[t.nation])
+			_draw_flag(_marks, _point(t.flag), NATIONS[t.nation])
 	for f: Dictionary in map.flags:
-		_draw_flag(_point(f.pos), NATIONS[f.nation])
+		_draw_flag(_marks, _point(f.pos), NATIONS[f.nation])
 	for id: String in map.cities:
 		var open := reachable(id)
 		var at := _point(map.cities[id].pos) - CASTLE_AT
@@ -310,16 +350,29 @@ func _draw_marks() -> void:
 		Hud.text(_marks, corner, map.cities[id].name, _name_color(id))
 
 # A small pennant on a pole whose foot is at `foot`.
-func _draw_flag(foot: Vector2, color: Color) -> void:
-	_marks.draw_rect(Rect2(foot + Vector2(-1, -16), Vector2(3, 17)), Hud.K)
-	_marks.draw_rect(Rect2(foot + Vector2(1, -16), Vector2(10, 9)), Hud.K)
-	_marks.draw_rect(Rect2(foot + Vector2(1, -15), Vector2(9, 7)), color)
-	_marks.draw_rect(Rect2(foot + Vector2(0, -15), Vector2(1, 15)), Hud.S)
+func _draw_flag(on: Node2D, foot: Vector2, color: Color) -> void:
+	on.draw_rect(Rect2(foot + Vector2(-1, -16), Vector2(3, 17)), Hud.K)
+	on.draw_rect(Rect2(foot + Vector2(1, -16), Vector2(10, 9)), Hud.K)
+	on.draw_rect(Rect2(foot + Vector2(1, -15), Vector2(9, 7)), color)
+	on.draw_rect(Rect2(foot + Vector2(0, -15), Vector2(1, 15)), Hud.S)
 
+# The hero; on a march, with his soldiers in file behind him under a pennant.
 func _draw_hero() -> void:
+	if not _army:
+		_draw_figure(HERO, Vector2i.ZERO)
+		return
+	var behind := RANK * Vector2i(-1 if _facing[1] == "r" else 1, 1 if _facing[0] == "u" else -1)
+	var file: Array = range(SOLDIERS + 1)  # 0 is the hero; the higher on the screen is drawn first
+	if behind.y < 0:
+		file.reverse()
+	for i: int in file:
+		_draw_figure(HERO if i == 0 else SOLDIER, behind * i)
+	_draw_flag(_hero, Vector2(behind * SOLDIERS) + Vector2(-8, -8), Hud.Y)
+
+func _draw_figure(who: String, at: Vector2i) -> void:
 	var column: int = ActorSprite.COLUMNS[_facing] + _walked / HERO_FRAMES % 2
-	_hero.draw_texture_rect_region(ActorSprite.SHEET, Rect2(-ActorSprite.FEET, ActorSprite.SIZE),
-			Rect2(Vector2(column, _hero_row) * ActorSprite.SIZE, ActorSprite.SIZE))
+	_hero.draw_texture_rect_region(ActorSprite.SHEET, Rect2(Vector2(at) - ActorSprite.FEET, ActorSprite.SIZE),
+			Rect2(Vector2(column, _rows[who]) * ActorSprite.SIZE, ActorSprite.SIZE))
 
 static func _point(xy: Array) -> Vector2:
 	return Vector2(xy[0], xy[1])

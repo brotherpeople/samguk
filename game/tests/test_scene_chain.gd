@@ -279,9 +279,35 @@ func _auto(id: String) -> SceneView:
 	var frames := 0
 	while v.last_goto == "" and v.busy() and frames < 1000:
 		v.dialog.next()
+		if v._func.ask.question != "":  # the save offered before a battle
+			v._func.ask.answer(false)
 		await Engine.get_main_loop().physics_frame
 		frames += 1
 	return v
+
+# The story leads through the save question and the sortie screen into the battle.
+func test_front_scene_plays_on_into_the_battle():
+	var g: Node = Engine.get_main_loop().root.get_node("Game")
+	await Engine.get_main_loop().physics_frame  # until then nodes added to the root do not get ready
+	var scene: SceneView = await _auto("goguryeo_front")
+	eq([scene.last_goto, scene._func.ask.question], ["battle chiyang", ""])
+	scene.free()
+	g.goto_battle("chiyang", "goguryeo_retreat")
+	var v = load("res://view/battle.tscn").instantiate()
+	v.no_scene_change = true
+	Engine.get_main_loop().root.add_child(v)
+	eq(v.state, v.State.SORTIE)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = SortieView.START.get_center()
+	v.sortie._input(click)
+	await until(func():
+			v.dialog.next()
+			if v.notice._open:
+				v.notice._close()
+			return v.state == v.State.IDLE and v.battle != null, 900, "the battle is the player's")
+	v.queue_free()
 
 func test_auto_run_every_scripted_scene():
 	# 설계 13.3: 대본을 자동으로 넘겨 끝까지 오류 없이 가는지

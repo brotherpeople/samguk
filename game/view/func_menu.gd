@@ -13,6 +13,7 @@ const TITLE := "제목으로"
 const TITLE_ASK := "제목 화면으로 돌아갑니다.\n저장하지 않은 진행은 사라집니다.\n괜찮습니까?"
 const OVERWRITE_ASK := "덮어쓰시겠습니까?"
 const SAVED := "저장했습니다"
+const SORTIE_ASK := "여기서 저장하시겠습니까?"
 
 var list := ListMenu.new()
 var ask := AskBox.new()
@@ -43,6 +44,14 @@ func open_save() -> String:
 func open_system() -> String:
 	_at = SCENE_AT
 	return await _serve(["속도", SFX, TITLE] as Array[String], {})
+
+# A coroutine: the save offered before a battle, over once one is made or 아니오 is the answer.
+# Closing the slots goes back to the question.
+func offer_save(battle: Dictionary) -> void:
+	_at = SCENE_AT
+	while await ask.ask(SORTIE_ASK):
+		if await _save(battle):
+			return
 
 # The list of `keys`, again after each choice that does not leave it. SFX reads as what it will do.
 func _serve(keys: Array[String], battle: Dictionary) -> String:

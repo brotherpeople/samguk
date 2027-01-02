@@ -138,7 +138,7 @@ func _load_battle(battle_json: String) -> bool:
 
 func _restorable() -> bool:
 	var saved: Dictionary = Game.battle_dict
-	return not saved.is_empty() and BattleState.valid_dict(saved.state) \
+	return BattleState.valid_dict(saved.get("state")) \
 			and BattleState.known_units(saved.state, _battle_json)
 
 # From black to the map; input stays locked until it is light.
