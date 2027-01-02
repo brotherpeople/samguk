@@ -82,6 +82,21 @@ func test_no_pine_is_drawn_over_a_click_target():
 				if grid.walkable(Vector2i(x, y)):
 					ok(_covered(Vector2i(x, y)) < 240, "%s hidden at %s" % [a.id, Vector2i(x, y)])
 
+func test_no_canopy_hides_the_road():
+	var d := _town()
+	var grid := SceneView.grid_for(d)
+	for y in grid.size.y:
+		for x in grid.size.x:
+			var c := Vector2i(x, y)
+			if SceneView._floor_at(d, c) == "dirt" and grid.walkable(c):
+				ok(_covered(c) < 120, "road hidden at %s: %d of 480" % [c, _covered(c)])
+
+func test_gates_and_the_shop_door_stay_clear():
+	var ways: Array = _town().doors + _town().exits
+	eq(ways.size(), 3)
+	for way: Dictionary in ways:
+		eq(_covered(_cell(way.cell)), 0, "covered: %s" % way.name)
+
 func test_pines_cut_nobody_off():
 	var grid := SceneView.grid_for(_town())
 	var start := _cell(_town().player.cell)

@@ -585,3 +585,16 @@ def test_pine_has_a_red_trunk_and_dark_tiers():
         if not wide and n >= 12: tiers, wide = tiers + 1, True
         elif wide and n <= 6: wide = False
     assert tiers >= 3, greens
+
+
+def test_old_props_are_unchanged():
+    """소나무 전의 소품 43종은 a427de5의 props.png와 그림·기준점·칸 조각이 같다(시트 안의 자리만 다를 수 있다)"""
+    import hashlib
+    sheet, index = load("story/props.png").convert("RGBA"), story_json("props")
+    h = hashlib.sha256()
+    for name in sorted(set(index) - {"pine"}):
+        e = index[name]
+        for q in [e] + e["parts"]:
+            x, y, w, hh = q["rect"]
+            h.update(f"{name} {w} {hh} {q['anchor']} {q.get('cell', e['footprint'])}".encode()); h.update(sheet.crop((x, y, x + w, y + hh)).tobytes())
+    assert h.hexdigest() == "48d51fcff4b0ef0c7972159a009c06eb1c0ecdf60ceef663a31adc658c605a9b"
