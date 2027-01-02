@@ -83,7 +83,7 @@ func test_each_button_opens_its_screen():
 		ok(not v.busy())
 		v._frame.button_pressed.emit("도구")
 		ok(v._items.visible, path)
-		eq(v._items.list.lines.size(), 5)
+		eq(v._items.list.lines.size(), 11)
 		ok(v.busy())
 		v._items.list.right_click()
 		ok(not v._items.visible)

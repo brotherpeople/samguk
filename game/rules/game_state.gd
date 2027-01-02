@@ -63,12 +63,28 @@ static func from_dict(d: Dictionary) -> GameState:
 	state.chapter = d.chapter
 	state.place = d.place
 	state.flags.assign(d.get("flags", []))
-	state._start_levels(SaveStore.read_json("res://data/items.json"))
+	var items := SaveStore.read_json("res://data/items.json")
+	state._start_levels(items)
 	for officer in d.get("levels", {}):
 		state.levels[officer] = int(d.levels[officer])
 	for officer in d.get("exp", {}):
 		state.exp[officer] = int(d.exp[officer])
+	state.fill_officers(items)
 	return state
+
+# Adds the start officers a save from before them has not, with their start bag, equipment and level.
+func fill_officers(items: Dictionary) -> void:
+	for officer: String in items.start.officers:
+		if officer in officers:
+			continue
+		officers.append(officer)
+		if not bag.has(officer):
+			var empty: Array[String] = []
+			bag[officer] = empty
+		if items.start.equip.has(officer):
+			equip[officer] = items.start.equip[officer]
+		levels[officer] = int(items.start.levels[officer])
+		exp[officer] = 0
 
 func _start_levels(items: Dictionary) -> void:
 	for officer in items.start.levels:

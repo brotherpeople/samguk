@@ -37,7 +37,9 @@ func test_lines_of_the_lists():
 	ok(s.list.box().end.x <= FrameUi.WINDOW.end.x, "the gold in the panel stays in sight")
 	s.pick_item(0)
 	eq(s.list.lines, ["근초고왕 소모품 0/4", "근구수 소모품 0/4", "막고해 소모품 0/4",
-			"고흥 소모품 0/4"] as Array[String])
+			"고흥 소모품 0/4", "아지 소모품 0/4", "목라근자 소모품 0/4", "거칠 소모품 0/4", "해루 소모품 0/4",
+			"사오 소모품 0/4", "국지 소모품 0/4"] as Array[String])
+	ok(s.list.box().end.y <= 400, "ten officers fit")
 	ok(not s.item_list_open(), "the officers are up")
 	s.queue_free()
 

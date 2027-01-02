@@ -517,7 +517,7 @@ func _draw_unit() -> void:
 	_box(PORTRAIT, B)
 	if _unit == null:
 		return
-	if faces.has(_unit.id):
+	if _face_columns.has(faces.get(_unit.id, "")):  # an empty box until the face is drawn
 		var column: int = _face_columns[faces[_unit.id]]
 		draw_texture_rect_region(FACES, Rect2(PORTRAIT.position + Vector2(2, 2), FrameUi.FACE_SIZE),
 				Rect2(Vector2(column * FrameUi.FACE_SIZE.x, 0), FrameUi.FACE_SIZE))

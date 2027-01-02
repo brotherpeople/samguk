@@ -3,7 +3,10 @@
     "hwandu": {"name": "환두대도", "effect": "공격 +5%"},
     "gangcheol": {"name": "강철창", "effect": "공격 +5%"},
     "cheolgap": {"name": "철갑", "effect": "방어 +5%"},
-    "jukgan": {"name": "죽간", "effect": "격려 범위 +1"}
+    "jukgan": {"name": "죽간", "effect": "격려 범위 +1"},
+    "gajuksin": {"name": "가죽신", "effect": "이동 +1"},
+    "soetugu": {"name": "쇠투구", "effect": "방어 +5%"},
+    "yongbineul": {"name": "용의비늘", "effect": "방어 +8%"}
   },
   "consumables": {
     "yakcho": {"name": "약초", "effect": "병력+300", "price": 50},
@@ -12,9 +15,9 @@
   },
   "start": {
     "gold": 500,
-    "officers": ["geunchogo", "geungusu", "makgohae", "goheung"],
-    "equip": {"geunchogo": "hwandu", "geungusu": "gangcheol", "makgohae": "cheolgap", "goheung": "jukgan"},
-    "levels": {"geunchogo": 8, "geungusu": 6, "makgohae": 6, "goheung": 5}
+    "officers": ["geunchogo", "geungusu", "makgohae", "goheung", "aji", "mongnageunja", "geochil", "haeru", "sao", "gukji"],
+    "equip": {"geunchogo": "hwandu", "geungusu": "gangcheol", "makgohae": "cheolgap", "goheung": "jukgan", "aji": "gajuksin", "mongnageunja": "soetugu", "geochil": "yongbineul"},
+    "levels": {"geunchogo": 8, "geungusu": 6, "makgohae": 6, "goheung": 5, "aji": 5, "mongnageunja": 6, "geochil": 6, "haeru": 6, "sao": 5, "gukji": 5}
   },
   "shops": {"hanseong": ["yakcho", "tangyak", "takju"]}
 }

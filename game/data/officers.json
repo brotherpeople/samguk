@@ -1,6 +1,12 @@
 {
-  "geunchogo": {"name": "근초고왕", "face": "geunchogo", "cls": "cavalry", "might": 82, "lead": 92, "int": 78, "troops": 600},
-  "geungusu": {"name": "근구수", "face": "geungusu", "cls": "cavalry", "might": 80, "lead": 76, "int": 60, "troops": 500},
-  "makgohae": {"name": "막고해", "face": "makgohae", "cls": "foot", "might": 74, "lead": 72, "int": 72, "troops": 500},
-  "goheung": {"name": "고흥", "face": "goheung", "cls": "scholar", "might": 30, "lead": 54, "int": 90, "troops": 300}
+  "geunchogo": {"name": "근초고왕", "face": "geunchogo", "cls": "cavalry", "might": 82, "lead": 92, "int": 78, "troops": 600, "nation": "baekje"},
+  "geungusu": {"name": "근구수", "face": "geungusu", "cls": "cavalry", "might": 80, "lead": 76, "int": 60, "troops": 500, "nation": "baekje"},
+  "makgohae": {"name": "막고해", "face": "makgohae", "cls": "foot", "might": 74, "lead": 72, "int": 72, "troops": 500, "nation": "baekje"},
+  "goheung": {"name": "고흥", "face": "goheung", "cls": "scholar", "might": 30, "lead": 54, "int": 90, "troops": 300, "nation": "baekje"},
+  "aji": {"name": "아지", "face": "aji", "cls": "archer", "might": 66, "lead": 58, "int": 64, "troops": 400, "nation": "mahan"},
+  "mongnageunja": {"name": "목라근자", "face": "mongnageunja", "cls": "foot", "might": 78, "lead": 70, "int": 58, "troops": 500, "nation": "baekje"},
+  "geochil": {"name": "거칠", "face": "geochil", "cls": "foot", "might": 74, "lead": 68, "int": 70, "troops": 500, "nation": "gaya"},
+  "haeru": {"name": "해루", "face": "haeru", "cls": "cavalry", "might": 72, "lead": 70, "int": 52, "troops": 500, "nation": "baekje"},
+  "sao": {"name": "사오", "face": "sao", "cls": "archer", "might": 64, "lead": 60, "int": 58, "troops": 400, "nation": "baekje"},
+  "gukji": {"name": "국지", "face": "gukji", "cls": "scholar", "might": 24, "lead": 50, "int": 80, "troops": 300, "nation": "baekje"}
 }
