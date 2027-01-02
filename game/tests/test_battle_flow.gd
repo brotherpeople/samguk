@@ -583,10 +583,14 @@ func _panel_click(v: Node, at: Vector2) -> void:
 	event.pressed = true
 	v.hud._unhandled_input(event)
 
-# Clicks the unit's row on its side's tab.
 func _list_click(v: Node, u: Unit) -> void:
-	_panel_click(v, Hud.TAB_RECTS[u.side + 1].get_center())
-	_panel_click(v, Hud.row_rect(v.hud.list_rows(u.side).find(u)).get_center())
+	_panel_click(v, Hud.row_rect(u.side, v.hud.list_rows(u.side).find(u)).get_center())
+
+# The mouse on the map: the panel shows the unit under the cursor.
+func _point_at_map(v: Node) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = Vector2(MapView.ORIGIN + Vector2i(16, 16))
+	v.hud._unhandled_input(event)
 
 func test_list_rows_skip_hidden_keep_down():
 	var v := await _quiet()
@@ -610,18 +614,16 @@ func test_talk_hides_the_cursor():
 	ok(v.cursor.visible)
 	v.queue_free()
 
-func test_attack_targeting_opens_the_unit_tab():
+func test_attack_targeting_shows_the_preview():
 	var v := await _quiet()
 	var king := _named_unit(v, "geunchogo")
 	var foe := _named_unit(v, "goguryeo_foot")
 	foe.cell = king.cell + Vector2i(1, 0)
 	v.selected = king
-	v.hud.tab = 2
-	v.cursor.jump(foe.cell)
-	eq(v.hud.tab, 2, "a hover leaves the tab")
 	v._open_menu()
+	_point_at_map(v)
 	v.hud._menu.chosen.emit("공격")
-	eq([v.state, v.hud.tab, v.hud.box_lines()[0]], [v.State.TARGET, 0, "공격 예상"])
+	eq([v.state, v.hud.info_unit(), v.hud.box_lines()[0]], [v.State.TARGET, foe, "공격 예상"])
 	v.queue_free()
 
 func test_end_mark_only_on_windows_that_wait():
@@ -635,13 +637,6 @@ func test_end_mark_only_on_windows_that_wait():
 	await until(func(): return v.notice._open, 300, "the victory window")
 	eq([v.hud._message, v.hud.waiting_window()], [v.VICTORY_LINE, true])
 	await _to_the_end(v)
-	v.queue_free()
-
-func test_tabs_switch():
-	var v := await _quiet()
-	eq(v.hud.tab, 0)
-	_panel_click(v, Hud.TAB_RECTS[1].get_center())
-	eq(v.hud.tab, 1)
 	v.queue_free()
 
 func test_list_click_selects():
@@ -686,6 +681,7 @@ func test_list_click_selects():
 func test_thought_or_preview():
 	var v := await _quiet()
 	var king := _named_unit(v, "geunchogo")
+	_point_at_map(v)
 	v.cursor.jump(king.cell)
 	eq(v.hud.box_lines(), ["내가 물러나면 이", "싸움은 끝이다."] as Array[String])
 	v.cursor.jump(Vector2i(0, 0))

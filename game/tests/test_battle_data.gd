@@ -52,11 +52,7 @@ func test_battle_map_units():
 		ok(DialogLayout._lines(entry.get("thought", ""), Hud.THOUGHT_WIDTH).size() <= 3, "long thought " + entry.id)
 		var u := Unit.new()
 		u.name = entry.name
-		var name_end: float = Hud.row_rect(0).position.x + 4 + width.call(Hud.list_name(u))
-		# the troops column ends 4 left of the row's end and holds the wider of 퇴각 and the number
-		var column: float = maxf(width.call("퇴각"), width.call(str(int(entry.troops) * 2)))
-		ok(width.call(Hud.list_name(u)) <= 112 and name_end + 4 <= Hud.row_rect(0).end.x + 4 - column,
-				"long name " + entry.name)
+		ok(width.call(Hud.list_name(u)) <= Hud.ROW_SIZE.x - 4, "long name " + entry.name)
 	ok(sides.max() <= Hud.LIST_ROWS, "more units than rows %s" % [sides])
 
 # Every talk of the map: only lines, each with a known speaker, on one page of the box.

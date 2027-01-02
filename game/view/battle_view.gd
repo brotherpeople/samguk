@@ -540,7 +540,6 @@ func _open_menu() -> void:
 			state = State.TARGET
 			cursor.targets = _attackable()
 			map_view.show_range(_attack_cells())
-			hud.tab = 0  # the preview is on the unit tab
 			cursor.jump(cursor.targets[0])
 		"격려":
 			_begin_animation()
@@ -608,7 +607,6 @@ func _on_item_chosen(index: int) -> void:
 	cursor.active = true
 	cursor.targets = targets
 	map_view.show_range(cells)
-	hud.tab = 0  # the bars that will rise are on the unit tab
 	cursor.jump(targets[0])
 
 func _after_action() -> void:

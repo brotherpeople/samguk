@@ -1,7 +1,8 @@
 class_name Hud
 extends Node2D
 
-# Top bar, right panel (unit or unit list, attack preview or thought, minimap), end turn button, menu and popups.
+# Top bar, right panel (both sides' lists, or the unit pointed at with its preview or thought;
+# minimap), end turn button, menu and popups.
 
 signal end_turn_pressed
 signal func_pressed
@@ -43,9 +44,11 @@ const TOP_BAR := Rect2(4, 4, 456, 30)
 const FUNC_BUTTON := Rect2(10, 10, 52, 18)  # inside the top bar's 6px frame
 const END_TURN := Rect2(384, 10, 68, 18)
 const PANEL := Rect2(464, 4, 172, 392)
-const TABS: Array[String] = ["부대", "아군", "적군"]
-const TAB_RECTS: Array[Rect2] = [Rect2(472, 10, 52, 18), Rect2(524, 10, 52, 18), Rect2(576, 10, 52, 18)]
-const LIST_ROWS := 12
+const LIST_TITLES: Array[String] = ["아군", "적군"]
+const LIST_ROWS := 12  # to a side
+const LIST_AT := Vector2(471, 28)  # the first row of our column; the enemy's is beside it
+const ROW_SIZE := Vector2(78, 19)  # the name, and its troop bar under it
+const COLUMN_STEP := 80
 const PORTRAIT := Rect2(472, 32, 68, 84)
 const NAME_AT := Vector2(472, 118)  # under the portrait, across the panel
 const NAME_WIDTH := 158
@@ -76,8 +79,8 @@ var faces := {}  # unit id -> name in faces.json; units without one get an empty
 var conditions: Array[String] = []  # victory and defeat while their window is up
 var unshown := {}  # Unit -> true for an ambush not yet on screen; the rules reveal it earlier
 var thoughts := {}  # unit id -> what the unit thinks
-var tab := 0  # into TABS; not saved
-var _mouse := Vector2(-1, -1)  # for the row under it
+var _mouse := Vector2(-1, -1)  # for what it points at
+var _by_keys := false  # the keys moved last: they point with the map cursor
 
 var _rules: RulesData
 var _menu := ActionMenu.new()
@@ -218,11 +221,18 @@ func _init() -> void:
 		_menu_closed.emit(option))
 	_menu.cancelled.connect(_menu_closed.emit.bind("취소"))
 
+# Short enough for a column of the lists.
 static func list_name(u: Unit) -> String:
-	return u.name.trim_prefix("백제 ").trim_prefix("고구려 ")
+	return u.name.trim_prefix("백제 ").trim_prefix("고구려 ").trim_prefix("붉은 ")
 
-static func row_rect(i: int) -> Rect2:
-	return Rect2(472, 34 + i * 18, 148, 18)
+static func row_rect(side: int, i: int) -> Rect2:
+	return Rect2(LIST_AT + Vector2(side * COLUMN_STEP, i * ROW_SIZE.y), ROW_SIZE)
+
+# Of a troop bar: over 60% green, over 30% yellow, else red.
+static func bar_color(troops: int, most: int) -> Color:
+	if troops * 10 > most * 6:
+		return GREEN
+	return Y if troops * 10 > most * 3 else RED
 
 # The side's units in the map's order, those that are down too; an ambush only once it has appeared.
 func list_rows(side: int) -> Array[Unit]:
@@ -232,13 +242,36 @@ func list_rows(side: int) -> Array[Unit]:
 			rows.append(u)
 	return rows
 
+# The unit of the list row under the mouse, if it is not down.
+func _row_unit() -> Unit:
+	if _state == null:
+		return null
+	for side in LIST_TITLES.size():
+		var rows := list_rows(side)
+		for i in mini(rows.size(), LIST_ROWS):
+			if row_rect(side, i).has_point(_mouse):
+				return rows[i] if shown_troops.get(rows[i], rows[i].troops) > 0 else null
+	return null
+
+# Whose facts the panel shows: the unit of the row pointed at, or the one under the map cursor
+# while the mouse is on the map. null: the lists.
+func info_unit() -> Unit:
+	var row := _row_unit()
+	if row != null:
+		return row
+	var map := Rect2(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
+	return _unit if _by_keys or map.has_point(_mouse) else null
+
 # The lines of the box under the unit: the attack preview, or else the unit's thought.
 func box_lines() -> Array[String]:
-	if not _preview.is_empty():
-		return ["공격 예상", "예상 피해 %d" % _preview.damage, "예상 반격 %d" % _preview.counter]
-	if _unit == null or not thoughts.has(_unit.id):
+	var u := info_unit()
+	if u == null:
 		return []
-	return DialogLayout._lines(thoughts[_unit.id], THOUGHT_WIDTH)
+	if u == _unit and not _preview.is_empty():
+		return ["공격 예상", "예상 피해 %d" % _preview.damage, "예상 반격 %d" % _preview.counter]
+	if not thoughts.has(u.id):
+		return []
+	return DialogLayout._lines(thoughts[u.id], THOUGHT_WIDTH)
 
 func setup(rules: RulesData) -> void:
 	_rules = rules
@@ -359,7 +392,7 @@ func _draw_end_mark(box: Rect2) -> void:
 	if _blink / DialogBox.BLINK_FRAMES % 2 == 0:
 		DialogBox.draw_end_mark(self, box.end - MARK_INSET)
 
-# The mouse leaving the game window leaves no row lit.
+# The mouse leaving the game window points at nothing.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_MOUSE_EXIT:
 		_mouse = Vector2(-1, -1)
@@ -368,8 +401,12 @@ func _notification(what: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:  # not marked handled: the map cursor follows it too
 		_mouse = event.position
-		if tab > 0:
-			queue_redraw()
+		_by_keys = false
+		queue_redraw()
+		return
+	if event is InputEventKey and event.pressed:  # not marked handled: the cursor takes it
+		_by_keys = true
+		queue_redraw()
 		return
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
@@ -381,18 +418,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		end_turn_pressed.emit()
 		return
-	for i in TABS.size():
-		if TAB_RECTS[i].has_point(event.position):
-			get_viewport().set_input_as_handled()
-			tab = i
-			queue_redraw()
-			return
 	if _state == null:
 		return
-	if tab > 0:
-		var rows := list_rows(tab - 1)
+	for side in LIST_TITLES.size():  # the rows are there to click also under a unit's facts
+		var rows := list_rows(side)
 		for i in mini(rows.size(), LIST_ROWS):
-			if row_rect(i).has_point(event.position):
+			if row_rect(side, i).has_point(event.position):
 				get_viewport().set_input_as_handled()
 				if rows[i].alive():
 					unit_listed.emit(rows[i])
@@ -406,12 +437,12 @@ func _draw() -> void:
 	_draw_background()
 	_draw_top_bar()
 	draw_style_box(_rich, PANEL)
-	_draw_tabs()
-	if tab == 0:
-		_draw_unit()
-		_draw_box_lines()
+	var u := info_unit()
+	if u == null:
+		_draw_lists()
 	else:
-		_draw_list()
+		_draw_unit(u)
+		_draw_box_lines()
 	_draw_minimap()
 	_draw_popup()
 	_draw_message()
@@ -513,25 +544,24 @@ func _draw_button(rect: Rect2, label: String, pad: int) -> void:
 	_outline(rect, BROWN if _end_turn_enabled else GREY)  # one line: 16px inside for the glyphs
 	text(self, rect.position + Vector2(pad, 1), label, W if _end_turn_enabled else LIGHT_GREEN)
 
-func _draw_unit() -> void:
+func _draw_unit(u: Unit) -> void:
 	_box(PORTRAIT, B)
-	if _unit == null:
-		return
-	if _face_columns.has(faces.get(_unit.id, "")):  # an empty box until the face is drawn
-		var column: int = _face_columns[faces[_unit.id]]
+	if _face_columns.has(faces.get(u.id, "")):  # an empty box until the face is drawn
+		var column: int = _face_columns[faces[u.id]]
 		draw_texture_rect_region(FACES, Rect2(PORTRAIT.position + Vector2(2, 2), FrameUi.FACE_SIZE),
 				Rect2(Vector2(column * FrameUi.FACE_SIZE.x, 0), FrameUi.FACE_SIZE))
-	text(self, NAME_AT, _unit.name, Y)
-	text(self, Vector2(544, 34), CLASS_NAMES[_unit.cls], W)
-	text(self, Vector2(544, 50), "Lv %d" % _unit.level, W)
-	var values := [["무력", _unit.might, 82], ["통솔", _unit.lead, 98]]
-	if _unit.officer != "":
-		values.push_front(["경험", _unit.exp, 66])
+	text(self, NAME_AT, u.name, Y)
+	text(self, Vector2(544, 34), CLASS_NAMES[u.cls], W)
+	text(self, Vector2(544, 50), "Lv %d" % u.level, W)
+	var values := [["무력", u.might, 82], ["통솔", u.lead, 98]]
+	if u.officer != "":
+		values.push_front(["경험", u.exp, 66])
 	for v: Array in values:
 		text(self, Vector2(544, v[2]), v[0], C)
 		text(self, Vector2(584, v[2]), str(v[1]), W)
-	_draw_bar(TROOPS_Y, "병력", shown_troops.get(_unit, _unit.troops), _unit.max_troops, RED)
-	_draw_bar(MORALE_Y, "사기", shown_morale.get(_unit, _unit.morale), _rules.morale.max, Y)
+	var troops: int = shown_troops.get(u, u.troops)
+	_draw_bar(TROOPS_Y, "병력", troops, u.max_troops, bar_color(troops, u.max_troops))
+	_draw_bar(MORALE_Y, "사기", shown_morale.get(u, u.morale), _rules.morale.max, Y)
 
 # Flat bar that grows in 2 pixel steps.
 func _draw_bar(y: int, label: String, value: int, most: int, color: Color) -> void:
@@ -550,23 +580,25 @@ func _draw_box_lines() -> void:
 		var color := Y if i == 0 and not _preview.is_empty() else W
 		text(self, PREVIEW_BOX.position + Vector2(8, 4 + i * FONT_SIZE), lines[i], color)
 
-func _draw_tabs() -> void:
-	for i in TABS.size():
-		draw_rect(TAB_RECTS[i], B if i == tab else N)
-		_draw_centred(TABS[i], TAB_RECTS[i], TAB_RECTS[i].position.y + 1, Y if i == tab else H_LIGHT)
-
-func _draw_list() -> void:
+# Both sides, a column each: the name, and under it the troops left of the most. A unit that is
+# down keeps its row, grey with an empty bar.
+func _draw_lists() -> void:
 	if _state == null:
 		return
-	var rows := list_rows(tab - 1)
-	for i in mini(rows.size(), LIST_ROWS):
-		var u := rows[i]
-		var rect := row_rect(i)
-		var troops: int = shown_troops.get(u, u.troops)
-		var lit := u == _unit or rect.has_point(_mouse)
-		var y := rect.position.y + 1
-		text(self, Vector2(476, y), list_name(u), GREY if troops <= 0 else (Y if lit else W))
-		text(self, Vector2(592, y), "퇴각" if troops <= 0 else str(troops), GREY if troops <= 0 else W, 32)
+	for side in LIST_TITLES.size():
+		text(self, Vector2(LIST_AT.x + side * COLUMN_STEP + 2, LIST_AT.y - 18), LIST_TITLES[side], SIDE_COLORS[side])
+		var rows := list_rows(side)
+		for i in mini(rows.size(), LIST_ROWS):
+			var u := rows[i]
+			var rect := row_rect(side, i)
+			var troops: int = shown_troops.get(u, u.troops)
+			text(self, rect.position + Vector2(2, 0), list_name(u),
+				GREY if troops <= 0 else (Y if u == _unit else W))
+			var bar := Rect2(rect.position + Vector2(2, 16), Vector2(rect.size.x - 4, 3))
+			draw_rect(bar, K)
+			if troops > 0:
+				bar.size.x = ceilf(bar.size.x * troops / u.max_troops)
+				draw_rect(bar, bar_color(troops, u.max_troops))
 
 func _draw_minimap() -> void:
 	_box(MINIMAP_BOX, N)

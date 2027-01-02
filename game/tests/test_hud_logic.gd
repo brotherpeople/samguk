@@ -40,10 +40,10 @@ func test_band_fits_longest_chapter():
 func test_list_name():
 	var u := Unit.new()
 	for pair: Array in [["백제 보병", "보병"], ["고구려 기마 궁수", "기마 궁수"],
-			["붉은 깃발 부대", "붉은 깃발 부대"], ["근초고왕", "근초고왕"]]:
+			["붉은 깃발 부대", "깃발 부대"], ["근초고왕", "근초고왕"]]:
 		u.name = pair[0]
 		eq(Hud.list_name(u), pair[1])
 
 func test_row_rect():
-	eq(Hud.row_rect(0), Rect2(472, 34, 148, 18))
-	eq(Hud.row_rect(Hud.LIST_ROWS - 1).end.y, 250.0)
+	eq(Hud.row_rect(0, 0), Rect2(471, 28, 78, 19))
+	eq(Hud.row_rect(1, Hud.LIST_ROWS - 1), Rect2(551, 237, 78, 19))
