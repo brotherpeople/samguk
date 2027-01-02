@@ -531,6 +531,36 @@ def p_tree():
     return p.done([(0, 0)])
 
 
+def p_pine():
+    """소나무: 살짝 굽은 붉은 갈색 줄기, 옆으로 퍼진 납작한 솔잎 층 셋과 꼭대기 한 덩이. 1칸"""
+    p = Prop(48, 80, 24, 68)
+    cx, cy = p.Pi(.5, .5)
+    rnd = random.Random(11)
+    bend = lambda t: round(-3.5 * math.sin(math.pi * min(t, 44) / 44) + max(0, t - 30) * .12)
+    for t in range(58):  # 줄기: 밝은 왼쪽, 붉은 가운데, 그늘진 오른쪽. 군데군데 갈라진 껍질
+        x, half = cx + bend(t), 3 if t < 3 else 2 if t < 36 else 1
+        for dx in range(-half, half + 1):
+            c = "b" if dx == -half else "B" if dx == half else "R"
+            if (t + 2 * dx) % 7 == 0 and dx > -half: c = "B"
+            p.dot(x + dx, cy - t, c)
+    for ex, t in ((-9, 20), (9, 32)):  # 층을 받치는 가지
+        ImageDraw.Draw(p.im).line((cx + bend(t - 5), cy - t + 5, cx + ex, cy - t), fill=MIX["R"] + (255,), width=2)
+    # (가운데 x, 밑변 높이, 반폭, 두께): 층 사이로 줄기가 보인다
+    for ex, t, rx, hh in ((-5, 21, 12, 6), (4, 33, 15, 7), (-2, 45, 12, 6), (2, 56, 8, 6)):
+        for dx in range(-rx, rx + 1):
+            x = cx + ex + dx
+            top = t + max(1, round(hh * math.sqrt(1 - (dx / (rx + 1)) ** 2))) + rnd.randint(-1, 0)
+            low = t - (1 if (dx + rx) % 3 == 1 else 0)  # 아래로 늘어진 솔잎 끝
+            for z in range(low, top + 1):
+                lit = dx < rx // 3
+                if z >= top - 1: c = "g" if lit else "G"
+                elif z <= t + 1: c = "K" if z == t + 1 and (dx + z) % 2 else "G"
+                else: c = "g" if (dx + 2 * z) % 5 == 0 or (lit and (dx - z) % 6 == 0) else "G"
+                if z == top and lit and (dx % 4) == 0: c = "l"
+                p.dot(x, cy - z, c)
+    return p.done([(0, 0)])
+
+
 def p_shop_front():
     """도구상: 앞이 트인 초가 가게. 처마 밑 좌판에 독과 천 묶음을 늘어놓고, 문 곁에 천 깃발을 세웠다. 문은 앞 벽 오른쪽. 2×2칸"""
     p = Prop(92, 100, 46, 56)
@@ -953,7 +983,7 @@ PROPS = {
     # 마을
     "choga": p_choga, "pit_house": p_pit_house, "office": p_office, "earth_wall": p_earth_wall, "earth_wall_y": p_earth_wall_y,
     "earth_wall_corner": p_earth_wall_corner, "mud_wall": p_mud_wall, "mud_wall_y": p_mud_wall_y, "gate": p_gate, "fence": p_fence, "fence_y": p_fence_y, "well": p_well,
-    "jar": p_jar, "jar_sunk": p_jar_sunk, "jars_row": p_jars_row, "tree": p_tree,
+    "jar": p_jar, "jar_sunk": p_jar_sunk, "jars_row": p_jars_row, "tree": p_tree, "pine": p_pine,
     # 상점
     "shop_front": p_shop_front, "shelf": p_shelf, "chest": p_chest, "cloth": p_cloth, "iron_bars": p_iron_bars, "counter": p_counter,
     # 진영

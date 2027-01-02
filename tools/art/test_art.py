@@ -185,7 +185,7 @@ SEATED = ["geunchogo_seated", "gogugwon_seated"]
 FACES = ("geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child gogugwon goguryeo_soldier myeongrimu jinjeong refugee_m refugee_f "
          "aji mongnageunja geochil haeru sao gukji goguryeo_cavalry goguryeo_horse_archer goguryeo_foot goguryeo_tiger goguryeo_flag").split()
 TILES = "dirt yard grass field wood mat tent tent_inside".split()
-PROPS = ("pillar dais daebed curtain screen lamp banner choga pit_house office earth_wall mud_wall gate fence well jar jars_row tree "
+PROPS = ("pillar dais daebed curtain screen lamp banner choga pit_house office earth_wall mud_wall gate fence well jar jars_row tree pine "
          "shop_front shelf chest cloth iron_bars counter tent stockade "
          "tent_wall_l tent_wall_r banner_stand_red brazier map_table chair "
          "tent_inside_wall_l tent_inside_wall_r tent_inside_wall_red_l tent_inside_wall_red_r").split()
@@ -560,3 +560,28 @@ def test_old_people_are_unchanged():
     old = [n for n in PEOPLE[:19] + SEATED]
     data = b"".join(sheet.crop((0, index[n] * 32, 192, index[n] * 32 + 32)).tobytes() for n in old)
     assert hashlib.sha256(data).hexdigest() == "e93c2dc8d1596c9471ba3865e16dd007c0f82b49400d359b9a183095369e0bc0"
+
+
+def load_props_picture(kind):
+    x, y, w, h = story_json("props")[kind]["rect"]
+    return load("story/props.png").crop((x, y, x + w, y + h))
+
+
+def test_pine_has_a_red_trunk_and_dark_tiers():
+    """소나무: 붉은 갈색 줄기, 옆으로 퍼진 짙은 초록 가지 덩이 셋 이상"""
+    p = load_props_picture("pine")
+    w, h = p.size
+    px = p.load()
+    colour = {MIX[n]: n for n in MIX}
+    rows = [[colour[px[x, y][:3]] for x in range(w) if px[x, y][3]] for y in range(h)]
+    trunk = [c for row in rows[h * 3 // 4:] for c in row if c != "K"]
+    assert trunk.count("R") + trunk.count("b") > len(trunk) * .6, "red-brown trunk"
+    greens = [sum(c in ("G", "g") for c in row) for row in rows]
+    leaves = [c for row, n in zip(rows, greens) if n >= 8 for c in row]
+    assert leaves.count("G") > leaves.count("g") + leaves.count("l"), "dark green"
+    # 층: 초록이 넓은 줄 묶음 사이에 좁아지는 틈이 있다
+    tiers, wide = 0, False
+    for n in greens:
+        if not wide and n >= 12: tiers, wide = tiers + 1, True
+        elif wide and n <= 6: wide = False
+    assert tiers >= 3, greens
