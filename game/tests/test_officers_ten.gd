@@ -45,3 +45,16 @@ func test_old_save_with_four_officers_gets_the_rest():
 	eq(s.officers.size(), 10); eq(s.bag.get("aji"), [] as Array[String]); eq(s.equip.get("geochil"), "yongbineul")
 	eq([s.levels.get("aji"), s.exp.get("aji"), s.levels.geunchogo], [5, 0, 10])
 	ok(not s.equip.has("makgohae")); ok(not s.equip.has("haeru"))
+
+func test_new_nations_have_unit_rows():
+	var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/units.json"))
+	for pair: Array in [["mahan", "archer"], ["gaya", "foot"]]:
+		var u := Unit.new()
+		u.nation = pair[0]
+		u.cls = pair[1]
+		ok(rows.has(UnitSprite.row_key(u)), UnitSprite.row_key(u))
+
+func test_new_officers_have_story_figures():
+	var people: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/people.json"))
+	for id in NEW:
+		ok(people.has(id), id)

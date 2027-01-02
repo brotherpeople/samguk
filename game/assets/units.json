@@ -9,5 +9,7 @@
   "goguryeo_horse_archer": 7,
   "goguryeo_foot": 8,
   "goguryeo_tiger": 9,
-  "goguryeo_flag": 10
+  "goguryeo_flag": 10,
+  "mahan_archer": 11,
+  "gaya_foot": 12
 }

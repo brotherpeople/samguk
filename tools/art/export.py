@@ -42,6 +42,8 @@ SPRITES = {
     "goguryeo_foot": nation("foot", 1),
     "goguryeo_tiger": special.tiger,
     "goguryeo_flag": u13("flag", True),
+    "mahan_archer": nation("bow", 3),
+    "gaya_foot": nation("foot", 4),
 }
 
 

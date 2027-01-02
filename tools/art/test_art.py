@@ -10,7 +10,7 @@ from palette import DIM, MIX
 
 ASSETS = Path(__file__).resolve().parents[2] / "game" / "assets"
 ROWS = ["baekje_lord", "baekje_cavalry", "baekje_foot", "baekje_archer", "baekje_scholar", "baekje_flag",
-        "goguryeo_cavalry", "goguryeo_horse_archer", "goguryeo_foot", "goguryeo_tiger", "goguryeo_flag"]
+        "goguryeo_cavalry", "goguryeo_horse_archer", "goguryeo_foot", "goguryeo_tiger", "goguryeo_flag", "mahan_archer", "gaya_foot"]
 
 
 def load(name):
@@ -180,7 +180,7 @@ def test_face_size():
 
 
 STORY = ASSETS / "story"
-PEOPLE = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child soldier myeongrimu jinjeong refugee_m refugee_f gogugwon goguryeo_soldier".split()
+PEOPLE = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child soldier myeongrimu jinjeong refugee_m refugee_f gogugwon goguryeo_soldier aji mongnageunja geochil haeru sao gukji".split()
 SEATED = ["geunchogo_seated", "gogugwon_seated"]
 FACES = ("geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child gogugwon goguryeo_soldier myeongrimu jinjeong refugee_m refugee_f "
          "aji mongnageunja geochil haeru sao gukji goguryeo_cavalry goguryeo_horse_archer goguryeo_foot goguryeo_tiger goguryeo_flag").split()
@@ -525,3 +525,38 @@ def test_camp_walls_carry_nation_trim(side):
     baekje, goguryeo = colours(f"tent_inside_wall_{side}"), colours(f"tent_inside_wall_red_{side}")
     assert MIX["y"] in baekje and not {MIX["r"], MIX["R"]} & baekje
     assert {MIX["r"], MIX["R"]} <= goguryeo and MIX["y"] not in goguryeo
+
+
+NEW_UNITS = {"mahan_archer": "gG", "gaya_foot": "nN"}
+
+
+def test_new_units_wear_their_nation_with_baekje_flag_and_belt():
+    """마한·가야 부대는 제 나라 옷 색이고, 등의 깃발과 허리띠가 백제 노랑이다"""
+    sheet = load("units.png")
+    for name, own in NEW_UNITS.items():
+        for col in range(4):
+            cut = cell(sheet, ROWS.index(name), col)
+            px = [p for p in cut.get_flattened_data() if p[3]]
+            assert sum(p in [MIX[c] + (255,) for c in own] for p in px) > 60, (name, col)
+            assert MIX["r"] + (255,) not in px, (name, col)
+            # 깃발: 위쪽 12줄의 등 쪽에 노랑 덩어리(왼쪽 방향은 오른쪽 끝)
+            flag = cut.crop((0, 0, 14, 12) if col < 2 else (18, 0, 32, 12))
+            assert sum(p == MIX["y"] + (255,) for p in flag.get_flattened_data()) >= 15, (name, col)
+
+
+def test_old_units_are_unchanged():
+    """앞의 부대 11줄은 b5affd0의 units.png, units_dim.png와 픽셀이 같다"""
+    import hashlib
+    for name, want in (("units", "7e20bf9aa0b9175434792aee64faa3c1883066c9167abe8f1eb07307af6d9c80"),
+                       ("units_dim", "c60d4435afd49b13cfb57f2857111a74bae3e1dbe9622e62ac3404339aa5fa87")):
+        old = load(f"{name}.png").crop((0, 0, 128, 32 * 11))
+        assert hashlib.sha256(old.tobytes()).hexdigest() == want, name
+
+
+def test_old_people_are_unchanged():
+    """앞의 조형 21명은 b5affd0의 people.png와 픽셀이 같다(이름으로 찾는다)"""
+    import hashlib
+    index, sheet = story_json("people"), load("story/people.png")
+    old = [n for n in PEOPLE[:19] + SEATED]
+    data = b"".join(sheet.crop((0, index[n] * 32, 192, index[n] * 32 + 32)).tobytes() for n in old)
+    assert hashlib.sha256(data).hexdigest() == "e93c2dc8d1596c9471ba3865e16dd007c0f82b49400d359b9a183095369e0bc0"
