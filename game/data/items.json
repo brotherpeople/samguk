@@ -9,9 +9,9 @@
     "yongbineul": {"name": "용의비늘", "effect": "방어 +8%", "def": 0.08}
   },
   "consumables": {
-    "yakcho": {"name": "약초", "effect": "병력+300", "price": 50},
-    "tangyak": {"name": "탕약", "effect": "병력+800", "price": 150},
-    "takju": {"name": "탁주", "effect": "사기+20", "price": 80}
+    "yakcho": {"name": "약초", "effect": "병력+300", "price": 50, "troops": 300},
+    "tangyak": {"name": "탕약", "effect": "병력+800", "price": 150, "troops": 800},
+    "takju": {"name": "탁주", "effect": "사기+20", "price": 80, "morale": 20}
   },
   "start": {
     "gold": 500,

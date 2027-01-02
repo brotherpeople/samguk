@@ -1,9 +1,9 @@
 extends "res://tests/t.gd"
 
 func test_menu_options_by_class():
-	eq(Hud.menu_options("scholar", false), ["격려", "대기", "취소"])
-	eq(Hud.menu_options("foot", true), ["공격", "대기", "취소"])
-	eq(Hud.menu_options("foot", false), ["대기", "취소"])
+	eq(Hud.menu_options("scholar", false), ["격려", "대기", "도구", "취소"])
+	eq(Hud.menu_options("foot", true), ["공격", "대기", "도구", "취소"])
+	eq(Hud.menu_options("foot", false), ["대기", "도구", "취소"])
 
 func test_terrain_box_values():
 	var rules := RulesData.load_default()

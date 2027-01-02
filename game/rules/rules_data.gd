@@ -10,6 +10,7 @@ var misc: Dictionary
 var ai: Dictionary
 var growth: Dictionary
 var equipment: Dictionary  # from items.json
+var consumables: Dictionary  # from items.json
 var officers: Dictionary  # officers.json
 var start_levels: Dictionary  # from items.json: officer id -> level
 
@@ -30,6 +31,7 @@ static func load_default() -> RulesData:
 		rules.set(key, data[key])
 	var items: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items.json"))
 	rules.equipment = items.equipment
+	rules.consumables = items.consumables
 	rules.start_levels = items.start.levels
 	rules.officers = JSON.parse_string(FileAccess.get_file_as_string("res://data/officers.json"))
 	return rules

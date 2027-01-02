@@ -124,6 +124,11 @@ static func notice_lines(event: Dictionary) -> Array[String]:
 		"event":
 			if event.changed:
 				lines.append("승리 조건이 바뀌었습니다")
+		"item":
+			if event.stat == "troops":
+				lines.append("%s의 병력이 늘었습니다" % event.target.name)
+			else:
+				lines.append("%s의 사기가 올랐습니다" % event.target.name)
 		"buff":
 			for u: Unit in event.targets:
 				lines.append(u.name + "의 사기가 올라갑니다")
@@ -387,6 +392,22 @@ func _play(events: Array) -> void:
 				_morale[event.unit] += event.morale
 				_hud.queue_redraw()
 				await notice(lines[0], MESSAGE_FRAMES, event.unit)
+			"item":  # the line stays up while the bar rises and the number shows
+				var target: Unit = event.target
+				_follow(target.cell)
+				_hud.show_unit(target)
+				_hud.show_message(lines[0], _avoid(target))
+				await wait(STEP_PAUSE)
+				var number: Number = null
+				if event.stat == "troops":
+					await _step(_troops, target, event.troops, target.max_troops)
+					number = _number(target, "+%d" % event.amount)
+					await _rise(number)
+				else:
+					await _step(_morale, target, _morale[target] + event.morale, _battle.rules.morale.max)
+				await _notice.wait(MESSAGE_FRAMES)
+				if number != null:
+					number.queue_free()
 			"buff":
 				# One at a time: a sprite still blinking when play() ends would be left hidden.
 				for k in event.targets.size():

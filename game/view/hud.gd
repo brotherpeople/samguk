@@ -103,7 +103,7 @@ var _confirm_mouse := Vector2(-1, -1)  # for the button under the mouse
 var _face_columns: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/faces.json"))
 
 static func menu_options(cls: String, can_attack: bool) -> Array[String]:
-	var options: Array[String] = ["대기", "취소"]
+	var options: Array[String] = ["대기", "도구", "취소"]
 	if cls == "scholar":
 		options.push_front("격려")
 	elif can_attack:

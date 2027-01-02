@@ -4,13 +4,14 @@ extends Node2D
 
 signal conditions_closed
 
-enum State {IDLE, SELECTED, MOVED, TARGET, ANIM, HIT_AND_RUN, ENEMY_PHASE, RESULT, NOTICE, MENU, TALK, SORTIE}
+enum State {IDLE, SELECTED, MOVED, TARGET, ANIM, HIT_AND_RUN, ENEMY_PHASE, RESULT, NOTICE, MENU, TALK, SORTIE, ITEM_TARGET}
 
 const MAP := "chiyang"  # the only map so far
 
 const NOT_MOVABLE := "이동 가능한 유닛이 아닙니다"
 const NOTICE_FRAMES := 180
 const VICTORY_LINE := "승리하였습니다!"
+const NO_ITEMS := "도구가 없습니다!"
 
 var battle: BattleState
 var state := State.IDLE:
@@ -27,6 +28,8 @@ var hud := Hud.new()
 var fx := Fx.new()
 var notice := Notice.new()
 var func_menu := FuncMenu.new()
+var items_menu := ListMenu.new()  # what the selected unit carries
+var _item := ""  # the one being used
 var sortie: SortieView  # the first step of a new battle; null if there was none
 var dialog := DialogBox.new()
 var _before_talk := State.IDLE  # the state and cursor a talk gives back
@@ -57,7 +60,7 @@ func _ready() -> void:
 # takes them with it.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
-		for node in [map_view, cursor, hud, fx, notice, func_menu, dialog]:
+		for node in [map_view, cursor, hud, fx, notice, func_menu, items_menu, dialog]:
 			if is_instance_valid(node) and node.get_parent() == null:
 				node.free()
 
@@ -107,6 +110,7 @@ func _start() -> void:
 	add_child(fx)
 	add_child(notice)
 	add_child(func_menu)
+	add_child(items_menu)
 	dialog.window = Rect2(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
 	add_child(dialog)  # last: it hears the mouse before the notice and the menu
 	dialog.advanced.connect(fx.sound.bind("accept"))
@@ -115,6 +119,7 @@ func _start() -> void:
 	func_menu.fx = fx
 	fx.setup(battle, map_view, cursor, hud, sprites, notice, dialog)
 	hud.menu_accepted.connect(fx.sound.bind("accept"))
+	items_menu.chosen.connect(_on_item_chosen)
 	cursor.accepted.connect(_on_accept)
 	cursor.cancelled.connect(_on_cancel)
 	cursor.moved.connect(func(_cell: Vector2i): _refresh_hud())
@@ -140,8 +145,10 @@ func _load_battle(battle_json: String) -> bool:
 	Game.battle_dict = {}
 	if restore:
 		battle = BattleState.from_dict(saved.state, map_txt, rules, battle_json)
+		battle.bag = Game.state.bag
 		return true
 	battle = BattleState.load_battle(map_txt, battle_json, rules, randi(), Game.state.officer_records(), _roster)
+	battle.bag = Game.state.bag
 	return false
 
 func _restorable() -> bool:
@@ -386,6 +393,17 @@ func _on_accept(cell: Vector2i) -> void:
 				cursor.jump(selected.cell)
 			else:
 				_after_action()
+		State.ITEM_TARGET:
+			var target := battle.unit_at(cell)
+			fx.sound("accept")
+			cursor.targets = []
+			map_view.clear_range()
+			_begin_animation()
+			battle.use_item(selected, target, _item)
+			await _play_new()
+			cursor.active = true
+			cursor.jump(selected.cell)
+			_after_action()
 		State.HIT_AND_RUN:
 			if battle.move_range(selected).has(cell):
 				fx.sound("accept")
@@ -403,6 +421,11 @@ func _on_cancel() -> void:
 			map_view.clear_range()
 			cursor.jump(selected.cell)
 			_open_menu()
+		State.ITEM_TARGET:
+			cursor.targets = []
+			map_view.clear_range()
+			cursor.jump(selected.cell)
+			_choose_item()
 		State.HIT_AND_RUN:
 			battle.finish(selected)
 			_after_action()
@@ -518,6 +541,8 @@ func _open_menu() -> void:
 			await _play_new()
 			cursor.active = true
 			_after_action()
+		"도구":
+			_choose_item()
 		"대기":
 			battle.finish(selected)
 			_after_action()
@@ -528,6 +553,50 @@ func _open_menu() -> void:
 				_show_moves()
 			else:
 				_open_menu()
+
+# The list of what the selected unit carries, beside it; with nothing, a notice and the menu again.
+func _choose_item() -> void:
+	state = State.MOVED
+	cursor.active = false
+	_refresh_hud()
+	var carried: Array = Game.state.bag.get(selected.officer, [])
+	if carried.is_empty():
+		state = State.NOTICE
+		fx.sound("blocked")
+		await fx.notice(NO_ITEMS, Fx.MESSAGE_FRAMES, selected)
+		_open_menu()
+		return
+	var names: Array[String] = []
+	for id: String in carried:
+		names.append(Game.items.consumables[id].name)
+	var title := "%s의 도구" % selected.name
+	items_menu.open(names, Vector2i.ZERO, [] as Array[int], title)  # to learn its size
+	var at := Hud.menu_position(map_view.cell_to_screen(selected.cell), Vector2i(items_menu.box().size))
+	items_menu.open(names, at, [] as Array[int], title)
+
+# Then who gets it: the unit itself or an ally right beside, picked as an attack's target is.
+func _on_item_chosen(index: int) -> void:
+	if index < 0:
+		_open_menu()
+		return
+	fx.sound("accept")
+	_item = Game.state.bag[selected.officer][index]
+	var cells := {}
+	var targets: Array[Vector2i] = []
+	for d: Vector2i in [Vector2i.ZERO] + BattleMap.DIRS:
+		var c := selected.cell + d
+		if not Rect2i(Vector2i.ZERO, battle.map.size).has_point(c):
+			continue
+		cells[c] = true
+		var u := battle.unit_at(c)
+		if u != null and u.side == selected.side:
+			targets.append(c)
+	state = State.ITEM_TARGET
+	cursor.active = true
+	cursor.targets = targets
+	map_view.show_range(cells)
+	hud.tab = 0  # the bars that will rise are on the unit tab
+	cursor.jump(selected.cell)
 
 func _after_action() -> void:
 	map_view.clear_range()

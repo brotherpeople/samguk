@@ -18,6 +18,7 @@ var defeat_text := ""
 var fired: Array[String] = []  # ids of the events that have happened
 var events: Array = []
 var ended_turn := 0  # the last turn whose enemy phase is over
+var bag := {}  # GameState.bag itself, so that what is used is gone for good; not saved here
 
 const LEADER := "geunchogo"  # the officer whose side it is
 
@@ -288,6 +289,25 @@ func scholar_buff(u: Unit) -> void:
 	if not targets.is_empty():  # nobody to encourage, nothing learned
 		_gain_exp(u, rules.growth.exp_buff)
 	finish(u)
+
+# One of the things user carries, on itself or an ally right beside. {troops, morale}: what it really
+# gave; {} if it cannot be used so, and nothing changes. The user has then acted.
+func use_item(user: Unit, target: Unit, item: String) -> Dictionary:
+	var carried: Array = bag.get(user.officer, [])
+	if user.acted or hit_and_run_pending(user) or item not in carried \
+			or not (target == user or target in _adjacent_allies(user)):
+		return {}
+	var data: Dictionary = rules.consumables[item]
+	var troops := mini(int(data.get("troops", 0)), target.max_troops - target.troops)
+	var morale := mini(int(data.get("morale", 0)), rules.morale.max - target.morale)
+	target.troops += troops
+	_shift_morale(target, morale)
+	carried.erase(item)  # the first of its kind
+	log.append({"type": "item", "unit": user, "target": target, "item": item,
+			"stat": "troops" if data.has("troops") else "morale",
+			"amount": troops, "troops": target.troops, "morale": morale})
+	finish(user)
+	return {"troops": troops, "morale": morale}
 
 func finish(u: Unit) -> void:
 	u.acted = true
