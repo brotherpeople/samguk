@@ -184,9 +184,10 @@ static func menu_position(unit_screen: Vector2i, size: Vector2i, left_first := t
 		x = left
 	return Vector2i(x, clampi(unit_screen.y, map.position.y, map.end.y - size.y))
 
-static func message_box(line: String) -> Rect2:
+# `waits`: wider, so that the end mark stands 8px clear of the words.
+static func message_box(line: String, waits := false) -> Rect2:
 	var width := FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	var wider := maxf(0, ceilf((width + 32 - MESSAGE_BOX.size.x) / 2))
+	var wider := maxf(0, ceilf((width + (48 if waits else 32) - MESSAGE_BOX.size.x) / 2))
 	return MESSAGE_BOX.grow_individual(wider, 0, wider, 0)
 
 # Where a message window of `size` goes: the middle of the map, or, to keep the cell rect `avoid`
@@ -424,7 +425,7 @@ func _draw_confirm() -> void:
 	_draw_centred(CONFIRM_LINE, CONFIRM_BOX, 192, W)
 	for button: Array in [[CONFIRM_YES, "예"], [CONFIRM_NO, "아니오"]]:
 		var rect: Rect2 = button[0]
-		_box(rect, B)
+		draw_box(self, rect, B)
 		_draw_centred(button[1], rect, rect.position.y + 2, Y if rect.has_point(_confirm_mouse) else W)
 
 func _draw_centred(line: String, rect: Rect2, y: float, color: Color) -> void:
@@ -434,7 +435,7 @@ func _draw_centred(line: String, rect: Rect2, y: float, color: Color) -> void:
 func _draw_message() -> void:
 	if _message == "":
 		return
-	var box := message_rect(message_box(_message).size, _message_avoid)
+	var box := message_rect(message_box(_message, _message_waits).size, _message_avoid)
 	draw_style_box(box_style(box.size), box)
 	var width := FONT.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 	text(self, Vector2(floorf(box.get_center().x - width / 2), box.position.y + 12), _message, _message_color)
@@ -478,15 +479,22 @@ func _draw_background() -> void:
 
 # One pixel border drawn inside the rect.
 func _outline(rect: Rect2, color: Color) -> void:
-	draw_rect(Rect2(rect.position, Vector2(rect.size.x, 1)), color)
-	draw_rect(Rect2(rect.position.x, rect.end.y - 1, rect.size.x, 1), color)
-	draw_rect(Rect2(rect.position, Vector2(1, rect.size.y)), color)
-	draw_rect(Rect2(rect.end.x - 1, rect.position.y, 1, rect.size.y), color)
+	_outline_on(self, rect, color)
+
+static func _outline_on(item: CanvasItem, rect: Rect2, color: Color) -> void:
+	item.draw_rect(Rect2(rect.position, Vector2(rect.size.x, 1)), color)
+	item.draw_rect(Rect2(rect.position.x, rect.end.y - 1, rect.size.x, 1), color)
+	item.draw_rect(Rect2(rect.position, Vector2(1, rect.size.y)), color)
+	item.draw_rect(Rect2(rect.end.x - 1, rect.position.y, 1, rect.size.y), color)
 
 func _box(rect: Rect2, fill: Color) -> void:
-	draw_rect(rect, fill)
-	_outline(rect, BROWN)
-	_outline(rect.grow(-1), Y)
+	draw_box(self, rect, fill)
+
+# The old border, which the 예 and 아니오 buttons keep.
+static func draw_box(item: CanvasItem, rect: Rect2, fill: Color) -> void:
+	item.draw_rect(rect, fill)
+	_outline_on(item, rect, BROWN)
+	_outline_on(item, rect.grow(-1), Y)
 
 # max_turns 0: the battle has no turn limit.
 static func turn_text(turn: int, max_turns: int) -> String:

@@ -93,6 +93,8 @@ func dev_busy() -> bool:
 
 func dev_lock(on: bool) -> void:
 	_menu_open = on
+	if on:
+		_frame.unlight()
 
 func dev_refresh() -> void:
 	_frame.show_info(HERO, Game.officer_name(HERO), Game.state.gold, Game.state.levels.get(HERO, 1),

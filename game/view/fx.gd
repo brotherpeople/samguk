@@ -20,7 +20,7 @@ const BAR_STEPS := 8
 const BAR_FRAMES := 2
 const PLAYERS := 4
 const DEFEAT_LINE := "이로써 근초고왕의 여정은 막이 내렸다"
-const DEFEAT_BOX := Rect2(160, 176, 320, 48)
+const DEFEAT_BOX := Rect2(152, 176, 336, 48)  # its end mark stands 8px clear of the words
 const SHADER := preload("res://view/palette_fade.gdshader")
 const SOUNDS := {
 	"cursor": preload("res://assets/sfx/cursor.wav"),

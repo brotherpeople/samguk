@@ -82,7 +82,7 @@ func _give(state: GameState, from: String, index: int) -> bool:
 	return false
 
 func _carrier(state: GameState, id: String) -> String:
-	return "%s %d/%d" % [Game.officer_name(id), state.bag[id].size(), GameState.BAG_SIZE]
+	return "%s %d/%d" % [Game.officer_name(id, id), state.bag[id].size(), GameState.BAG_SIZE]
 
 # 을 after a final consonant, else 를.
 static func _object_particle(word: String) -> String:
@@ -138,7 +138,7 @@ func _draw() -> void:
 		_centred(question, ASK_BOX, ASK_BOX.position.y + 16, Hud.W)
 		for button: Array in [[YES, "예"], [NO, "아니오"]]:
 			var rect: Rect2 = button[0]
-			draw_style_box(Hud.box_style(rect.size), rect)
+			Hud.draw_box(self, rect, Hud.B)
 			_centred(button[1], rect, rect.position.y + 6, Hud.Y if rect.has_point(_mouse) else Hud.W)
 
 func _centred(line: String, area: Rect2, y: float, color: Color) -> void:

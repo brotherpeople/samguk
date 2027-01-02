@@ -66,6 +66,13 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_MOUSE_EXIT:
 		_light("")
 
+# For a window that comes up over the panel and takes the mouse.
+func unlight() -> void:
+	_light("")
+
+static func level_text(level: int) -> String:
+	return "레벨 %d" % level if level >= 1 else ""
+
 func _light(which: String) -> void:
 	if which != _hover:
 		_hover = which
@@ -80,6 +87,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var which := button_at(event.position)
 	if which != "":
 		get_viewport().set_input_as_handled()
+		unlight()
 		button_pressed.emit(which)
 
 func _draw() -> void:
@@ -104,7 +112,7 @@ func _draw() -> void:
 				Rect2(Vector2(_faces[_info.face] * FACE_SIZE.x, 0), FACE_SIZE))
 	_centred(BOXES[0], 104, _info.name, Hud.Y)
 	_centred(BOXES[1], 154, "%d G" % _info.gold, Hud.W)
-	_centred(BOXES[1], 182, "레벨 %d" % _info.level, Hud.W)
+	_centred(BOXES[1], 182, level_text(_info.level), Hud.W)
 	_centred(BOXES[1], 210, "영토 " + _info.place, Hud.W)
 	if cells.has("chapter"):
 		_centred(cells.chapter, 372, _info.chapter, Hud.Y)

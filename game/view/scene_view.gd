@@ -215,7 +215,7 @@ func _play() -> void:
 func _show_info() -> void:
 	_frame.show_info(player.data.get("face", player.id) if player != null else "",
 			Game.officer_name(player.id) if player != null else "",
-			Game.state.gold, Game.state.levels.get("geunchogo", 1), Game.state.place,
+			Game.state.gold, Game.state.levels.get(player.id, 1) if player != null else -1, Game.state.place,
 			Game.state.chapter, _data.get("building", ""))
 
 # Carries out the commands in turn; "free" or the end of the list hands the scene to the player.
@@ -269,6 +269,7 @@ func dev_lock(on: bool) -> void:
 	_menu_open = on
 	if on:
 		_stop_all()
+		_frame.unlight()
 
 func dev_refresh() -> void:
 	_show_info()
