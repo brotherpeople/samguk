@@ -26,7 +26,7 @@
     "mongnageunja": {"retreat_line": "아따, 안 되겄소. 한 발 빼야 쓰겄구먼.", "thought": "방패만 딱 붙이고 서믄 끄떡없당께."},
     "geochil": {"retreat_line": "더 싸우면 밑지겠소. 물러나되 약속은 잊지 않겠소.", "thought": "받은 만큼은 하겠소. 약속이니까."},
     "haeru": {"retreat_line": "…송구합니다, 대왕.", "thought": "대왕 곁을 지킨다."},
-    "sao": {"retreat_line": "갯벌에서도 물때를 보고 물러납니다. 다시 오겠습니다.", "thought": "마을을 지키던 활입니다."},
+    "sao": {"retreat_line": "갯벌에서 물때를 보듯, 지금은 물러납니다. 다시 오겠습니다.", "thought": "마을을 지키던 활입니다."},
     "gukji": {"retreat_line": "스승님, 더는 버티지 못하겠습니다. 물러나겠습니다.", "thought": "스승님께 배운 대로 군사들을 북돋겠습니다."}
   },
   "units": [
