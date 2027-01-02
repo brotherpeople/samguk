@@ -17,6 +17,7 @@ var march := {}  # {map, win, from, to} for the city map to play before that bat
 var maps_dir := "res://data/maps/"  # tests point it elsewhere
 var no_scene_change := false  # tests: only record where the game would go
 var last_change := ""
+var apply_window: Callable = _set_window  # tests swap it: they leave the window alone
 
 func _init() -> void:
 	items = JSON.parse_string(FileAccess.get_file_as_string("res://data/items.json"))
@@ -24,6 +25,11 @@ func _init() -> void:
 	settings = Settings.load_from(settings_path)
 	store = SaveStore.new("user://")
 	new_game_state_only()
+
+# A window is how the project opens, so only full screen has anything to apply.
+func _ready() -> void:
+	if settings.fullscreen:
+		apply_window.call(true)
 
 func new_game() -> void:
 	new_game_state_only()
@@ -128,6 +134,15 @@ func set_speed(i: int) -> bool:
 func toggle_sfx() -> bool:
 	settings.sfx = not settings.sfx
 	return settings.save(settings_path)
+
+func toggle_fullscreen() -> bool:
+	settings.fullscreen = not settings.fullscreen
+	apply_window.call(settings.fullscreen)
+	return settings.save(settings_path)
+
+func _set_window(full: bool) -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if full
+			else DisplayServer.WINDOW_MODE_WINDOWED)
 
 func _change(path: String) -> void:
 	last_change = path

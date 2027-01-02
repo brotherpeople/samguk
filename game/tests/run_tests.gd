@@ -26,6 +26,7 @@ func _isolate_game() -> void:
 	game.store = SaveStore.new(TEST_DIR)
 	game.settings_path = TEST_DIR + "settings.json"
 	game.settings = Settings.new()
+	game.apply_window = func(_full: bool): pass  # the runner's window stays as it is
 	game.new_game_state_only()
 	game.maps_dir = "res://data/maps/"
 	game.no_scene_change = true  # the runner stays put; last_change records

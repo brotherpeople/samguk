@@ -121,6 +121,61 @@ func test_save_then_read_slot():
 	g.new_game_state_only()
 	eq(g.battle_dict, {}, "a new game drops the loaded battle")
 
+func test_fullscreen_is_kept():
+	var path := "user://test_tmp/settings.json"
+	var st := Settings.new(); st.fullscreen = true; st.save(path)
+	ok(Settings.load_from(path).fullscreen)
+	var f := FileAccess.open(path, FileAccess.WRITE); f.store_string('{"speed": 2, "sfx": false}'); f.close()
+	var old := Settings.load_from(path)
+	ok(not old.fullscreen, "a file from before the option")
+	eq(old.speed, 2); ok(not old.sfx)
+
+func test_toggle_fullscreen_saves_and_applies():
+	var g := _game()
+	var applied := []
+	g.apply_window = func(full: bool): applied.append(full)
+	ok(g.toggle_fullscreen())
+	ok(g.settings.fullscreen)
+	ok(Settings.load_from(g.settings_path).fullscreen)
+	ok(g.toggle_fullscreen())
+	ok(not Settings.load_from(g.settings_path).fullscreen)
+	eq(applied, [true, false])
+
+func test_saved_fullscreen_is_applied_at_start():
+	var g := _game()
+	var applied := []
+	g.apply_window = func(full: bool): applied.append(full)
+	g._ready()
+	eq(applied, [], "a window stays as the project opens it")
+	g.settings.fullscreen = true
+	g._ready()
+	eq(applied, [true])
+
+func test_the_screen_line_reads_as_what_it_will_do():
+	var g := _game()
+	var applied := []
+	g.apply_window = func(full: bool): applied.append(full)
+	for in_battle in [false, true]:
+		var menu := FuncMenu.new()
+		var list: ListMenu = menu.list
+		var run := func(): await menu.open(in_battle)
+		run.call()
+		ok("전체 화면" in list.lines and not "창 모드" in list.lines)
+		list.right_click()
+		menu.free()
+	var menu := FuncMenu.new()
+	var list: ListMenu = menu.list
+	var run := func(): await menu.open_system()
+	run.call()
+	eq(list.lines, ["속도", "효과음 끄기", "전체 화면", "제목으로"] as Array[String])
+	list.click_line(2)
+	eq(list.lines, ["속도", "효과음 끄기", "창 모드", "제목으로"] as Array[String], "the menu stays up")
+	list.click_line(2)
+	eq(list.lines[2], "전체 화면")
+	eq(applied, [true, false])
+	list.right_click()
+	menu.free()
+
 func test_func_menu_choices():
 	var g := _game()
 	g.store = SaveStore.new(DIR)
@@ -129,12 +184,12 @@ func test_func_menu_choices():
 	var got := []
 	var run := func(in_battle: bool): got.append(await menu.open(in_battle))
 	run.call(true)
-	eq(list.lines.size(), 7)
+	eq(list.lines.size(), 8)
 	list.click_line(0)
 	run.call(true)
 	list.click_line(1)
 	run.call(false)
-	eq(list.lines.size(), 5, "no end turn or conditions in a story scene")
+	eq(list.lines.size(), 6, "no end turn or conditions in a story scene")
 	list.right_click()
 	eq(got, ["end_turn", "conditions", ""])
 	menu.free()
@@ -152,13 +207,13 @@ func test_func_menu_save_and_empty_load():
 	menu.sound.connect(func(key): sounds.append(key))
 	var run := func(): got.append(await menu.open(false))
 	run.call()
-	list.click_line(3)  # load
+	list.click_line(4)  # load
 	list.click_line(0)  # empty: nothing happens but the sound
 	eq(sounds, ["blocked"])
 	eq(got, [])
 	eq(list.lines.size(), 3, "still on the slots")
 	list.right_click()
-	list.click_line(2)  # save
+	list.click_line(3)  # save
 	list.click_line(0)
 	eq(menu.ask.question, "", "an empty slot: nothing to ask")
 	eq(menu.ask.message, "저장했습니다")
@@ -278,7 +333,7 @@ func test_menu_quit_goes_dark_first():
 	var g := _game()
 	var v := _world()
 	v._on_button("시스템")
-	v._func.list.click_line(2)  # quit
+	v._func.list.click_line(3)  # quit
 	ok(v._func.ask.question != "", "asks first")
 	v._func.ask.answer(true)
 	eq(g.last_change, "")

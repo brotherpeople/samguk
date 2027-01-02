@@ -78,7 +78,7 @@ func test_each_button_opens_its_screen():
 		v._func.list.right_click()
 		ok(not v.busy())
 		v._frame.button_pressed.emit("시스템")
-		eq(v._func.list.lines, ["속도", "효과음 끄기", "제목으로"] as Array[String], path)
+		eq(v._func.list.lines, ["속도", "효과음 끄기", "전체 화면", "제목으로"] as Array[String], path)
 		v._func.list.right_click()
 		ok(not v.busy())
 		v._frame.button_pressed.emit("도구")

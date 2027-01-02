@@ -64,6 +64,7 @@ func _run() -> void:
 	var game := root.get_node("Game")
 	game.store = SaveStore.new(SAVE_DIR)
 	game.settings_path = SAVE_DIR + "settings.json"
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)  # CLICK_AT is for 1280×800
 	change_scene_to_file("res://view/title.tscn")
 	await _wait(60)
 	await _snap("title")
