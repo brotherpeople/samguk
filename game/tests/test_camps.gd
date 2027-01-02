@@ -4,6 +4,8 @@ extends "res://tests/t.gd"
 
 const LEADERS := {"chiyang_camp": "geunchogo", "goguryeo_camp": "gogugwon"}
 const OFFICERS := {"chiyang_camp": ["geungusu", "makgohae", "goheung"], "goguryeo_camp": ["myeongrimu"]}
+# The two rows of chiyang_camp, left and right of the table.
+const ROWS := [["geungusu", "goheung", "soldier_a"], ["makgohae", "soldier_b", "sagwan"]]
 # The say and narrate texts as they were before the move.
 const LINES := {
 	"chiyang_camp": [
@@ -108,6 +110,43 @@ func test_officers_line_both_sides_of_the_table():
 			eq(sides.get_or_add(left, x), x, "%s %s in line" % [scene, id])
 		if OFFICERS[scene].size() > 1:
 			eq(sides.size(), 2, scene + " both sides")
+
+func test_chiyang_officers_stand_in_two_even_rows():
+	var d := SceneView.read_scene("chiyang_camp")
+	var chair_x := int(_prop(d, "chair").cell[0])
+	var rows := ROWS.map(func(row): return row.map(
+			func(id): return Vector2i(int(_actor(d, id).cell[0]), int(_actor(d, id).cell[1]))))
+	for row: Array in rows:
+		eq(row.map(func(c): return c.x), [row[0].x, row[0].x, row[0].x], "one line")
+		eq([row[1].y - row[0].y, row[2].y - row[1].y], [2, 2], "even spacing")
+	eq(rows[0].map(func(c): return c.y), rows[1].map(func(c): return c.y), "the rows face each other")
+	eq(chair_x - rows[0][0].x, rows[1][0].x - chair_x, "as far from the king on both sides")
+	eq(int(_actor(d, "sagi").cell[0]), chair_x, "the visitor stands in the aisle")
+	# No officer stands in front of a banner's pole.
+	for prop: Dictionary in d.props.filter(func(p): return p.kind == "banner"):
+		var pole := Iso.to_px(Vector2i(int(prop.cell[0]), int(prop.cell[1])))
+		for c: Vector2i in rows[0] + rows[1]:
+			var at := Iso.to_px(c)
+			ok(at.y <= pole.y or at.y - 32 >= pole.y or absi(at.x - pole.x - 7) >= 16, "banner %s %s" % [pole, c])
+
+# Scene 7 is the room of scene 2 again: 「고구려 군막 안(장면 2와 같은 방)」.
+func test_goguryeo_front_is_the_goguryeo_camp():
+	var camp := SceneView.read_scene("goguryeo_camp")
+	var front := SceneView.read_scene("goguryeo_front")
+	for key in ["size", "floor", "floor_keys", "props"]:
+		eq(front[key], camp[key], key)
+	eq(_actor(front, "gogugwon"), _actor(camp, "gogugwon"), "the king on his chair")
+	Game.new_game_state_only()
+	var v := _view("goguryeo_front")
+	v.dialog.fast = true
+	await until(func():
+			v.dialog.next()
+			return v.last_goto != "", 900, "goguryeo_front")
+	eq(v.actor("goguryeo_soldier").cell, Vector2i(int(camp.actors[2].cell[0]), 11), "out by the way in")
+	v.queue_free()
+
+func test_the_goguryeo_camp_is_at_chiyang():
+	eq(SceneView.read_scene("goguryeo_camp").get("place"), "치양")
 
 func test_confirmed_lines_unchanged():
 	for scene: String in LINES:

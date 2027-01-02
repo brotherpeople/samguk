@@ -55,13 +55,13 @@
  "exits": [],
  "player": {"id": "geunchogo", "sprite": "geunchogo_seated", "cell": [5, 1], "facing": "dl"},
  "actors": [
-  {"id": "geungusu", "sprite": "geungusu", "face": "geungusu", "name": "근구수", "cell": [3, 2], "facing": "dr", "still": true},
-  {"id": "goheung", "sprite": "goheung", "face": "goheung", "name": "고흥", "cell": [3, 4], "facing": "dr", "still": true},
-  {"id": "makgohae", "sprite": "makgohae", "face": "makgohae", "name": "막고해", "cell": [6, 3], "facing": "ul", "still": true},
-  {"id": "soldier_a", "sprite": "soldier", "face": "man", "name": "병사", "cell": [7, 7], "facing": "ur", "still": true},
-  {"id": "soldier_b", "sprite": "soldier", "face": "man", "name": "병사", "cell": [2, 7], "facing": "ur", "still": true},
-  {"id": "sagi", "sprite": "sagi", "face": "sagi", "name": "사기", "cell": [4, 6], "facing": "ur", "still": true},
-  {"id": "sagwan", "sprite": "sagwan", "face": "sagwan", "name": "사관", "cell": [2, 9], "facing": "dr", "still": true}
+  {"id": "geungusu", "sprite": "geungusu", "face": "geungusu", "name": "근구수", "cell": [3, 4], "facing": "dr", "still": true},
+  {"id": "goheung", "sprite": "goheung", "face": "goheung", "name": "고흥", "cell": [3, 6], "facing": "dr", "still": true},
+  {"id": "makgohae", "sprite": "makgohae", "face": "makgohae", "name": "막고해", "cell": [7, 4], "facing": "ul", "still": true},
+  {"id": "soldier_a", "sprite": "soldier", "face": "man", "name": "병사", "cell": [3, 8], "facing": "ur", "still": true},
+  {"id": "soldier_b", "sprite": "soldier", "face": "man", "name": "병사", "cell": [7, 6], "facing": "ur", "still": true},
+  {"id": "sagi", "sprite": "sagi", "face": "sagi", "name": "사기", "cell": [5, 6], "facing": "ur", "still": true},
+  {"id": "sagwan", "sprite": "sagwan", "face": "sagwan", "name": "사관", "cell": [7, 8], "facing": "dr", "still": true}
  ],
  "script": [
   {"cmd": "picture", "image": "cut_3"},
@@ -83,7 +83,7 @@
   {"cmd": "say", "who": "geunchogo", "to": "sagi", "text": "믿고 말고는 내가 정한다. 할 말이 더 있느냐."},
   {"cmd": "say", "who": "sagi", "to": "geunchogo", "text": "다만 깃발이 꺾여도 싸움은 끝나지 않습니다. 적의 왕을 물리쳐야 끝납니다. 왕이 버티는 한 저들은 다시 모입니다."},
   {"cmd": "say", "who": "sagi", "to": "geunchogo", "text": "믿지 않으셔도 좋습니다. 저는 뒤에 물러나 있겠습니다."},
-  {"cmd": "walk", "who": "sagi", "to": [4, 9]},
+  {"cmd": "walk", "who": "sagi", "to": [5, 10]},
   {"cmd": "say", "who": "geungusu", "to": "geunchogo", "text": "대왕, 정말 저자의 말을 따르시렵니까. 고구려가 보낸 꾀일 수도 있습니다."},
   {"cmd": "say", "who": "geunchogo", "to": "geungusu", "text": "꾀라면 붉은 깃발 쪽에 덫이 있겠지. 참이라면 그 깃발이 저들의 기둥이다."},
   {"cmd": "say", "who": "geunchogo", "to": "geungusu", "text": "어느 쪽이든 붉은 깃발은 꺾어야 한다. 그러니 손해 볼 일은 없다."},
