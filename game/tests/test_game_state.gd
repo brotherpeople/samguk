@@ -103,8 +103,8 @@ func test_levels_round_trip():
 	var back := GameState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
 	eq(back.levels, s.levels)
 	eq(back.exp, s.exp)
-	eq(back.officer_records().geunchogo, {"level": 10, "exp": 42})
-	eq(back.officer_records().goheung, {"level": 5, "exp": 0})
+	eq(back.officer_records().geunchogo, {"level": 10, "exp": 42, "equip": "hwandu"})
+	eq(back.officer_records().goheung, {"level": 5, "exp": 0, "equip": "jukgan"})
 
 func test_old_save_gets_start_levels():
 	var d := GameState.new_game(items).to_dict()

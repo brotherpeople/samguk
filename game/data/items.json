@@ -1,12 +1,12 @@
 {
   "equipment": {
-    "hwandu": {"name": "환두대도", "effect": "공격 +5%"},
-    "gangcheol": {"name": "강철창", "effect": "공격 +5%"},
-    "cheolgap": {"name": "철갑", "effect": "방어 +5%"},
-    "jukgan": {"name": "죽간", "effect": "격려 범위 +1"},
-    "gajuksin": {"name": "가죽신", "effect": "이동 +1"},
-    "soetugu": {"name": "쇠투구", "effect": "방어 +5%"},
-    "yongbineul": {"name": "용의비늘", "effect": "방어 +8%"}
+    "hwandu": {"name": "환두대도", "effect": "공격 +5%", "atk": 0.05},
+    "gangcheol": {"name": "강철창", "effect": "공격 +5%", "atk": 0.05},
+    "cheolgap": {"name": "철갑", "effect": "방어 +5%", "def": 0.05},
+    "jukgan": {"name": "죽간", "effect": "격려 범위 +1", "buff_range": 1},
+    "gajuksin": {"name": "가죽신", "effect": "이동 +1", "move": 1},
+    "soetugu": {"name": "쇠투구", "effect": "방어 +5%", "def": 0.05},
+    "yongbineul": {"name": "용의비늘", "effect": "방어 +8%", "def": 0.08}
   },
   "consumables": {
     "yakcho": {"name": "약초", "effect": "병력+300", "price": 50},

@@ -22,6 +22,7 @@ var buff_turn := -1
 var hidden := false  # waiting in ambush
 var appear_turn := -1  # turn whose enemy phase reveals a hidden unit
 var officer := ""  # GameState's officer id; "" for the nameless and for enemies
+var equip := ""  # equipment id
 var exp := 0
 
 func alive() -> bool:

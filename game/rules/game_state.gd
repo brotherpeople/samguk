@@ -91,11 +91,11 @@ func _start_levels(items: Dictionary) -> void:
 		levels[officer] = int(items.start.levels[officer])
 		exp[officer] = 0
 
-# Officer id -> {level, exp}, for a new battle.
+# Officer id -> {level, exp, equip}, for a new battle.
 func officer_records() -> Dictionary:
 	var records := {}
 	for officer in levels:
-		records[officer] = {"level": levels[officer], "exp": exp.get(officer, 0)}
+		records[officer] = {"level": levels[officer], "exp": exp.get(officer, 0), "equip": equip.get(officer, "")}
 	return records
 
 # What BattleState.officer_records() has after a battle.

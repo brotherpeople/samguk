@@ -35,10 +35,10 @@ const _INT_FIELDS := ["side", "might", "lead", "level", "troops", "max_troops", 
 const _BOOL_FIELDS := ["acted", "is_leader", "is_flag", "hit_and_run", "hidden"]
 # Keys an older battle save lacks, by type: the battle's and each unit's. from_dict fills them in.
 const _OPTIONAL := {"win": TYPE_DICTIONARY, "lose": TYPE_DICTIONARY, "victory": TYPE_STRING,
-		"defeat": TYPE_STRING, "fired": TYPE_ARRAY, "officer": TYPE_STRING, "exp": TYPE_INT}
+		"defeat": TYPE_STRING, "fired": TYPE_ARRAY, "officer": TYPE_STRING, "equip": TYPE_STRING, "exp": TYPE_INT}
 
 static func load_battle(map_txt: String, battle_json: String, rules_data: RulesData, seed_value: int,
-		officers := {}) -> BattleState:  # officer id -> {level, exp}
+		officers := {}) -> BattleState:  # officer id -> {level, exp, equip}
 	var s := BattleState.new()
 	s.rules = rules_data
 	s.map = BattleMap.from_text(map_txt, rules_data)
@@ -68,6 +68,7 @@ static func load_battle(map_txt: String, battle_json: String, rules_data: RulesD
 			u.troops = u.max_troops
 			u.level = int(record.level)
 			u.exp = int(record.exp)
+			u.equip = record.get("equip", "")
 		s.units.append(u)
 	return s
 
@@ -87,6 +88,7 @@ func to_dict() -> Dictionary:
 		for key in _TEXT_FIELDS + _INT_FIELDS + _BOOL_FIELDS:
 			entry[key] = u.get(key)
 		entry.officer = u.officer
+		entry.equip = u.equip
 		entry.exp = u.exp
 		saved_units.append(entry)
 	# The seed and state are 64-bit, more than a JSON number holds.
@@ -172,6 +174,7 @@ static func from_dict(d: Dictionary, map_txt: String, rules_data: RulesData, bat
 		u.cell = Vector2i(int(entry.cell[0]), int(entry.cell[1]))
 		u.officer = entry.get("officer", officers.get(u.id, ""))
 		u.exp = int(entry.get("exp", 0))
+		u.equip = entry.get("equip", "")
 		s.units.append(u)
 	return s
 
@@ -254,7 +257,7 @@ func attack(att: Unit, def: Unit) -> Dictionary:
 	return out
 
 func scholar_buff(u: Unit) -> void:
-	var targets: Array[Unit] = _adjacent_allies(u)
+	var targets: Array[Unit] = _buff_targets(u)
 	var morale: Array[int] = []  # of each target, after the buff
 	for other in targets:
 		other.buff_turn = turn + 1
@@ -368,7 +371,7 @@ func _move_budget(u: Unit) -> int:
 	return _runner_budget if hit_and_run_pending(u) else _budget(u)
 
 func _budget(u: Unit) -> int:
-	var budget: int = rules.classes[u.cls].move
+	var budget: int = rules.classes[u.cls].move + int(rules.gear(u, "move"))
 	if u.morale <= rules.morale.waver_at:
 		budget -= rules.morale.waver_move
 	return budget
@@ -385,6 +388,16 @@ func _adjacent_allies(u: Unit) -> Array[Unit]:
 	for d in BattleMap.DIRS:
 		var other := unit_at(u.cell + d)
 		if other != null and other.side == u.side:
+			found.append(other)
+	return found
+
+# The allies beside u, and those farther off that its equipment reaches.
+func _buff_targets(u: Unit) -> Array[Unit]:
+	var found := _adjacent_allies(u)
+	var reach := 1 + int(rules.gear(u, "buff_range"))
+	for other in units:
+		var distance := absi(other.cell.x - u.cell.x) + absi(other.cell.y - u.cell.y)
+		if distance > 1 and distance <= reach and other.side == u.side and other.alive() and not other.hidden:
 			found.append(other)
 	return found
 

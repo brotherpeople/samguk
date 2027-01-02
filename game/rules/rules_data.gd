@@ -9,6 +9,7 @@ var nation: Dictionary
 var misc: Dictionary
 var ai: Dictionary
 var growth: Dictionary
+var equipment: Dictionary  # from items.json
 
 # Counts, costs and stats. Everything else stays float, so ratios never divide as integers.
 const INT_KEYS := ["move", "range_min", "range_max", "atk", "cost", "start", "max", "hit",
@@ -25,7 +26,12 @@ static func load_default() -> RulesData:
 	var rules := RulesData.new()
 	for key in data:
 		rules.set(key, data[key])
+	rules.equipment = JSON.parse_string(FileAccess.get_file_as_string("res://data/items.json")).equipment
 	return rules
+
+# What the unit's equipment adds of key, 0 without.
+func gear(u: Unit, key: String) -> float:
+	return equipment.get(u.equip, {}).get(key, 0.0)
 
 # JSON numbers parse as float.
 static func _to_ints(data: Dictionary, all_int := false) -> Dictionary:

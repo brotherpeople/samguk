@@ -21,6 +21,8 @@ func expected(att: Unit, def: Unit, units: Array, turn: int) -> int:
 	damage *= _rules.classes[att.cls].attack_terrain.get(_map.terrain_at(att.cell), 1.0)
 	damage *= _rules.terrain[_map.terrain_at(def.cell)].def
 	damage *= 1.0 - phalanx_cut(def, units)
+	damage *= 1.0 + _rules.gear(att, "atk")
+	damage *= 1.0 - _rules.gear(def, "def")
 	damage *= _rules.misc.damage_mult
 	return maxi(_rules.misc.min_damage, roundi(damage))
 
