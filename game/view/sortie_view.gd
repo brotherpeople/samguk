@@ -39,13 +39,14 @@ func _init() -> void:
 func _ready() -> void:
 	_fx.setup_screen()
 
-# A coroutine: over at 출진 시작, with those picked in the order of the officers.
-func open(info: Dictionary, state: GameState) -> Array[String]:
+# A coroutine: over at 출진 시작, with those picked in the order of the officers. `last` is the lineup
+# picked at first; empty is the recommended one.
+func open(info: Dictionary, state: GameState, last: Array[String] = []) -> Array[String]:
 	_state = state
 	_ids = state.officers.duplicate()
 	_forced = info.sortie.forced
 	_max = int(info.sortie.max)
-	picked.assign(info.sortie.recommended)
+	picked.assign(last if not last.is_empty() else info.sortie.recommended)
 	shown = _ids[0]
 	visible = true
 	queue_redraw()

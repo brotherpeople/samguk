@@ -119,13 +119,18 @@ func test_retry_after_defeat_is_the_sortie():
 	first.after_result()
 	eq(g.last_change, "res://view/battle.tscn")
 	first.free()
-	await _at_sortie("retry")
+	var second := await _battle_view()
+	eq(second.state, second.State.SORTIE, "retry")
+	eq(second.battle, null, "retry: no battle yet")
+	eq(Array(second.sortie.picked), Array(going), "the lineup last picked")
+	second.free()
+	var third := await _battle_view()
+	var recommended: Array = SaveStore.read_json("res://data/maps/chiyang.json").sortie.recommended
+	eq(Array(third.sortie.picked), recommended, "a new battle starts from the recommended")
+	third.free()
 
 func test_march_then_the_question():
 	var g := _game()
-	if not g.has_method("march_of"):
-		failures.append("no march")
-		return
 	g.maps_dir = "res://tests/data/"
 	g.state.city = "hanseong"
 	eq(g.march_of("chiyang"), {}, "the player walked to Chiyang")

@@ -290,3 +290,35 @@ func test_retry_after_loading_gives_back_too():
 	v.after_result()
 	eq(_game().state.bag.geunchogo, ["yakcho", "takju"] as Array[String])
 	v.queue_free()
+
+func test_old_mid_battle_save_without_a_start_bag_takes_the_saved_one():
+	var v := await _fought()
+	var d: Dictionary = v.battle.to_dict()
+	d.erase("start_bag")
+	_game().save(0, {"map": "chiyang", "win": "chiyang_after", "state": d})
+	v.free()
+	_game().new_game_state_only()
+	ok(_game().read_slot(0))
+	await Engine.get_main_loop().physics_frame
+	v = load("res://view/battle.tscn").instantiate()
+	v.no_scene_change = true
+	Engine.get_main_loop().root.add_child(v)
+	eq(v.battle.start_bag, _game().state.bag)
+	var king: Unit = v.battle.units[0]
+	king.troops -= 100
+	king.acted = false
+	v.battle.use_item(king, king, "takju")
+	v.battle.result = -1
+	v.after_result()
+	eq(_game().state.bag.geunchogo, ["takju"] as Array[String])
+	v.queue_free()
+
+func test_retry_ignores_a_start_bag_officer_that_is_not_there():
+	var v := await _fought()
+	v.battle.start_bag["nobody"] = ["yakcho"]
+	v.battle.result = -1
+	v.after_result()
+	eq(v.last_action, "restart")
+	eq(_game().state.bag.geunchogo, ["yakcho", "takju"] as Array[String])
+	ok(not _game().state.bag.has("nobody"))
+	v.queue_free()

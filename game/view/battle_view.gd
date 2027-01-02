@@ -76,7 +76,9 @@ func _pick_roster() -> void:
 	state = State.SORTIE
 	sortie = SortieView.new()
 	add_child(sortie)
-	begin(await sortie.open(_info, Game.state))
+	var last := Game.last_roster
+	Game.last_roster = []
+	begin(await sortie.open(_info, Game.state, last))
 
 # Builds the battle and its screen.
 func _start() -> void:
@@ -147,6 +149,8 @@ func _load_battle(battle_json: String) -> bool:
 	if restore:
 		battle = BattleState.from_dict(saved.state, map_txt, rules, battle_json)
 		battle.bag = Game.state.bag
+		if battle.start_bag.is_empty():  # a save from before it was kept
+			battle.start_bag = Game.state.bag.duplicate(true)
 		return true
 	battle = BattleState.load_battle(map_txt, battle_json, rules, randi(), Game.state.officer_records(), _roster)
 	battle.bag = Game.state.bag
@@ -256,7 +260,10 @@ func after_result() -> void:
 	else:
 		last_action = "restart"
 		for officer: String in battle.start_bag:  # what the lost attempt used comes back
-			Game.state.bag[officer].assign(battle.start_bag[officer])
+			if Game.state.bag.has(officer):
+				Game.state.bag[officer].assign(battle.start_bag[officer])
+		Game.last_roster.assign(battle.units.filter(
+				func(u): return u.side == 0 and Game.officers.has(u.id)).map(func(u): return u.id))
 		if not no_scene_change:
 			Game.goto_battle(MAP, win)
 

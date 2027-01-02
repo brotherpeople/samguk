@@ -13,6 +13,7 @@ var items: Dictionary
 var officers: Dictionary  # officers.json: id -> {name, face, cls, might, lead, int, troops}
 var battle_dict := {}  # a loaded battle for the battle screen to restore; {} if none
 var pending_win := ""  # the scene after the battle is won
+var last_roster: Array[String] = []  # the lineup of a lost battle, for its retry; not saved
 var march := {}  # {map, win, from, to} for the city map to play before that battle; {} if none
 var maps_dir := "res://data/maps/"  # tests point it elsewhere
 var no_scene_change := false  # tests: only record where the game would go
@@ -39,6 +40,7 @@ func new_game_state_only() -> void:
 	state = GameState.new_game(items)
 	battle_dict = {}
 	pending_win = ""
+	last_roster = []
 	march = {}
 
 # "" or `fallback` for a figure that is not an officer.
