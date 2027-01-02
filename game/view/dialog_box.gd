@@ -23,7 +23,7 @@ const LINE := 20
 const CHARS_PER_FRAME := 2
 const HOLD_FRAMES := 20  # a right button down longer than this is a hold, not a click
 const TAIL_INSET := 24  # the tail's middle stays this far from the window's sides
-const TAIL_LAP := 2  # rows of the tail over the border
+const TAIL_LAP := 8  # rows of the tail over the border: its neck, the whole depth of the frame
 
 var fast := false  # the right button is held: a page a frame
 var _held := -1  # frames the right button has been down; -1 while up

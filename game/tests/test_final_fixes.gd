@@ -187,3 +187,26 @@ func test_arrow_scales_with_the_window():
 	eq(image.get_pixel(47, 23), Color.WHITE, "nearest: a 3x3 block")
 	eq(image.get_pixel(44, 21).a, 0.0)
 	eq(source.get_size(), Vector2i(16, 16), "source kept")
+
+func test_terrain_popup_padding_keeps_it_on_screen():
+	eq(Hud.POPUP_PAD, 14)
+	var hud := Hud.new()
+	hud.setup(RulesData.load_default())
+	for c: Vector2i in [Vector2i.ZERO, MapView.VIEW - Vector2i.ONE, Vector2i(MapView.VIEW.x - 1, 0)]:
+		hud.show_terrain_popup(MapView.ORIGIN + c * MapView.CELL, "f", "cavalry")
+		ok(Rect2(0, 0, 640, 400).encloses(hud._popup_rect), str(hud._popup_rect))
+	hud.free()
+
+func test_equipment_effects_carry_a_sign():
+	var effects: Array = Game.items.equipment.values().map(func(e): return e.effect)
+	for e: String in effects:
+		ok(not e.contains("%") or e.contains("+"), e)
+
+# The tail's straight neck reaches through the whole frame, so that it joins the box's navy fill.
+func test_dialog_tail_covers_the_frame():
+	var r: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/story_ui.json")).tail_down
+	eq(DialogBox.TAIL_LAP, 8)
+	eq(int(r[3]), 16)
+	var sheet: Image = FrameUi.SHEET.get_image()
+	for y in DialogBox.TAIL_LAP:
+		eq(sheet.get_pixel(int(r[0]) + 2, int(r[1]) + y), Hud.N, "row %d" % y)
