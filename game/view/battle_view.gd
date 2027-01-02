@@ -4,7 +4,7 @@ extends Node2D
 
 signal conditions_closed
 
-enum State {IDLE, SELECTED, MOVED, TARGET, ANIM, HIT_AND_RUN, ENEMY_PHASE, RESULT, NOTICE, MENU, TALK}
+enum State {IDLE, SELECTED, MOVED, TARGET, ANIM, HIT_AND_RUN, ENEMY_PHASE, RESULT, NOTICE, MENU, TALK, SORTIE}
 
 const MAP := "chiyang"  # the only map so far
 
@@ -27,6 +27,7 @@ var hud := Hud.new()
 var fx := Fx.new()
 var notice := Notice.new()
 var func_menu := FuncMenu.new()
+var sortie: SortieView  # the first step of a new battle; null if there was none
 var dialog := DialogBox.new()
 var _before_talk := State.IDLE  # the state and cursor a talk gives back
 var _cursor_before_talk := true
@@ -36,7 +37,7 @@ var no_scene_change := false  # tests set it to stay on this screen
 var last_action := ""  # what the result screen's click did
 var _info := {}  # the battle's data file
 var _battle_json := ""
-var _roster: Array[String] = []  # who sorties; empty is the data's recommended officers
+var _roster: Array[String] = []  # who sorties; empty until picked
 var sprites := {}  # Unit -> UnitSprite
 var _played := 0  # log events already shown
 var _playing := false  # the panel and minimap wait for the effects
@@ -47,13 +48,23 @@ func _ready() -> void:
 	_info = JSON.parse_string(_battle_json)
 	battle_name = _info.name
 	win = Game.pending_win if Game.pending_win != "" else "goguryeo_retreat"
-	_start()
+	if _roster.is_empty() and not _restorable():
+		_pick_roster()
+	else:
+		_start()
 
 # The officers who go into the battle, from the sortie screen.
 func begin(roster: Array[String]) -> void:
 	_roster = roster.duplicate()
 	if is_node_ready() and battle == null:
 		_start()
+
+# A new battle begins with the officers picked on the sortie screen.
+func _pick_roster() -> void:
+	state = State.SORTIE
+	sortie = SortieView.new()
+	add_child(sortie)
+	begin(await sortie.open(_info, Game.state))
 
 # Builds the battle and its screen.
 func _start() -> void:
@@ -117,13 +128,18 @@ func _load_battle(battle_json: String) -> bool:
 	var map_txt := FileAccess.get_file_as_string("res://data/maps/%s.txt" % MAP)
 	var rules := RulesData.load_default()
 	var saved: Dictionary = Game.battle_dict
+	var restore := _restorable()
 	Game.battle_dict = {}
-	if not saved.is_empty() and BattleState.valid_dict(saved.state) \
-			and BattleState.known_units(saved.state, battle_json):
+	if restore:
 		battle = BattleState.from_dict(saved.state, map_txt, rules, battle_json)
 		return true
 	battle = BattleState.load_battle(map_txt, battle_json, rules, randi(), Game.state.officer_records(), _roster)
 	return false
+
+func _restorable() -> bool:
+	var saved: Dictionary = Game.battle_dict
+	return not saved.is_empty() and BattleState.valid_dict(saved.state) \
+			and BattleState.known_units(saved.state, _battle_json)
 
 # From black to the map; input stays locked until it is light.
 func _fade_in(conditions_first: bool) -> void:
@@ -141,6 +157,8 @@ func _fade_in(conditions_first: bool) -> void:
 	_refresh_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if battle == null:  # still picking who goes
+		return
 	if state == State.TALK and event.is_action_pressed("ui_accept"):  # the box takes the mouse itself
 		get_viewport().set_input_as_handled()
 		dialog.next()

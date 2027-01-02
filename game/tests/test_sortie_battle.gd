@@ -112,11 +112,6 @@ func test_the_screen_takes_the_roster_it_is_given():
 	ok(v.hud.thoughts.has("sao") and v.fx.retreat_lines.has("sao"))
 	v.queue_free()
 
-func test_the_screen_without_a_roster_sends_the_recommended_one():
-	var v := await _view([])
-	eq(v.battle.units.filter(func(u): return u.side == 0).size(), 8)
-	v.queue_free()
-
 # 고흥이 빠지면 고흥의 시작 대사가 나오지 않고, 남은 대사의 순서는 그대로다
 func test_talk_of_an_absent_officer_is_skipped():
 	var v := await _view(["geunchogo", "geungusu", "makgohae"])

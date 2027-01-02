@@ -184,6 +184,9 @@ func test_screens_play_the_menu_sounds():
 	for path in ["scene", "world", "battle"]:
 		var v: Node = load("res://view/%s.tscn" % path).instantiate()
 		v.set("no_scene_change", true)
+		if path == "battle":  # a new battle waits on the sortie screen unless told who goes
+			var going: Array[String] = ["geunchogo"]
+			v.begin(going)
 		Engine.get_main_loop().root.add_child(v)
 		var menu: FuncMenu = v.get("func_menu" if path == "battle" else "_func")
 		var fx: Fx = v.get("fx" if path == "battle" else "_fx")

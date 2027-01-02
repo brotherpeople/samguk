@@ -9,8 +9,15 @@ func _view() -> Node:
 	await Engine.get_main_loop().physics_frame  # until then nodes added to the root do not get ready
 	var v = load("res://view/battle.tscn").instantiate()
 	v.no_scene_change = true
+	v.begin(_recommended())
 	Engine.get_main_loop().root.add_child(v)
 	return v
+
+# A new battle waits on the sortie screen unless it is told who goes.
+func _recommended() -> Array[String]:
+	var ids: Array[String] = []
+	ids.assign(JSON.parse_string(FileAccess.get_file_as_string(CHIYANG + ".json")).sortie.recommended)
+	return ids
 
 func _battle() -> BattleState:
 	return BattleState.load_battle(FileAccess.get_file_as_string(CHIYANG + ".txt"),
@@ -300,6 +307,7 @@ func _recorded(seen: Array) -> Node:
 	var v = load("res://view/battle.tscn").instantiate()
 	v.no_scene_change = true
 	v.notice.closed.connect(func(): seen.append(v.hud._message))
+	v.begin(_recommended())
 	Engine.get_main_loop().root.add_child(v)
 	return v
 

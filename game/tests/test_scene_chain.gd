@@ -146,6 +146,8 @@ func test_retry_after_defeat_skips_the_retreat():
 	g.goto_battle(battle.map, battle.win)
 	await Engine.get_main_loop().physics_frame  # until then nodes added to the root do not get ready
 	var v = load("res://view/battle.tscn").instantiate()
+	var going: Array[String] = ["geunchogo", "geungusu"]
+	v.begin(going)
 	Engine.get_main_loop().root.add_child(v)
 	g.last_change = ""
 	g.pending_win = ""

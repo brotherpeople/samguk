@@ -80,8 +80,12 @@ func _run() -> void:
 func _battle(game: Node) -> void:
 	game.battle_dict = {}
 	game.goto_battle("chiyang", "chiyang_after")
-	await _talk("battle_start", 8, 40)
+	await _wait(40)
 	var view = current_scene
+	await _snap("battle_sortie")
+	view.begin(view.sortie.picked.duplicate())  # the recommended officers
+	view.sortie.visible = false
+	await _talk("battle_start", 8, 40)
 	for i in 20:  # 남은 시작 대화와 조건 창
 		if view.state == view.State.IDLE:
 			break

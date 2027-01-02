@@ -38,18 +38,21 @@ static func name_rect(i: int) -> Rect2:
 # The officer's name, class, level, experience, might, lead, int, troops, equipment, then one line
 # for each thing carried.
 func rows(id: String) -> Array[String]:
+	return lines_of(id, Game.state, _rules)
+
+static func lines_of(id: String, state: GameState, rules: RulesData) -> Array[String]:
 	var data: Dictionary = Game.officers[id]
 	var start: int = int(Game.items.start.levels.get(id, 1))
-	var level: int = Game.state.levels.get(id, start)
-	var equip: String = Game.state.equip.get(id, "")
+	var level: int = state.levels.get(id, start)
+	var equip: String = state.equip.get(id, "")
 	var item: Dictionary = Game.items.equipment.get(equip, {})
 	var lines: Array[String] = [data.name, Hud.CLASS_NAMES[data.cls], "레벨 %d" % level,
-			"경험치 %d" % Game.state.exp.get(id, 0), "무력 %d" % data.might, "통솔 %d" % data.lead,
+			"경험치 %d" % state.exp.get(id, 0), "무력 %d" % data.might, "통솔 %d" % data.lead,
 			"지력 %d" % data.int,
 			# The data's troops are those of the level the officer starts at, as in the battle.
-			"병력 %d" % (int(data.troops) + (level - start) * int(_rules.growth.troops_per_level)),
+			"병력 %d" % (int(data.troops) + (level - start) * int(rules.growth.troops_per_level)),
 			"장비 없음" if item.is_empty() else "장비 %s (%s)" % [item.name, item.effect]]
-	for carried: String in Game.state.bag.get(id, []):
+	for carried: String in state.bag.get(id, []):
 		lines.append(Game.items.consumables.get(carried, {}).get("name", carried))
 	if lines.size() == 9:
 		lines.append("없음")
