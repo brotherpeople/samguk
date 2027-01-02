@@ -29,11 +29,11 @@ func test_items_view_lists_ten_and_names_whose_and_which():
 	eq(v.list.lines.size(), 11)  # ten and 닫기
 	ok(Rect2(0, 0, 640, 400).encloses(v.list.box()), "%s" % v.list.box())
 	_click_line(v, 5)
-	eq(v.list.title, "목라근자 · 무슨 도구")
+	eq(v.list.title, "목라근자의 주머니")
 	_click_line(v, 0)
-	eq(v.list.title, "목라근자 · 약초")
+	eq(v.list.title, "목라근자의 약초")
 	_click_line(v, 0)  # 건네기
-	eq(v.list.title, "약초 · 누구의 주머니")
+	eq(v.list.title, "약초를 누구에게?")
 	eq(v.list.lines.size(), 9)
 	ok(Rect2(0, 0, 640, 400).encloses(v.list.box()), "%s" % v.list.box())
 	v.queue_free()

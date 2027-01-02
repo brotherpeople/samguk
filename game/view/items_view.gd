@@ -50,7 +50,7 @@ func _serve_officer(state: GameState, officer: String) -> void:
 		var names: Array[String] = []
 		for id: String in state.bag[officer]:
 			names.append(Game.items.consumables[id].name)
-		var index: int = await _pick(names, "%s · 무슨 도구" % Game.officer_name(officer, officer))
+		var index: int = await _pick(names, "%s의 주머니" % Game.officer_name(officer, officer))
 		if index < 0:
 			return
 		await _serve_item(state, officer, index, names[index])
@@ -58,7 +58,7 @@ func _serve_officer(state: GameState, officer: String) -> void:
 # Over when the thing is gone from the officer, or on going back from 건네기 / 버리기.
 func _serve_item(state: GameState, officer: String, index: int, item: String) -> void:
 	while true:
-		var whose := "%s · %s" % [Game.officer_name(officer, officer), item]
+		var whose := "%s의 %s" % [Game.officer_name(officer, officer), item]
 		match await _pick(["건네기", "버리기"] as Array[String], whose):
 			0:
 				if await _give(state, officer, index, item):
@@ -77,7 +77,7 @@ func _give(state: GameState, from: String, index: int, item: String) -> bool:
 		var lines: Array[String] = []
 		for id in others:
 			lines.append(_carrier(state, id))
-		var to: int = await _pick(lines, "%s · 누구의 주머니" % item)
+		var to: int = await _pick(lines, "%s%s 누구에게?" % [item, _object_particle(item)])
 		if to < 0:
 			return false
 		if BagOps.give(state, from, index, others[to]) == "":
