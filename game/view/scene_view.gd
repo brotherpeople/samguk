@@ -804,7 +804,7 @@ func _point() -> void:
 		_tag.visible = false
 	else:
 		_tag.show_over(on.name, _head(on, pos), FrameUi.WINDOW)
-	var listing := not (shop.list.lines.is_empty() and _func.list.lines.is_empty() and not _officers.visible and not _items.visible)
+	var listing := shop.counter.is_open() or not (shop.list.lines.is_empty() and _func.list.lines.is_empty() and not _officers.visible and not _items.visible)
 	if dialog.waiting() and not listing:
 		Cursors.set_kind("next" if dialog.finished_page() else "arrow")
 	else:

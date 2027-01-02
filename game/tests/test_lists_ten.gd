@@ -17,6 +17,7 @@ func test_shop_receivers_stay_above_the_talk_box():
 	s.run("hanseong", "merchant")
 	s.skip_talk()
 	s.pick_item(0)
+	s.confirm_count()
 	eq(s.list.lines.size(), 10)
 	ok(s.list.box().end.y <= DialogBox.BOTTOM_Y, "%s" % s.list.box())
 	s.queue_free()

@@ -174,7 +174,11 @@ func test_no_hover_in_the_shop():
 	eq(_hover(v, _on(v, "merchant")), ["", ""])
 	eq(Cursors.kind, "arrow")
 	ok(not merchant.highlight)
-	v.shop.pick_item(0)  # the question stays up beside the officers
+	v.shop.pick_item(0)  # the question stays up beside the count box
+	v.dialog.next()
+	await _frames(2)
+	eq(Cursors.kind, "arrow", "the count box is up")
+	v.shop.confirm_count()  # and beside the officers
 	v.dialog.next()
 	await _frames(2)
 	eq(Cursors.kind, "arrow", "a list is up")
