@@ -40,6 +40,7 @@ var _played := 0  # log events already shown
 var _playing := false  # the panel and minimap wait for the effects
 
 func _ready() -> void:
+	add_to_group("dev_view")
 	var battle_json := FileAccess.get_file_as_string("res://data/maps/%s.json" % MAP)
 	_info = JSON.parse_string(battle_json)
 	battle_name = _info.name
@@ -204,6 +205,73 @@ func after_result() -> void:
 		last_action = "restart"
 		if not no_scene_change:
 			Game.goto_battle(MAP, win)
+
+# The developer menu's side of this screen; each command starts from the player's turn.
+func dev_where() -> String:
+	return "battle"
+
+func dev_busy() -> bool:
+	return state != State.IDLE
+
+func dev_lock(on: bool) -> void:
+	state = State.MENU if on else State.IDLE
+	cursor.active = not on
+	_refresh_hud()
+
+func dev_refresh() -> void:
+	pass  # this screen shows no gold
+
+func dev_win() -> void:
+	_dev_finish(1)
+
+func dev_lose() -> void:
+	_dev_finish(-1)
+
+func _dev_finish(to: int) -> void:
+	if state != State.IDLE:
+		return
+	battle.dev_finish(to)
+	_sync()
+	_show_result()
+
+# Ends the player's turn and the enemy's with nobody on the enemy side acting.
+func dev_skip_enemy() -> void:
+	if state != State.IDLE:
+		return
+	selected = null
+	_begin_animation()
+	battle.end_phase()
+	battle.end_phase()  # does nothing if the first one ended the battle
+	await _dev_settle()
+
+func dev_turn_limit() -> int:
+	var limit := Conditions.turn_limit(battle.lose)
+	if limit == 0:
+		limit = Conditions.turn_limit(battle.win)
+	return limit if limit > 0 else 99
+
+func dev_goto_turn(turn: int) -> void:
+	if state != State.IDLE:
+		return
+	_begin_animation()
+	battle.dev_set_turn(turn)
+	await _dev_settle()
+
+func dev_full_troops() -> void:
+	if state != State.IDLE:
+		return
+	battle.dev_full_troops()
+	_sync()
+
+# Shows what a developer command did to the rules, then gives the player the turn.
+func _dev_settle() -> void:
+	await _announce_turn()
+	await _play_new()
+	cursor.active = true
+	state = State.IDLE
+	_sync()
+	if battle.result != 0:
+		_show_result()
 
 func _on_minimap_clicked(cell: Vector2i) -> void:
 	if cursor.active:

@@ -74,15 +74,29 @@ func _init() -> void:
 	_frame.button_pressed.connect(_on_button)
 
 func _ready() -> void:
+	add_to_group("dev_view")
 	_load_map()
 	if not map.cities.has(Game.state.city):
 		Game.state.city = "hanseong"
 	_put_hero(Vector2i(_point(map.cities[Game.state.city].pos)))
 	scroll = _clamp(hero_at - SceneView.VIEW / 2)
 	_place_map()
+	dev_refresh()
+	_start.call_deferred()
+
+# The developer menu's side of this screen.
+func dev_where() -> String:
+	return "world"
+
+func dev_busy() -> bool:
+	return busy()
+
+func dev_lock(on: bool) -> void:
+	_menu_open = on
+
+func dev_refresh() -> void:
 	_frame.show_info(HERO, Game.officer_name(HERO), Game.state.gold, Game.state.levels.get(HERO, 1),
 			Game.state.place, Game.state.chapter, "")
-	_start.call_deferred()
 
 func _exit_tree() -> void:
 	Cursors.set_kind("arrow")

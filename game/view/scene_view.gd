@@ -97,6 +97,7 @@ func _init() -> void:
 	_frame.button_pressed.connect(_on_button)
 
 func _ready() -> void:
+	add_to_group("dev_view")
 	_start.call_deferred()
 
 func _exit_tree() -> void:
@@ -256,6 +257,21 @@ func actors() -> Array[ActorSprite]:
 
 func busy() -> bool:
 	return _menu_open or _leaving or _fading or _talking
+
+# The developer menu's side of this screen.
+func dev_where() -> String:
+	return "scene"
+
+func dev_busy() -> bool:
+	return busy() or dialog.waiting()
+
+func dev_lock(on: bool) -> void:
+	_menu_open = on
+	if on:
+		_stop_all()
+
+func dev_refresh() -> void:
+	_show_info()
 
 # The mouse marks figures and doors only while a click on them would be taken.
 func hoverable() -> bool:
