@@ -5,6 +5,7 @@ extends Node2D
 
 signal arrived(c: Vector2i)  # the hero's walk ended at c
 
+const HERO := "geunchogo"  # whose portrait the panel shows, in every scene
 const FALLBACK := "hanseong_town"  # for a scene id without a file
 const WALKABLE: Array[String] = ["dirt", "yard", "wood", "mat", "tent", "tent_inside"]  # floors; grass and field are not
 const INDOOR: Array[String] = ["wood", "mat", "tent", "tent_inside"]
@@ -21,7 +22,8 @@ const HEADROOM := 64  # above the back cells, for walls and pillars
 const EDGE := 8  # the mouse this close to the window's edge pushes the view
 const PUSH := 16
 const PUSH_FRAMES := 8
-const HELD_MULT := 2  # of the edge scrolling, while the left button is held
+const HELD_MULT := 2  # of the edge scrolling, once the left button has been held
+const TAP_FRAMES := 12  # a press on an edge let go within this many physics frames is a click
 const BACK := -2000  # z of the floor; keeps every prop and figure under the frame
 const NOWHERE := Vector2i(-1, -1)
 const ARROW_LIFT := 8  # an exit's arrow stands this far above its cell
@@ -72,6 +74,9 @@ var _talking := false  # a script or a conversation holds the scene
 var _pinned := ""  # the image a "picture" command put up; "" if none
 var _lines_said := {}  # ActorSprite -> how many of its lines were heard
 var _push_wait := 0
+var _held_frames := 0  # physics frames the left button has been down
+var _tap := NOWHERE  # the cell of a press on an edge, until it is let go
+var _tap_frames := 0
 var _props_image: Image  # of PROPS, taken at the first click that needs it
 
 var _tiles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/tiles.json"))
@@ -159,8 +164,8 @@ static func push_dir(mouse: Vector2) -> Vector2i:
 	return Vector2i(int(at.x >= window.size.x - EDGE) - int(at.x < EDGE),
 			int(at.y >= window.size.y - EDGE) - int(at.y < EDGE))
 
-static func push_step(held: bool) -> int:
-	return PUSH * (HELD_MULT if held else 1)
+static func push_frames(fast: bool) -> int:
+	return PUSH_FRAMES / (HELD_MULT if fast else 1)
 
 func load_scene(id: String) -> void:
 	var d := read_scene(id)
@@ -213,10 +218,8 @@ func _play() -> void:
 	run_script(_data.get("script", []))
 
 func _show_info() -> void:
-	_frame.show_info(player.data.get("face", player.id) if player != null else "",
-			Game.officer_name(player.id) if player != null else "",
-			Game.state.gold, Game.state.levels.get(player.id, 1) if player != null else -1, Game.state.place,
-			Game.state.chapter, _data.get("building", ""))
+	_frame.show_info(HERO, Game.officer_name(HERO), Game.state.gold, Game.state.levels.get(HERO, 1),
+			Game.state.place, Game.state.chapter, _data.get("building", ""))
 
 # Carries out the commands in turn; "free" or the end of the list hands the scene to the player.
 func run_script(commands: Array) -> void:
@@ -694,8 +697,14 @@ func _on_button(which: String) -> void:
 	_menu_open = false
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		return
+	if not event.pressed:
+		if _tap != NOWHERE and _tap_frames <= TAP_FRAMES:
+			click_cell(_tap)
+		_tap = NOWHERE
+		return
+	_tap = NOWHERE
 	for a in _actors:  # the words wait for the hop: a click brings them at once, from anywhere
 		if a.hopping():
 			get_viewport().set_input_as_handled()
@@ -705,8 +714,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	var way := push_dir(event.position)
-	if way != Vector2i.ZERO and clamp_scroll(scroll + way, _bounds()) != scroll:
-		return  # on an edge the view can go past: held for speed, not a click
+	# On an edge the view can go past, a press may be held for speed: it clicks on release, if soon.
+	if way != Vector2i.ZERO and clamp_scroll(scroll + way, _bounds()) != scroll \
+			and not (player != null and player.walking()):
+		_tap = cell_at(event.position)
+		_tap_frames = 0
+		return
 	click_cell(cell_at(event.position))
 
 # The cell a click at a screen position means: a figure's own, else that of a door whose picture
@@ -745,8 +758,11 @@ func _on_prop(kind: String, at: Vector2) -> bool:
 	return false
 
 func _physics_process(_delta: float) -> void:
+	_held_frames = _held_frames + 1 if held.call() else 0
+	_tap_frames += 1
 	if grid == null:
 		return
+	_frame.set_enabled(not dev_busy())
 	if not busy():
 		_wander()
 		_push()
@@ -817,9 +833,9 @@ func _push() -> void:
 		return
 	var way := push_dir(mouse.call())
 	if way != Vector2i.ZERO:
-		scroll = clamp_scroll(scroll + way * push_step(held.call()), _bounds())
+		scroll = clamp_scroll(scroll + way * PUSH, _bounds())
 		_following = false
-		_push_wait = PUSH_FRAMES
+		_push_wait = push_frames(_held_frames > TAP_FRAMES)
 
 func _follow() -> void:
 	if not _following or player == null:

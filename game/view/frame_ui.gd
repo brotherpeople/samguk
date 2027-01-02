@@ -15,11 +15,13 @@ const BOXES: Array[Rect2] = [Rect2(464, 4, 172, 128), Rect2(464, 136, 172, 108),
 const BUTTONS: Array[String] = ["장수", "도구", "저장", "시스템"]
 const BUTTON_SIZE := Vector2(76, 44)
 const FACE_SIZE := Vector2(64, 80)
+const DIMMED := Color(0.4, 0.4, 0.4)  # a word that does nothing now: white at 0.4
 const SHEET := preload("res://assets/story/story_ui.png")
 const FACES := preload("res://assets/story/faces.png")
 
 var _info := {}
 var _hover := ""  # the word under the mouse
+var _enabled := true  # whether pressing a word does anything
 var _rects: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/story_ui.json"))
 var _faces: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/faces.json"))
 
@@ -70,6 +72,16 @@ func _notification(what: int) -> void:
 func unlight() -> void:
 	_light("")
 
+func set_enabled(on: bool) -> void:
+	if on != _enabled:
+		_enabled = on
+		queue_redraw()
+
+func word_color(i: int) -> Color:
+	if not _enabled:
+		return DIMMED
+	return Hud.Y if BUTTONS[i] == _hover else Hud.W
+
 static func level_text(level: int) -> String:
 	return "레벨 %d" % level if level >= 1 else ""
 
@@ -96,7 +108,7 @@ func _draw() -> void:
 		draw_style_box(Hud.box_style(box.size), box)
 	for i in BUTTONS.size():
 		var rect := button_rect(i)
-		_centred(rect, int(rect.position.y) + 14, BUTTONS[i], Hud.Y if BUTTONS[i] == _hover else Hud.W)
+		_centred(rect, int(rect.position.y) + 14, BUTTONS[i], word_color(i))
 	var title := _sheet("title")
 	var cells := band_cells(_info.get("chapter", ""), _info.get("building", ""), title.size.x)
 	for cell: Rect2 in cells.values():

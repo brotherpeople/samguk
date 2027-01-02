@@ -1,34 +1,47 @@
 extends "res://tests/t.gd"
 
-# Holding the left button on an edge scrolls twice as fast, and that press is not a click.
+# On an edge the view can scroll past, a press let go within 12 physics frames is a click on what was
+# under it; one held longer only speeds the scroll up, and is not a click.
 
 func _frames(n: int) -> void:
 	for i in n:
 		await Engine.get_main_loop().physics_frame
 
-# A press and its release, through the viewport as the mouse's would go.
+# The left button, through the viewport as the mouse's would go.
+func _button(at: Vector2, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = at
+	event.pressed = pressed
+	Engine.get_main_loop().root.push_input(event, true)
+
 func _click(at: Vector2) -> void:
-	for pressed in [true, false]:
-		var event := InputEventMouseButton.new()
-		event.button_index = MOUSE_BUTTON_LEFT
-		event.position = at
-		event.pressed = pressed
-		Engine.get_main_loop().root.push_input(event, true)
+	_button(at, true)
+	_button(at, false)
 
-func test_held_push_is_twice_as_fast():
-	eq(SceneView.push_step(false), SceneView.PUSH)
-	eq(SceneView.push_step(true), SceneView.push_step(false) * 2)
+# A press held for `frames` physics frames, driven by hand, then let go.
+func _hold(node: Node, at: Vector2, frames: int) -> void:
+	_button(at, true)
+	for i in frames:
+		node._physics_process(0.0)
+	_button(at, false)
 
-func test_cursor_scrolls_every_4_frames_when_held():
-	for case in [[true, 4], [false, 2]]:
+func test_cursor_speeds_up_after_a_hold():
+	for case in [[true], [false]]:
 		var m := MapView.new()
 		var c := Cursor.new()
 		c.setup(m)
 		c.held = func(): return case[0]
 		c._mouse = Vector2(m.cell_to_screen(Vector2i(MapView.VIEW.x - 1, 5)))
-		for i in 16:
+		for i in 12:
 			c._physics_process(0.0)
-		eq(m.scroll.x, case[1], "held %s" % case[0])
+		eq(m.scroll.x, 1, "not yet faster %s" % case[0])
+		for i in 4:
+			c._physics_process(0.0)
+		eq(m.scroll.x, 2, "after 16 frames, held %s" % case[0])
+		for i in 8:
+			c._physics_process(0.0)
+		eq(m.scroll.x, 4 if case[0] else 3, "after 24 frames, held %s" % case[0])
 		c.free()
 		m.free()
 
@@ -49,34 +62,67 @@ func _at_right_edge(v: SceneView) -> Vector2:
 	for y in range(16, int(FrameUi.WINDOW.size.y) - 16, 8):
 		var at := FrameUi.WINDOW.position + Vector2(FrameUi.WINDOW.size.x - 4, y)
 		var c := v.cell_at(at)
-		if c != v.player.cell and v.grid.walkable(c):
+		if c != v.player.cell and v.grid.walkable(c) and v.other_at(c) == null and v.door_at(c).is_empty():
 			return at
 	ok(false, "no walkable cell on the edge")
 	return Vector2.ZERO
 
-func test_scene_edge_press_is_not_a_walk():
+func test_scene_edge_tap_walks():
 	var v := _scene()
 	await _frames(1)
 	var at := _at_right_edge(v)
-	_click(at)
+	var to := v.cell_at(at)
+	_hold(v, at, 12)
+	eq(v._goal, to)
+	v.queue_free()
+
+func test_scene_edge_hold_is_not_a_walk():
+	var v := _scene()
+	await _frames(1)
+	var at := _at_right_edge(v)
+	_hold(v, at, 13)
 	eq(v._goal, SceneView.NOWHERE)
 	ok(not v.player.walking())
 	v.queue_free()
 
-func test_scene_held_push_scrolls_twice_as_far():
+func test_scene_edge_press_while_walking_is_a_click_at_once():
+	var v := _scene()
+	await _frames(1)
+	var at := _at_right_edge(v)
+	var to := v.cell_at(at)
+	var first := v.player.cell
+	for d in SceneGrid.DIRS:
+		if v.grid.walkable(v.player.cell + d) and v.other_at(v.player.cell + d) == null and v.player.cell + d != to:
+			first = v.player.cell + d
+	v.click_cell(first)
+	ok(v.player.walking(), "walking")
+	_button(at, true)
+	eq(v._goal, to)
+	_button(at, false)
+	v.queue_free()
+
+# 16px every 8 frames; every 4 once the button has been held for more than 12.
+func test_scene_held_push_scrolls_twice_as_often():
 	var v := _scene()
 	await _frames(1)
 	var at := _at_right_edge(v)
 	v.mouse = func(): return at
-	for case in [[true, 32], [false, 16]]:
+	for case in [[true, [16, 16]], [false, [16, 0]]]:
 		v.held = func(): return case[0]
+		v._held_frames = 20 if case[0] else 0
 		v._push_wait = 0
-		var from := v.scroll.x
-		v._push()
-		eq(v.scroll.x - from, case[1], "held %s" % case[0])
+		var moved := []
+		for n in 2:
+			var from := v.scroll.x
+			for i in 4:
+				v._held_frames = v._held_frames + 1 if case[0] else 0
+				v._push()
+			moved.append(v.scroll.x - from)
+		eq(moved, case[1], "held %s" % case[0])
+		v.scroll.x -= moved[0] + moved[1]
 	v.queue_free()
 
-func test_world_edge_press_is_not_a_click():
+func test_world_edge_tap_is_a_click_and_a_hold_is_not():
 	Game.state.city = "hanseong"
 	Game.state.open_cities = ["hanseong", "chiyang"] as Array[String]
 	var v: WorldView = load("res://view/world.tscn").instantiate()
@@ -97,10 +143,14 @@ func test_world_edge_press_is_not_a_click():
 				v.scroll = to
 				v._place_map()
 				eq(v.city_at(on_screen), id)
-				_click(on_screen)
+				_hold(v, on_screen, 13)
+				ok(not v.busy(), "a hold: no walk and no entering")
+				v.scroll = to
+				v._place_map()
+				_hold(v, on_screen, 12)
+				ok(v.busy(), "a tap: a click on the city")
 				found = true
 	ok(found, "an edge to try")
-	ok(not v.busy(), "no walk and no entering")
 	v.queue_free()
 
 func _battle_view() -> Node:
@@ -114,7 +164,7 @@ func _battle_view() -> Node:
 	await until(func(): return v.state == v.State.IDLE, 600, "the player's turn")
 	return v
 
-func test_battle_edge_press_selects_nothing():
+func test_battle_edge_tap_selects_and_a_hold_does_not():
 	var v := await _battle_view()
 	var u: Unit = v.battle.units.filter(func(x: Unit): return x.side == 0 and not x.hidden)[0]
 	# His cell as the window's leftmost, with more map to the left.
@@ -122,8 +172,11 @@ func test_battle_edge_press_selects_nothing():
 	v.map_view._scroll_to(Vector2i(u.cell.x, u.cell.y - MapView.VIEW.y / 2))
 	var at := Vector2(v.map_view.cell_to_screen(u.cell))
 	eq(v.map_view.edge_direction(at).x, -1)
-	_click(at)
+	_hold(v.cursor, at, 13)
 	eq([v.state, v.selected], [v.State.IDLE, null])
+	v.map_view._scroll_to(Vector2i(u.cell.x, u.cell.y - MapView.VIEW.y / 2))
+	_hold(v.cursor, at, 12)
+	eq(v.selected, u)
 	v.queue_free()
 
 # At the map's own border nothing can scroll, and a unit there must still take a click.

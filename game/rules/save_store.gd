@@ -3,6 +3,8 @@ extends RefCounted
 
 # Save slots 0..2 as JSON files in one folder.
 
+const EMPTY := "비어 있음"  # the summary of a slot without a save
+
 var _dir: String
 
 func _init(dir: String) -> void:
@@ -20,7 +22,7 @@ func read(slot: int) -> Dictionary:
 func summary(slot: int) -> String:
 	var meta = read(slot).get("meta")
 	if not meta is Dictionary:
-		return "비어 있음"
+		return EMPTY
 	return "%s / %s / %s" % [meta.get("chapter", ""), meta.get("place", ""), meta.get("time", "")]
 
 # The object in a JSON file, or {} if there is none. Unlike JSON.parse_string,

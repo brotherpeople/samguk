@@ -9,8 +9,13 @@ const BATTLE_AT := Vector2i(12, 44)  # top left of the battle's map window
 const SCENE_AT := Vector2i(12, 12)  # top left of the scene window
 const SPEEDS: Array[String] = ["느림", "보통", "빠름"]
 const SFX := "효과음"
+const TITLE := "제목으로"
+const TITLE_ASK := "제목 화면으로 돌아갑니다.\n저장하지 않은 진행은 사라집니다.\n괜찮습니까?"
+const OVERWRITE_ASK := "덮어쓰시겠습니까?"
+const SAVED := "저장했습니다"
 
 var list := ListMenu.new()
+var ask := AskBox.new()
 var battle_save := {}  # in battle, set {map, win, state} before open(); saving stores it
 var fx: Fx  # the screen's, to go dark before leaving it; none when the menu stands alone
 var _at := SCENE_AT
@@ -18,6 +23,8 @@ var _at := SCENE_AT
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(list)
+	ask.z_index = list.z_index
+	add_child(ask)
 
 # A coroutine: "end_turn", "conditions", "saved", "loaded", "quit", or "" if closed.
 func open(in_battle: bool) -> String:
@@ -25,7 +32,7 @@ func open(in_battle: bool) -> String:
 	var keys: Array[String] = []
 	if in_battle:
 		keys.append_array(["턴 종료", "승리 조건"])
-	keys.append_array(["속도", SFX, "저장", "불러오기", "게임 종료"])
+	keys.append_array(["속도", SFX, "저장", "불러오기", TITLE])
 	return await _serve(keys, battle_save if in_battle else {})
 
 # Coroutines: the panel's 저장 and 시스템. What they give back is as for open().
@@ -35,7 +42,7 @@ func open_save() -> String:
 
 func open_system() -> String:
 	_at = SCENE_AT
-	return await _serve(["속도", SFX, "게임 종료"] as Array[String], {})
+	return await _serve(["속도", SFX, TITLE] as Array[String], {})
 
 # The list of `keys`, again after each choice that does not leave it. SFX reads as what it will do.
 func _serve(keys: Array[String], battle: Dictionary) -> String:
@@ -60,10 +67,11 @@ func _serve(keys: Array[String], battle: Dictionary) -> String:
 			"불러오기":
 				if await _load():
 					return "loaded"
-			"게임 종료":
-				await _go_dark()
-				Game.goto_title()
-				return "quit"
+			TITLE:
+				if await ask.ask(TITLE_ASK):
+					await _go_dark()
+					Game.goto_title()
+					return "quit"
 			SFX:
 				if not Game.toggle_sfx():
 					sound.emit("blocked")
@@ -87,8 +95,11 @@ func _save(battle: Dictionary) -> bool:
 		var slot: int = await _pick(Game.slot_lines())
 		if slot < 0:
 			return false
+		if Game.store.summary(slot) != SaveStore.EMPTY and not await ask.ask(OVERWRITE_ASK):
+			continue
 		if Game.save(slot, battle):
 			sound.emit("accept")
+			await ask.tell(SAVED)
 			return true
 		sound.emit("blocked")
 	return false

@@ -64,7 +64,7 @@ const MESSAGE_BOX := Rect2(152, 196, 160, 40)  # middle of the map; grows for lo
 const MENU_GAP := 4  # between a cell and the window beside it
 const MESSAGE_GAP := 8  # between a message box and the cell it must not cover
 const RICH_FROM := 40  # a box at least this wide and high takes the 6px frame, a lower one the thin
-const POPUP_PAD := 10  # inside the terrain popup, clear of its 6px frame
+const POPUP_PAD := 14  # inside the terrain popup, clear of its 6px frame
 const MARK_INSET := Vector2(16, 16)  # the end mark, in from a waiting window's bottom right
 const CONDITION_TITLES: Array[String] = ["승리 조건", "패배 조건"]
 

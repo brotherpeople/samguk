@@ -48,21 +48,22 @@ func test_a_dev_list_puts_the_light_out():
 		eq(v._frame._hover, "", path)
 		v.free()
 
-func test_no_level_without_the_hero():
-	for id in ["goguryeo_camp", "goguryeo_front"]:
+# Spec 3.5: the top box holds the hero's portrait, in a scene without his figure too.
+func test_the_panel_always_shows_the_hero():
+	Game.state.levels["geunchogo"] = 9
+	for id in ["goguryeo_camp", "goguryeo_front", "chiyang_camp"]:
 		var v: SceneView = load("res://view/scene.tscn").instantiate()
 		v.no_scene_change = true
 		Engine.get_main_loop().root.add_child(v)
 		v.load_scene(id)
-		eq(v.player, null, id)
-		eq(v._frame._info.level, -1, id)
+		eq([v._frame._info.face, v._frame._info.name, v._frame._info.level, v._frame._info.place],
+				["geunchogo", "근초고왕", 9, "치양"], id)
 		v.free()
-	eq(FrameUi.level_text(-1), "")
 	eq(FrameUi.level_text(8), "레벨 8")
 
 # 예/아니오 keep the old border (spec 3.1): both windows draw their buttons with the same helper.
 func test_yes_and_no_are_drawn_as_in_battle():
-	ok(FileAccess.get_file_as_string("res://view/items_view.gd").contains("Hud.draw_box(self, rect, Hud.B)"))
+	ok(FileAccess.get_file_as_string("res://view/ask_box.gd").contains("Hud.draw_box(self, rect, Hud.B)"))
 	ok(FileAccess.get_file_as_string("res://view/hud.gd").contains("draw_box(self, rect, B)"))
 
 # The officer window indexes officers.json by id, so whoever can join must be in it.

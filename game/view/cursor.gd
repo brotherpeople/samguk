@@ -15,6 +15,7 @@ const REPEAT_FIRST := 0.25
 const REPEAT_NEXT := 0.07
 const SCROLL_FRAMES := 8  # physics frames the mouse rests on an edge per scrolled cell
 const NO_MOUSE := Vector2(-1, -1)
+const NO_CELL := Vector2i(-1, -1)
 const ARROW_HOTSPOTS := {"left": Vector2(0, 7), "right": Vector2(15, 7), "up": Vector2(7, 0), "down": Vector2(7, 15)}
 const ARROWS := {"ui_left": Vector2i.LEFT, "ui_right": Vector2i.RIGHT,
 	"ui_up": Vector2i.UP, "ui_down": Vector2i.DOWN}
@@ -34,6 +35,9 @@ var _held := ""
 var _wait := 0.0
 var _mouse := NO_MOUSE  # last position of the mouse, until a key is used
 var _edge_frames := 0
+var _held_frames := 0  # physics frames the left button has been down
+var _tap := NO_CELL  # the cell of a press on an edge, until it is let go
+var _tap_frames := 0
 
 func setup(map_view: MapView) -> void:
 	_map_view = map_view
@@ -87,6 +91,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_mouse = event.position
 	elif event is InputEventKey:
 		_mouse = NO_MOUSE
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if not event.pressed and active and _tap_frames <= SceneView.TAP_FRAMES and _hover(_tap):
+			get_viewport().set_input_as_handled()
+			accepted.emit(cell)
+		_tap = NO_CELL
 	if not active:
 		return
 	if event is InputEventMouseMotion:
@@ -95,7 +104,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		var way := _map_view.edge_direction(event.position)
 		if event.button_index == MOUSE_BUTTON_LEFT and _map_view.can_scroll(way):
-			get_viewport().set_input_as_handled()  # held on an edge for speed, not a click
+			# It may be held for speed: it clicks on release, if soon.
+			get_viewport().set_input_as_handled()
+			_tap = _map_view.screen_to_cell(event.position)
+			_tap_frames = 0
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT and _hover(_map_view.screen_to_cell(event.position)):
 			get_viewport().set_input_as_handled()
@@ -126,6 +138,8 @@ func _notification(what: int) -> void:
 		_mouse = NO_MOUSE
 
 func _physics_process(_delta: float) -> void:
+	_held_frames = _held_frames + 1 if held.call() else 0
+	_tap_frames += 1
 	var direction := _map_view.edge_direction(_mouse) if active else Vector2i.ZERO
 	if is_inside_tree():
 		_check_window_scale()
@@ -134,7 +148,7 @@ func _physics_process(_delta: float) -> void:
 		_edge_frames = 0
 		return
 	_edge_frames += 1
-	if _edge_frames < SCROLL_FRAMES / (SceneView.HELD_MULT if held.call() else 1):
+	if _edge_frames < SCROLL_FRAMES / (SceneView.HELD_MULT if _held_frames > SceneView.TAP_FRAMES else 1):
 		return
 	_edge_frames = 0
 	var before := _map_view.scroll

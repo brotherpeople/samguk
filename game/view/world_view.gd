@@ -48,6 +48,9 @@ var _menu_open := false
 var _fading := false  # in; fading out is _leaving
 var _leaving := false
 var _push_wait := 0
+var _held_frames := 0  # physics frames the left button has been down
+var _tap := ""  # the city of a press on an edge, until it is let go
+var _tap_frames := 0
 var _hero_row: int = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/people.json"))[HERO]
 
 func _init() -> void:
@@ -189,11 +192,20 @@ func _on_button(which: String) -> void:
 	_menu_open = false
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		return
+	if not event.pressed:
+		if _tap != "" and _tap_frames <= SceneView.TAP_FRAMES:
+			click_city(_tap)
+		_tap = ""
+		return
+	_tap = ""
 	var way := SceneView.push_dir(event.position)
-	if way != Vector2i.ZERO and _clamp(scroll + way) != scroll:  # held on an edge for speed, not a click
+	# On an edge the view can go past, a press may be held for speed: it clicks on release, if soon.
+	if way != Vector2i.ZERO and _clamp(scroll + way) != scroll and not busy():
 		get_viewport().set_input_as_handled()
+		_tap = city_at(event.position)
+		_tap_frames = 0
 		return
 	var id := city_at(event.position)
 	if id != "":
@@ -201,6 +213,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		click_city(id)
 
 func _physics_process(_delta: float) -> void:
+	_held_frames = _held_frames + 1 if held.call() else 0
+	_tap_frames += 1
+	_frame.set_enabled(not busy())
 	if not _path.is_empty():
 		_walk_frame()
 	elif not busy():
@@ -252,8 +267,8 @@ func _push() -> void:
 		return
 	var way := SceneView.push_dir(mouse.call())
 	if way != Vector2i.ZERO:
-		scroll = _clamp(scroll + way * SceneView.push_step(held.call()))
-		_push_wait = SceneView.PUSH_FRAMES
+		scroll = _clamp(scroll + way * SceneView.PUSH)
+		_push_wait = SceneView.push_frames(_held_frames > SceneView.TAP_FRAMES)
 
 func _clamp(at: Vector2i) -> Vector2i:
 	return SceneView.clamp_scroll(at, Rect2i(Vector2i.ZERO, map.size))

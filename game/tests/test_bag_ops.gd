@@ -41,12 +41,13 @@ func _press(at: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
 		Engine.get_main_loop().root.push_input(event, true)
 
 func _line(v: ItemsView, i: int) -> void:
-	_press(v.list.box().position + Vector2(ListMenu.FRAME + 4, ListMenu.FRAME + i * ListMenu.LINE + 4))
+	var below := (v.list.lines.size() - i) * ListMenu.LINE  # from the window's bottom: a title is above
+	_press(Vector2(v.list.box().position.x + ListMenu.FRAME + 4, v.list.box().end.y - ListMenu.FRAME - below + 4))
 
 func _back() -> void:
 	_press(Vector2(300, 300), MOUSE_BUTTON_RIGHT)
 
-const OFFICERS: Array[String] = ["근초고왕 1/4", "근구수 0/4", "막고해 0/4", "고흥 0/4"]
+const OFFICERS: Array[String] = ["근초고왕 1/4", "근구수 0/4", "막고해 0/4", "고흥 0/4", "닫기"]
 
 func test_items_view_gives_by_mouse():
 	Game.state.bag["geunchogo"].append("yakcho")
@@ -83,7 +84,7 @@ func test_items_view_empty_and_full():
 	ok(v.list.lines.is_empty())
 	_press(Vector2(300, 300))
 	eq(v.message, "")
-	eq(v.list.lines.size(), 4)
+	eq(v.list.lines.size(), 5)
 	_line(v, 0); _line(v, 0); _line(v, 0); _line(v, 0)  # to 근구수, whose bag is full
 	eq(v.message, "더 가질 수 없습니다")
 	_back()
@@ -126,4 +127,25 @@ func test_items_view_goes_back_a_step_at_a_time():
 	eq(v.list.lines, OFFICERS)
 	_back()
 	ok(v.list.lines.is_empty() and not v.visible)
+	v.queue_free()
+
+func test_items_view_names_each_step_and_closes_by_a_line():
+	Game.state.bag["geunchogo"].append("yakcho")
+	var v := await _view()
+	var done := []
+	var run := func():
+		await v.open(Game.state)
+		done.append(true)
+	run.call()
+	eq(v.list.title, "누구의 도구")
+	_line(v, 0)
+	eq(v.list.title, "근초고왕의 도구")
+	_line(v, 0); _line(v, 0)
+	eq(v.list.title, "누구에게?")
+	_back(); _back(); _back()
+	eq(v.list.title, "누구의 도구")
+	eq(v.list.line_at(v.list.box().position + Vector2(12, 12)), -1, "the title is not a line")
+	_line(v, 4)  # 닫기
+	eq(done, [true])
+	ok(not v.visible)
 	v.queue_free()
