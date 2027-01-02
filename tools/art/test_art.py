@@ -182,7 +182,8 @@ def test_face_size():
 STORY = ASSETS / "story"
 PEOPLE = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child soldier myeongrimu jinjeong refugee_m refugee_f gogugwon goguryeo_soldier".split()
 SEATED = ["geunchogo_seated", "gogugwon_seated"]
-FACES = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child gogugwon goguryeo_soldier myeongrimu jinjeong refugee_m refugee_f".split()
+FACES = ("geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child gogugwon goguryeo_soldier myeongrimu jinjeong refugee_m refugee_f "
+         "aji mongnageunja geochil haeru sao gukji goguryeo_cavalry goguryeo_horse_archer goguryeo_foot goguryeo_tiger goguryeo_flag").split()
 TILES = "dirt yard grass field wood mat tent tent_inside".split()
 PROPS = ("pillar dais daebed curtain screen lamp banner choga pit_house office earth_wall mud_wall gate fence well jar jars_row tree "
          "shop_front shelf chest cloth iron_bars counter tent stockade "
@@ -266,6 +267,22 @@ def test_faces_sheet():
     assert sorted(index.values()) == list(range(len(FACES)))
     cuts = {n: sheet.crop((i * 64, 0, i * 64 + 64, 80)).tobytes() for n, i in index.items()}
     assert len(set(cuts.values())) == len(FACES)
+
+
+def test_face_numbers_keep_their_order():
+    """faces.json의 번호는 FACES 순서 그대로다: 기존 키는 안 바뀌고 새 얼굴은 뒤에 붙는다"""
+    assert story_json("faces") == {n: i for i, n in enumerate(FACES)}
+
+
+def test_goguryeo_class_faces_differ_in_silhouette():
+    """고구려 병종 얼굴은 색이 같으므로 머리 쪽 윤곽으로 구별된다"""
+    index = story_json("faces")
+    sheet = load("story/faces.png")
+    names = ["goguryeo_soldier"] + [n for n in FACES if n.startswith("goguryeo_") and n != "goguryeo_soldier"]
+    heads = [sheet.crop((index[n] * 64, 0, index[n] * 64 + 64, 30)).getchannel("A") for n in names]
+    for i, a in enumerate(heads):
+        for j in range(i + 1, len(heads)):
+            assert sum(p != q for p, q in zip(a.get_flattened_data(), heads[j].get_flattened_data())) > 60, (names[i], names[j])
 
 
 def test_props_layout():
