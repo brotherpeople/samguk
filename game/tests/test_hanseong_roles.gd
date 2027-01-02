@@ -6,6 +6,9 @@ const GIFT := "보잘것없지만 받아 주십시오."
 const GOT := "근초고왕이 약초를 받았습니다"
 const OLD_ELDER := "관청에서 죽을 얻어먹었습니다. 치양을 되찾아 주시면 봄에는 돌아가 씨를 뿌리겠습니다."
 const LEAVE := "저는 치양으로 먼저 가 보겠습니다."
+const SAGWAN: Array[String] = ["올해는 적을 일이 많겠습니다.",
+		"치양에서 온 사람들의 이야기도 적어 두었습니다. 이긴 쪽의 기록에는 잘 남지 않는 이야기지요.",
+		"제 이름 말씀입니까. 붓을 쥔 사람의 이름은 그리 오래 남지 않습니다."]
 const OLD_WOMAN := "아이 아버지는 마을에 남았어요. 집을 지키겠다고요. 무사해야 할 텐데요."
 
 func before_each():
@@ -76,10 +79,16 @@ func test_historian_leaves_by_the_gate_for_good():
 	var v := _view()
 	var sagwan := v.actor("sagwan")
 	var ended := []
-	sagwan.walked.connect(func(): ended.append(sagwan.cell))
+	sagwan.walked.connect(func(): ended.append([sagwan.cell,
+			Rect2(Vector2(v.scroll), Vector2(SceneView.VIEW)).encloses(sagwan.hit_rect())]))
+	for line in SAGWAN:
+		eq(_words(await _talk(v, "sagwan")), line)
+		ok("hanseong_sagwan_left" not in Game.state.flags, "not before the lines")
 	eq(_words(await _talk(v, "sagwan")), LEAVE)
-	var last: Vector2i = ended[-1] if not ended.is_empty() else SceneView.NOWHERE
-	ok(v.door_at(last).get("to", "") == "world", "walked to the gate: %s" % last)
+	var last: Array = ended[-1] if not ended.is_empty() else [SceneView.NOWHERE, false]
+	ok(v.door_at(last[0]).get("to", "") == "world", "walked to the gate: %s" % last[0])
+	ok(last[1], "in view as it reached the gate")
+	ok(Rect2(Vector2(v.scroll), Vector2(SceneView.VIEW)).encloses(v.player.hit_rect()), "back on the king")
 	eq(v.actor("sagwan"), null)
 	v.free()
 	v = _view()
@@ -106,13 +115,13 @@ func test_woman_speaks_with_the_king_once():
 	eq(_words(await _talk(v, "refugee_woman")), OLD_WOMAN)
 	v.queue_free()
 
-func test_town_merchant_keeps_the_shop():
+func test_outside_merchant_points_in_and_the_inside_one_sells():
 	var v := _view()
 	var merchant := v.actor("merchant")
-	eq(merchant.data.get("shop"), "hanseong")
-	ok("안으로 드시지요" in merchant.data.lines[0], "still shows the way in")
-	v.click_cell(merchant.cell)
-	await until(func():
-		v.dialog.next()
-		return v.shop.item_list_open(), 600, "the goods")
+	eq([merchant.data.get("role"), merchant.data.has("shop")], ["guard", false])
+	ok("안으로 드시지요" in _words(await _talk(v, "merchant")), "points to the shop")
+	ok(not v.shop.item_list_open())
+	v.free()
+	v = _view("hanseong_shop")
+	eq(v.actor("merchant").data.get("shop"), "hanseong")
 	v.queue_free()

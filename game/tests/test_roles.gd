@@ -64,11 +64,24 @@ func test_give_waits_for_room_and_gives_once():
 	eq(Game.state.bag["geunchogo"].count("yakcho"), 1, "once, over a save too")
 	v.queue_free()
 
+# The mover goes only once it has said all its lines.
+func _hear_out(v: SceneView) -> void:
+	for line in ["할 말이 있습니다.", "하나 더 있습니다."]:
+		eq(await _talk(v, "mover"), [line] as Array[String])
+		ok("test_move" not in Game.state.flags, "not before its lines")
+
+func test_after_without_a_facing_keeps_the_figures_own():
+	Game.state.flags = ["test_after"] as Array[String]
+	var v := _view()
+	eq([v.actor("guard").cell, v.actor("guard").facing], [Vector2i(6, 6), "dl"])
+	v.queue_free()
+
 func test_mover_walks_off_and_stays_gone():
 	var v := _view()
 	var mover := v.actor("mover")
 	var ended := []
 	mover.walked.connect(func(): ended.append(mover.cell))
+	await _hear_out(v)
 	eq(await _talk(v, "mover"), ["먼저 가겠습니다."] as Array[String])
 	eq(ended[-1] if not ended.is_empty() else null, Vector2i(11, 2), "walked to the cell")
 	eq(v.actor("mover"), null)
@@ -84,6 +97,7 @@ func test_mover_walks_off_and_stays_gone():
 func test_mover_who_cannot_get_out_stays_to_try_again():
 	var v := _view()
 	v.actor("guard").place(Vector2i(11, 2))  # stands on the way out
+	await _hear_out(v)
 	eq(await _talk(v, "mover"), ["먼저 가겠습니다."] as Array[String])
 	ok(v.actor("mover") != null, "still here")
 	ok("test_move" not in Game.state.flags, "not done yet")

@@ -77,6 +77,7 @@ var _menu_open := false
 var _leaving := false
 var _fading := false  # in; fading out is _leaving
 var _following := false
+var _tracked: ActorSprite  # a figure walking off, that the view stays with
 var _talking := false  # a script or a conversation holds the scene
 var _pinned := ""  # the image a "picture" command put up; "" if none
 var _lines_said := {}  # ActorSprite -> how many of its lines were heard
@@ -342,11 +343,12 @@ static func roles_ok(scene: Dictionary) -> Array[String]:
 	return without
 
 # The hero and a figure turn to each other, and it plays its role if that is still to be done;
-# else it says its next line. A merchant then serves.
+# else it says its next line. A merchant then serves. A "move" waits until every line was heard.
 func talk(who: ActorSprite) -> void:
 	player.face_to(who.cell)
 	who.face_to(player.cell)
-	if who.data.get("role", "") in ONCE_ROLES and not who.data.flag in Game.state.flags:
+	if who.data.get("role", "") in ONCE_ROLES and not who.data.flag in Game.state.flags \
+			and (who.data.role != "move" or _lines_said.get(who, 0) >= who.data.get("lines", []).size()):
 		await _play_role(who)
 		return
 	var line := next_line(who)
@@ -394,10 +396,13 @@ func _play_role(who: ActorSprite) -> void:
 						await notice.tell("%s이 %s%s 받았습니다" % [Game.officer_name(HERO), got,
 								ItemsView.object_particle(got)])
 				"move":
+					_tracked = who
 					await _walk(who, _cell(d.to))
+					_tracked = null
 					if who.cell == _cell(d.to):  # else the way is shut: asked again, it tries again
 						Game.state.set_flag(d.flag, true)
 						_remove(who)
+					await _show(player)  # back to the king
 				"join":
 					Game.state.join(d.officer, Game.items)
 					Game.state.set_flag(d.flag, true)
@@ -495,7 +500,7 @@ func _build_actors() -> void:
 		if entry.has("after") and entry.after.flag in Game.state.flags:
 			entry = entry.duplicate()  # only the place: "flag" stays the role's own
 			entry.cell = entry.after.cell
-			entry.facing = entry.after.facing
+			entry.facing = entry.after.get("facing", entry.get("facing", "dr"))
 		var a := _add_actor(entry, entry.sprite)
 		a.visible = not entry.get("hidden", false)  # until a "show"
 		if not entry.get("still", true):
@@ -924,6 +929,9 @@ func _push() -> void:
 		_push_wait = push_frames(_held_frames > TAP_FRAMES)
 
 func _follow() -> void:
+	if _tracked != null:
+		scroll = clamp_scroll(follow_step(scroll, Vector2i(_tracked.position), Game.iso_step()), _bounds())
+		return
 	if not _following or player == null:
 		return
 	var next := clamp_scroll(follow_step(scroll, Vector2i(player.position), Game.iso_step()), _bounds())
