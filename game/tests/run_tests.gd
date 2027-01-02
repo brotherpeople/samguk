@@ -53,6 +53,7 @@ func _initialize() -> void:
 	var failed := 0
 	var player_files := _player_files()
 	var autoloads := root.get_children()
+	var slow := "--slow" in OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(TEST_DIR)
 	for file in DirAccess.get_files_at("res://tests"):
 		if not file.match("test_*.gd"):
@@ -64,7 +65,8 @@ func _initialize() -> void:
 			continue
 		for method in script.new().get_method_list():
 			var test_name: String = method.name
-			if not test_name.begins_with("test_"):
+			# The slow group (test_slow_*) runs only with `-- --slow`.
+			if not test_name.begins_with("test_") or (test_name.begins_with("test_slow_") and not slow):
 				continue
 			errors.messages.clear()
 			_free_leftovers(autoloads)

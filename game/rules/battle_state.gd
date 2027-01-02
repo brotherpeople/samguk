@@ -282,7 +282,7 @@ func attack(att: Unit, def: Unit) -> Dictionary:
 	return out
 
 func scholar_buff(u: Unit) -> void:
-	var targets: Array[Unit] = _buff_targets(u)
+	var targets: Array[Unit] = buff_targets(u)
 	var morale: Array[int] = []  # of each target, after the buff
 	for other in targets:
 		other.buff_turn = turn + 1
@@ -443,7 +443,7 @@ func _adjacent_allies(u: Unit) -> Array[Unit]:
 	return found
 
 # The allies beside u, and those farther off that its equipment reaches.
-func _buff_targets(u: Unit) -> Array[Unit]:
+func buff_targets(u: Unit) -> Array[Unit]:
 	var found := _adjacent_allies(u)
 	var reach := 1 + int(rules.gear(u, "buff_range"))
 	for other in units:

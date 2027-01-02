@@ -107,6 +107,16 @@ func test_scholar_joins_most_allies_and_buffs():
 	eq(scholar.cell, Vector2i(2, 1)); ok(scholar.acted)
 	eq(a.buff_turn, 2); eq(b.buff_turn, 2)
 
+func test_scholar_uses_its_buff_range():
+	R.equipment["jukgan"] = {"buff_range": 1}
+	var scholar = mk("scholar", Vector2i(0, 0)); scholar.equip = "jukgan"
+	var far = mk("foot", Vector2i(2, 0)); far.acted = true
+	mk("foot", Vector2i(11, 3), 1)
+	var p = ai.plan(s, scholar)
+	eq(p.move_to, Vector2i(0, 0), "already in reach: stays")
+	ai.run_phase(s)
+	eq(far.buff_turn, 2)
+
 func test_lone_scholar_stays():
 	var scholar = mk("scholar", Vector2i(3, 1))
 	mk("foot", Vector2i(11, 3), 1)
