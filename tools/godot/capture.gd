@@ -110,11 +110,9 @@ func _battle(game: Node) -> void:
 	await _snap("battle_end_turn_confirm")
 	await _press("ui_cancel")
 	await _wait(30)
-	for tab: int in [1, 2, 0]:
-		view.hud.tab = tab
-		view._refresh_hud()
-		await _wait(10)
-		await _snap("battle_tab_%d" % tab)
+	view._refresh_hud()
+	await _wait(10)
+	await _snap("battle_lists")
 	view._end_turn()
 	for i in 40:
 		await _wait(30)
