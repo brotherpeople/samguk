@@ -4,13 +4,15 @@ extends Node2D
 
 signal conditions_closed
 
-enum State {IDLE, SELECTED, MOVED, TARGET, ANIM, HIT_AND_RUN, ENEMY_PHASE, RESULT, NOTICE, MENU, TALK}
+enum State {IDLE, SELECTED, MOVED, TARGET, ANIM, HIT_AND_RUN, ENEMY_PHASE, RESULT, NOTICE, MENU, TALK, SORTIE, ITEM_TARGET}
 
 const MAP := "chiyang"  # the only map so far
 
 const NOT_MOVABLE := "이동 가능한 유닛이 아닙니다"
 const NOTICE_FRAMES := 180
 const VICTORY_LINE := "승리하였습니다!"
+const NO_ITEMS := "도구가 없습니다!"
+const NOBODY_TO_USE_ON := "효과를 볼 장수가 없습니다"
 
 var battle: BattleState
 var state := State.IDLE:
@@ -27,6 +29,9 @@ var hud := Hud.new()
 var fx := Fx.new()
 var notice := Notice.new()
 var func_menu := FuncMenu.new()
+var items_menu := ListMenu.new()  # what the selected unit carries
+var _item := ""  # the one being used
+var sortie: SortieView  # the first step of a new battle; null if there was none
 var dialog := DialogBox.new()
 var _before_talk := State.IDLE  # the state and cursor a talk gives back
 var _cursor_before_talk := true
@@ -35,17 +40,49 @@ var win := ""  # the scene after a victory
 var no_scene_change := false  # tests set it to stay on this screen
 var last_action := ""  # what the result screen's click did
 var _info := {}  # the battle's data file
+var _battle_json := ""
+var _roster: Array[String] = []  # who sorties; empty until picked
 var sprites := {}  # Unit -> UnitSprite
 var _played := 0  # log events already shown
 var _playing := false  # the panel and minimap wait for the effects
 
 func _ready() -> void:
 	add_to_group("dev_view")
-	var battle_json := FileAccess.get_file_as_string("res://data/maps/%s.json" % MAP)
-	_info = JSON.parse_string(battle_json)
+	_battle_json = FileAccess.get_file_as_string("res://data/maps/%s.json" % MAP)
+	_info = JSON.parse_string(_battle_json)
 	battle_name = _info.name
 	win = Game.pending_win if Game.pending_win != "" else "goguryeo_retreat"
-	var restored := _load_battle(battle_json)
+	if _roster.is_empty() and not _restorable():
+		_pick_roster()
+	else:
+		_start()
+
+# The screen's nodes are parented only in _start(): freed before that, on the sortie screen, it
+# takes them with it.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for node in [map_view, cursor, hud, fx, notice, func_menu, items_menu, dialog]:
+			if is_instance_valid(node) and node.get_parent() == null:
+				node.free()
+
+# The officers who go into the battle, from the sortie screen.
+func begin(roster: Array[String]) -> void:
+	_roster = roster.duplicate()
+	if is_node_ready() and battle == null:
+		_start()
+
+# A new battle begins with the officers picked on the sortie screen.
+func _pick_roster() -> void:
+	state = State.SORTIE
+	sortie = SortieView.new()
+	add_child(sortie)
+	var last := Game.last_roster
+	Game.last_roster = []
+	begin(await sortie.open(_info, Game.state, last))
+
+# Builds the battle and its screen.
+func _start() -> void:
+	var restored := _load_battle(_battle_json)
 	add_child(map_view)
 	map_view.map_size = battle.map.size
 	for u in battle.units:
@@ -57,13 +94,18 @@ func _ready() -> void:
 	cursor.setup(map_view)
 	map_view.layer.add_child(cursor)
 	hud.setup(battle.rules)
+	for id: String in _info.officer_lines:
+		hud.faces[id] = Game.officers[id].face
+	var lines: Dictionary = _info.officer_lines.duplicate()
 	for entry: Dictionary in _info.units:
 		if entry.has("face"):
 			hud.faces[entry.id] = entry.face
-		if entry.has("thought"):
-			hud.thoughts[entry.id] = entry.thought
-		if entry.has("retreat_line"):
-			fx.retreat_lines[entry.id] = entry.retreat_line
+		lines[entry.id] = entry
+	for id: String in lines:
+		if lines[id].has("thought"):
+			hud.thoughts[id] = lines[id].thought
+		if lines[id].has("retreat_line"):
+			fx.retreat_lines[id] = lines[id].retreat_line
 	for u in battle.units:
 		if u.hidden:
 			hud.unshown[u] = true
@@ -71,6 +113,7 @@ func _ready() -> void:
 	add_child(fx)
 	add_child(notice)
 	add_child(func_menu)
+	add_child(items_menu)
 	dialog.window = Rect2(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
 	add_child(dialog)  # last: it hears the mouse before the notice and the menu
 	dialog.advanced.connect(fx.sound.bind("accept"))
@@ -79,6 +122,7 @@ func _ready() -> void:
 	func_menu.fx = fx
 	fx.setup(battle, map_view, cursor, hud, sprites, notice, dialog)
 	hud.menu_accepted.connect(fx.sound.bind("accept"))
+	items_menu.chosen.connect(_on_item_chosen)
 	cursor.accepted.connect(_on_accept)
 	cursor.cancelled.connect(_on_cancel)
 	cursor.moved.connect(func(_cell: Vector2i): _refresh_hud())
@@ -100,13 +144,23 @@ func _load_battle(battle_json: String) -> bool:
 	var map_txt := FileAccess.get_file_as_string("res://data/maps/%s.txt" % MAP)
 	var rules := RulesData.load_default()
 	var saved: Dictionary = Game.battle_dict
+	var restore := _restorable()
 	Game.battle_dict = {}
-	if not saved.is_empty() and BattleState.valid_dict(saved.state) \
-			and BattleState.known_units(saved.state, battle_json):
+	if restore:
 		battle = BattleState.from_dict(saved.state, map_txt, rules, battle_json)
+		battle.bag = Game.state.bag
+		if battle.start_bag.is_empty():  # a save from before it was kept
+			battle.start_bag = Game.state.bag.duplicate(true)
 		return true
-	battle = BattleState.load_battle(map_txt, battle_json, rules, randi(), Game.state.officer_records())
+	battle = BattleState.load_battle(map_txt, battle_json, rules, randi(), Game.state.officer_records(), _roster)
+	battle.bag = Game.state.bag
+	battle.start_bag = Game.state.bag.duplicate(true)
 	return false
+
+func _restorable() -> bool:
+	var saved: Dictionary = Game.battle_dict
+	return BattleState.valid_dict(saved.get("state")) \
+			and BattleState.known_units(saved.state, _battle_json)
 
 # From black to the map; input stays locked until it is light.
 func _fade_in(conditions_first: bool) -> void:
@@ -124,6 +178,8 @@ func _fade_in(conditions_first: bool) -> void:
 	_refresh_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if battle == null:  # still picking who goes
+		return
 	if state == State.TALK and event.is_action_pressed("ui_accept"):  # the box takes the mouse itself
 		get_viewport().set_input_as_handled()
 		dialog.next()
@@ -203,6 +259,11 @@ func after_result() -> void:
 			Game.goto_scene(win)
 	else:
 		last_action = "restart"
+		for officer: String in battle.start_bag:  # what the lost attempt used comes back
+			if Game.state.bag.has(officer):
+				Game.state.bag[officer].assign(battle.start_bag[officer])
+		Game.last_roster.assign(battle.units.filter(
+				func(u): return u.side == 0 and Game.officers.has(u.id)).map(func(u): return u.id))
 		if not no_scene_change:
 			Game.goto_battle(MAP, win)
 
@@ -343,6 +404,20 @@ func _on_accept(cell: Vector2i) -> void:
 				cursor.jump(selected.cell)
 			else:
 				_after_action()
+		State.ITEM_TARGET:
+			var target := battle.unit_at(cell)
+			fx.sound("accept")
+			cursor.targets = []
+			map_view.clear_range()
+			_begin_animation()
+			var used := battle.use_item(selected, target, _item)
+			await _play_new()
+			cursor.active = true
+			cursor.jump(selected.cell)
+			if used.is_empty():  # nothing was used: the unit still has its action
+				_open_menu()
+			else:
+				_after_action()
 		State.HIT_AND_RUN:
 			if battle.move_range(selected).has(cell):
 				fx.sound("accept")
@@ -360,6 +435,11 @@ func _on_cancel() -> void:
 			map_view.clear_range()
 			cursor.jump(selected.cell)
 			_open_menu()
+		State.ITEM_TARGET:
+			cursor.targets = []
+			map_view.clear_range()
+			cursor.jump(selected.cell)
+			_choose_item()
 		State.HIT_AND_RUN:
 			battle.finish(selected)
 			_after_action()
@@ -467,7 +547,6 @@ func _open_menu() -> void:
 			state = State.TARGET
 			cursor.targets = _attackable()
 			map_view.show_range(_attack_cells())
-			hud.tab = 0  # the preview is on the unit tab
 			cursor.jump(cursor.targets[0])
 		"격려":
 			_begin_animation()
@@ -475,6 +554,8 @@ func _open_menu() -> void:
 			await _play_new()
 			cursor.active = true
 			_after_action()
+		"도구":
+			_choose_item()
 		"대기":
 			battle.finish(selected)
 			_after_action()
@@ -485,6 +566,56 @@ func _open_menu() -> void:
 				_show_moves()
 			else:
 				_open_menu()
+
+# The list of what the selected unit carries, beside it; with nothing, a notice and the menu again.
+func _choose_item() -> void:
+	state = State.MOVED
+	cursor.active = false
+	_refresh_hud()
+	var carried: Array = Game.state.bag.get(selected.officer, [])
+	if carried.is_empty():
+		state = State.NOTICE
+		fx.sound("blocked")
+		await fx.notice(NO_ITEMS, Fx.MESSAGE_FRAMES, selected)
+		_open_menu()
+		return
+	var names: Array[String] = []
+	for id: String in carried:
+		names.append("%s %s" % [Game.items.consumables[id].name, Game.items.consumables[id].effect])
+	var title := "%s의 도구" % selected.name
+	items_menu.open(names, Vector2i.ZERO, [] as Array[int], title)  # to learn its size
+	var at := Hud.menu_position(map_view.cell_to_screen(selected.cell), Vector2i(items_menu.box().size))
+	items_menu.open(names, at, [] as Array[int], title)
+
+# Then who gets it: the unit itself or an ally right beside that would gain by it, picked as an
+# attack's target is.
+func _on_item_chosen(index: int) -> void:
+	if index < 0:
+		_open_menu()
+		return
+	fx.sound("accept")
+	_item = Game.state.bag[selected.officer][index]
+	var cells := {}
+	var targets: Array[Vector2i] = []
+	for d: Vector2i in [Vector2i.ZERO] + BattleMap.DIRS:
+		var c := selected.cell + d
+		if not Rect2i(Vector2i.ZERO, battle.map.size).has_point(c):
+			continue
+		cells[c] = true
+		var u := battle.unit_at(c)
+		if u != null and u.side == selected.side and not battle.item_gain(u, _item).is_empty():
+			targets.append(c)
+	if targets.is_empty():  # the cursor would be free with no targets
+		state = State.NOTICE
+		fx.sound("blocked")
+		await fx.notice(NOBODY_TO_USE_ON, Fx.MESSAGE_FRAMES, selected)
+		_choose_item()
+		return
+	state = State.ITEM_TARGET
+	cursor.active = true
+	cursor.targets = targets
+	map_view.show_range(cells)
+	cursor.jump(targets[0])
 
 func _after_action() -> void:
 	map_view.clear_range()

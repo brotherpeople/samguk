@@ -9,8 +9,15 @@ func _view() -> Node:
 	await Engine.get_main_loop().physics_frame  # until then nodes added to the root do not get ready
 	var v = load("res://view/battle.tscn").instantiate()
 	v.no_scene_change = true
+	v.begin(_recommended())
 	Engine.get_main_loop().root.add_child(v)
 	return v
+
+# A new battle waits on the sortie screen unless it is told who goes.
+func _recommended() -> Array[String]:
+	var ids: Array[String] = []
+	ids.assign(JSON.parse_string(FileAccess.get_file_as_string(CHIYANG + ".json")).sortie.recommended)
+	return ids
 
 func _battle() -> BattleState:
 	return BattleState.load_battle(FileAccess.get_file_as_string(CHIYANG + ".txt"),
@@ -68,15 +75,14 @@ func test_saved_conditions_outlast_the_map():
 	eq(v.battle.victory_text, "바뀐 조건")
 	v.queue_free()
 
-func test_unknown_unit_id_is_rejected():
+# A unit nobody knows is from an older battle: the save is kept, the battle starts over.
+func test_unknown_unit_id_starts_the_battle_over():
 	var g := _game()
 	var d := _battle().to_dict()
 	d.units[0].id = "nobody"
-	g.new_game_state_only()
 	g.save(2, {"map": "chiyang", "win": "chiyang_after", "state": d})
-	g.state.gold = 9
-	ok(not g.read_slot(2), "unknown id")
-	eq(g.state.gold, 9, "nothing changes"); eq(g.battle_dict, {})
+	ok(g.read_slot(2), "unknown id")
+	eq(g.battle_dict, {"map": "chiyang", "win": "chiyang_after", "sortie": true})
 	g.battle_dict = {"map": "chiyang", "win": "chiyang_after", "state": d}
 	var v := await _view()
 	eq(v.battle.units[0].id, "geunchogo", "a fresh battle instead")
@@ -90,10 +96,8 @@ func test_chiyang_names_faces_and_conditions():
 		names[u.id] = u.name
 		faces[u.id] = u.get("face", "")
 		if u.side == 1 and u.id != "goguryeo_leader":
-			eq(faces[u.id], "goguryeo_soldier", u.id)
-	eq(names.goguryeo_leader, "고국원왕"); eq(names.baekje_scholar, "고흥")
-	eq([faces.geunchogo, faces.geungusu, faces.makgohae, faces.baekje_scholar, faces.goguryeo_leader],
-		["geunchogo", "geungusu", "makgohae", "goheung", "gogugwon"])
+			eq(faces[u.id], "goguryeo_" + u.cls, u.id)
+	eq([names.goguryeo_leader, faces.goguryeo_leader], ["고국원왕", "gogugwon"])
 	eq(d.victory, "고구려 왕 고국원왕을 물리치거나 적을 모두 무찌른다")
 	eq(d.defeat, "근초고왕이 물러나거나 20턴이 지난다")
 
@@ -155,9 +159,8 @@ func test_conditions_wait_for_a_click():
 
 func test_portrait_faces():
 	var v := await _view()
-	eq(v.hud.faces.get("baekje_scholar"), "goheung")
-	eq(v.hud.faces.get("goguryeo_foot"), "goguryeo_soldier")
-	ok(not v.hud.faces.has("baekje_foot_1"), "no face, empty box")
+	eq(v.hud.faces.get("goheung"), "goheung")
+	eq(v.hud.faces.get("goguryeo_foot"), "goguryeo_foot")
 	v.queue_free()
 
 # The window being spoken in.
@@ -233,7 +236,7 @@ func test_voice_off_the_map_keeps_the_camera():
 	await until(func(): return v.state == v.State.IDLE, 600, "the player's turn")
 	var scroll: Vector2i = v.map_view.scroll
 	var cases := [
-		[{"cmd": "say", "who": "goguryeo_ambush_1", "text": "…"}, "goguryeo_soldier", "고구려 매복 기병"],
+		[{"cmd": "say", "who": "goguryeo_ambush_1", "text": "…"}, "goguryeo_cavalry", "고구려 매복 기병"],
 		[{"cmd": "say", "who": "herald", "face": "goheung", "name": "전령", "text": "…"}, "goheung", "전령"]]
 	for case: Array in cases:
 		v.fx.talk([case[0]])
@@ -293,8 +296,7 @@ func test_an_event_on_a_move_marks_the_goal_cells():
 
 func test_retreat_lines_come_from_the_map():
 	var v := await _view()
-	eq(v.fx.retreat_lines.keys(),
-			["geunchogo", "geungusu", "makgohae", "baekje_scholar", "goguryeo_leader"])
+	eq(v.fx.retreat_lines.keys(), Game.officers.keys() + ["goguryeo_leader"])
 	eq(v.fx.retreat_lines.get("goguryeo_leader"), "이런…. 퇴각해야겠다.")
 	v.queue_free()
 
@@ -304,6 +306,7 @@ func _recorded(seen: Array) -> Node:
 	var v = load("res://view/battle.tscn").instantiate()
 	v.no_scene_change = true
 	v.notice.closed.connect(func(): seen.append(v.hud._message))
+	v.begin(_recommended())
 	Engine.get_main_loop().root.add_child(v)
 	return v
 
@@ -580,10 +583,14 @@ func _panel_click(v: Node, at: Vector2) -> void:
 	event.pressed = true
 	v.hud._unhandled_input(event)
 
-# Clicks the unit's row on its side's tab.
 func _list_click(v: Node, u: Unit) -> void:
-	_panel_click(v, Hud.TAB_RECTS[u.side + 1].get_center())
-	_panel_click(v, Hud.row_rect(v.hud.list_rows(u.side).find(u)).get_center())
+	_panel_click(v, Hud.row_rect(u.side, v.hud.list_rows(u.side).find(u)).get_center())
+
+# The mouse on the map: the panel shows the unit under the cursor.
+func _point_at_map(v: Node) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = Vector2(MapView.ORIGIN + Vector2i(16, 16))
+	v.hud._unhandled_input(event)
 
 func test_list_rows_skip_hidden_keep_down():
 	var v := await _quiet()
@@ -607,18 +614,16 @@ func test_talk_hides_the_cursor():
 	ok(v.cursor.visible)
 	v.queue_free()
 
-func test_attack_targeting_opens_the_unit_tab():
+func test_attack_targeting_shows_the_preview():
 	var v := await _quiet()
 	var king := _named_unit(v, "geunchogo")
 	var foe := _named_unit(v, "goguryeo_foot")
 	foe.cell = king.cell + Vector2i(1, 0)
 	v.selected = king
-	v.hud.tab = 2
-	v.cursor.jump(foe.cell)
-	eq(v.hud.tab, 2, "a hover leaves the tab")
 	v._open_menu()
+	_point_at_map(v)
 	v.hud._menu.chosen.emit("공격")
-	eq([v.state, v.hud.tab, v.hud.box_lines()[0]], [v.State.TARGET, 0, "공격 예상"])
+	eq([v.state, v.hud.info_unit(), v.hud.box_lines()[0]], [v.State.TARGET, foe, "공격 예상"])
 	v.queue_free()
 
 func test_end_mark_only_on_windows_that_wait():
@@ -632,13 +637,6 @@ func test_end_mark_only_on_windows_that_wait():
 	await until(func(): return v.notice._open, 300, "the victory window")
 	eq([v.hud._message, v.hud.waiting_window()], [v.VICTORY_LINE, true])
 	await _to_the_end(v)
-	v.queue_free()
-
-func test_tabs_switch():
-	var v := await _quiet()
-	eq(v.hud.tab, 0)
-	_panel_click(v, Hud.TAB_RECTS[1].get_center())
-	eq(v.hud.tab, 1)
 	v.queue_free()
 
 func test_list_click_selects():
@@ -683,6 +681,7 @@ func test_list_click_selects():
 func test_thought_or_preview():
 	var v := await _quiet()
 	var king := _named_unit(v, "geunchogo")
+	_point_at_map(v)
 	v.cursor.jump(king.cell)
 	eq(v.hud.box_lines(), ["내가 물러나면 이", "싸움은 끝이다."] as Array[String])
 	v.cursor.jump(Vector2i(0, 0))

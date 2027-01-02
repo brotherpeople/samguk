@@ -3,9 +3,9 @@ extends "res://tests/t.gd"
 # The two camps inside their tents (spec 3.6): the leader seated at the far end of the map table.
 
 const LEADERS := {"chiyang_camp": "geunchogo", "goguryeo_camp": "gogugwon"}
-const OFFICERS := {"chiyang_camp": ["geungusu", "makgohae", "goheung"], "goguryeo_camp": ["myeongrimu"]}
+const OFFICERS := {"chiyang_camp": ["geungusu", "makgohae", "goheung", "aji", "mongnageunja", "geochil"], "goguryeo_camp": ["myeongrimu"]}
 # The two rows of chiyang_camp, left and right of the table.
-const ROWS := [["geungusu", "goheung", "soldier_a"], ["makgohae", "soldier_b", "sagwan"]]
+const ROWS := [["geungusu", "goheung", "aji"], ["makgohae", "mongnageunja", "geochil"]]
 # The say and narrate texts as they were before the move.
 const LINES := {
 	"chiyang_camp": [
@@ -129,6 +129,13 @@ func test_chiyang_officers_stand_in_two_even_rows():
 			var at := Iso.to_px(c)
 			ok(at.y <= pole.y or at.y - 32 >= pole.y or absi(at.x - pole.x - 7) >= 16, "banner %s %s" % [pole, c])
 
+func test_the_three_from_the_south_stand_in_the_camp():
+	var d := SceneView.read_scene("chiyang_camp")
+	for id: String in ["aji", "mongnageunja", "geochil"]:
+		var a := _actor(d, id)
+		eq([a.get("sprite"), a.get("face"), a.get("still")], [id, id, true], id)
+		ok(not d.script.any(func(c): return str(c.get("who")) == id or str(c.get("to")) == id), id + " says nothing")
+
 # Scene 7 is the room of scene 2 again: 「고구려 군막 안(장면 2와 같은 방)」.
 func test_goguryeo_front_is_the_goguryeo_camp():
 	var camp := SceneView.read_scene("goguryeo_camp")
@@ -141,6 +148,8 @@ func test_goguryeo_front_is_the_goguryeo_camp():
 	v.dialog.fast = true
 	await until(func():
 			v.dialog.next()
+			if v._func.ask.question != "":  # the save offered before the battle
+				v._func.ask.answer(false)
 			return v.last_goto != "", 900, "goguryeo_front")
 	eq(v.actor("goguryeo_soldier").cell, Vector2i(int(camp.actors[2].cell[0]), 11), "out by the way in")
 	v.queue_free()

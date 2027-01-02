@@ -64,6 +64,7 @@ func _run() -> void:
 	var game := root.get_node("Game")
 	game.store = SaveStore.new(SAVE_DIR)
 	game.settings_path = SAVE_DIR + "settings.json"
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)  # CLICK_AT is for 1280×800
 	change_scene_to_file("res://view/title.tscn")
 	await _wait(60)
 	await _snap("title")
@@ -80,8 +81,12 @@ func _run() -> void:
 func _battle(game: Node) -> void:
 	game.battle_dict = {}
 	game.goto_battle("chiyang", "chiyang_after")
-	await _talk("battle_start", 8, 40)
+	await _wait(40)
 	var view = current_scene
+	await _snap("battle_sortie")
+	view.begin(view.sortie.picked.duplicate())  # the recommended officers
+	view.sortie.visible = false
+	await _talk("battle_start", 8, 40)
 	for i in 20:  # 남은 시작 대화와 조건 창
 		if view.state == view.State.IDLE:
 			break
@@ -105,11 +110,9 @@ func _battle(game: Node) -> void:
 	await _snap("battle_end_turn_confirm")
 	await _press("ui_cancel")
 	await _wait(30)
-	for tab: int in [1, 2, 0]:
-		view.hud.tab = tab
-		view._refresh_hud()
-		await _wait(10)
-		await _snap("battle_tab_%d" % tab)
+	view._refresh_hud()
+	await _wait(10)
+	await _snap("battle_lists")
 	view._end_turn()
 	for i in 40:
 		await _wait(30)

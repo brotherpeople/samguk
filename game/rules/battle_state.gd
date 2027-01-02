@@ -18,6 +18,10 @@ var defeat_text := ""
 var fired: Array[String] = []  # ids of the events that have happened
 var events: Array = []
 var ended_turn := 0  # the last turn whose enemy phase is over
+var bag := {}  # GameState.bag itself, so that what is used is gone for good; not saved here
+var start_bag := {}  # a copy of it as the battle began, for a retry; {} if not known
+
+const LEADER := "geunchogo"  # the officer whose side it is
 
 # For a map that names none.
 const DEFAULT_WIN := {"type": "defeat_all"}
@@ -35,10 +39,12 @@ const _INT_FIELDS := ["side", "might", "lead", "level", "troops", "max_troops", 
 const _BOOL_FIELDS := ["acted", "is_leader", "is_flag", "hit_and_run", "hidden"]
 # Keys an older battle save lacks, by type: the battle's and each unit's. from_dict fills them in.
 const _OPTIONAL := {"win": TYPE_DICTIONARY, "lose": TYPE_DICTIONARY, "victory": TYPE_STRING,
-		"defeat": TYPE_STRING, "fired": TYPE_ARRAY, "officer": TYPE_STRING, "exp": TYPE_INT}
+		"defeat": TYPE_STRING, "fired": TYPE_ARRAY, "start_bag": TYPE_DICTIONARY, "officer": TYPE_STRING, "equip": TYPE_STRING, "exp": TYPE_INT}
 
+# Our side is the officers of `roster`, on the data's sortie slots in order; an empty roster is the
+# recommended one. The data's units are the rest.
 static func load_battle(map_txt: String, battle_json: String, rules_data: RulesData, seed_value: int,
-		officers := {}) -> BattleState:  # officer id -> {level, exp}
+		officers := {}, roster: Array[String] = []) -> BattleState:  # officers: id -> {level, exp, equip}
 	var s := BattleState.new()
 	s.rules = rules_data
 	s.map = BattleMap.from_text(map_txt, rules_data)
@@ -46,6 +52,10 @@ static func load_battle(map_txt: String, battle_json: String, rules_data: RulesD
 	s.rng.seed = seed_value
 	var data: Dictionary = JSON.parse_string(battle_json)
 	s.read_conditions(data)
+	var sortie: Dictionary = data.get("sortie", {})
+	var going: Array = roster if not roster.is_empty() else sortie.get("recommended", [])
+	for i in going.size():
+		s.units.append(s._officer_unit(going[i], sortie.slots[i], officers.get(going[i], {})))
 	for entry: Dictionary in data.units:
 		var u := Unit.new()
 		for key in _TEXT_FIELDS:
@@ -61,15 +71,31 @@ static func load_battle(map_txt: String, battle_json: String, rules_data: RulesD
 		u.hit_and_run = entry.get("hit_and_run", false)
 		u.hidden = entry.get("hidden", false)
 		u.appear_turn = int(entry.get("appear_turn", rules_data.flag.ambush_turn if u.hidden else -1))
-		u.officer = entry.get("officer", "")
-		if officers.has(u.officer):
-			var record: Dictionary = officers[u.officer]
-			u.max_troops += (int(record.level) - u.level) * int(rules_data.growth.troops_per_level)
-			u.troops = u.max_troops
-			u.level = int(record.level)
-			u.exp = int(record.exp)
 		s.units.append(u)
 	return s
+
+# Without a record the officer comes at the start level, with nothing carried.
+func _officer_unit(id: String, cell: Array, record: Dictionary) -> Unit:
+	var data: Dictionary = rules.officers[id]
+	var start := int(rules.start_levels[id])
+	var u := Unit.new()
+	u.id = id
+	u.officer = id
+	for key in ["name", "nation", "cls"]:
+		u.set(key, data[key])
+	u.might = int(data.might)
+	u.lead = int(data.lead)
+	u.level = int(record.get("level", start))
+	u.exp = int(record.get("exp", 0))
+	u.equip = record.get("equip", "")
+	# The data's troops are those of the start level.
+	u.max_troops = int(data.troops) + (u.level - start) * int(rules.growth.troops_per_level)
+	u.troops = u.max_troops
+	u.morale = rules.morale.start
+	u.cell = Vector2i(int(cell[0]), int(cell[1]))
+	u.is_leader = id == LEADER
+	u.is_flag = u.cls == "flag"
+	return u
 
 # The conditions, their texts and the events of the battle's data file.
 func read_conditions(data: Dictionary) -> void:
@@ -87,13 +113,14 @@ func to_dict() -> Dictionary:
 		for key in _TEXT_FIELDS + _INT_FIELDS + _BOOL_FIELDS:
 			entry[key] = u.get(key)
 		entry.officer = u.officer
+		entry.equip = u.equip
 		entry.exp = u.exp
 		saved_units.append(entry)
 	# The seed and state are 64-bit, more than a JSON number holds.
 	return {"turn": turn, "phase": phase, "result": result, "flag_fallen": flag_fallen.duplicate(),
 			"rng_seed": str(rng.seed), "rng_state": str(rng.state), "units": saved_units,
 			"win": win, "lose": lose, "victory": victory_text, "defeat": defeat_text,
-			"fired": fired.duplicate()}
+			"fired": fired.duplicate(), "start_bag": start_bag.duplicate(true)}
 
 # Whether d has all that from_dict reads, in the right types.
 static func valid_dict(d) -> bool:
@@ -107,7 +134,8 @@ static func valid_dict(d) -> bool:
 		return false
 	if not (d.get("rng_seed") is String and d.get("rng_state") is String and d.get("units") is Array):
 		return false
-	if not _valid_optional(d) or not SaveStore.is_strings(d.get("fired", [])):
+	if not _valid_optional(d) or not SaveStore.is_strings(d.get("fired", [])) \
+			or not d.get("start_bag", {}).values().all(SaveStore.is_strings):
 		return false
 	if not (Conditions.valid(d.get("win", {})) and Conditions.valid(d.get("lose", {}))):
 		return false
@@ -132,9 +160,10 @@ static func _valid_optional(d: Dictionary) -> bool:
 			return false
 	return true
 
-# Whether every unit of d, which is valid_dict, is one of the battle's.
+# Whether every unit of d, which is valid_dict, is one of the battle's: an enemy of its data or an officer.
 static func known_units(d: Dictionary, battle_json: String) -> bool:
 	var ids: Array = JSON.parse_string(battle_json).units.map(func(entry): return entry.id)
+	ids.append_array(SaveStore.read_json("res://data/officers.json").keys())
 	return d.units.all(func(entry): return entry.id in ids)
 
 # null unless valid_dict(d). The battle's data file gives the events, which are not saved, and
@@ -160,9 +189,7 @@ static func from_dict(d: Dictionary, map_txt: String, rules_data: RulesData, bat
 	s.victory_text = d.get("victory", s.victory_text)
 	s.defeat_text = d.get("defeat", s.defeat_text)
 	s.fired.assign(d.get("fired", []))
-	var officers := {}  # unit id -> officer id, as the data file has them
-	for entry: Dictionary in data.units:
-		officers[entry.id] = entry.get("officer", "")
+	s.start_bag = d.get("start_bag", {}).duplicate(true)
 	for entry: Dictionary in d.units:
 		var u := Unit.new()
 		for key in _TEXT_FIELDS + _BOOL_FIELDS:
@@ -170,8 +197,9 @@ static func from_dict(d: Dictionary, map_txt: String, rules_data: RulesData, bat
 		for key in _INT_FIELDS:
 			u.set(key, int(entry[key]))
 		u.cell = Vector2i(int(entry.cell[0]), int(entry.cell[1]))
-		u.officer = entry.get("officer", officers.get(u.id, ""))
+		u.officer = entry.get("officer", u.id if rules_data.officers.has(u.id) else "")
 		u.exp = int(entry.get("exp", 0))
+		u.equip = entry.get("equip", "")
 		s.units.append(u)
 	return s
 
@@ -254,7 +282,7 @@ func attack(att: Unit, def: Unit) -> Dictionary:
 	return out
 
 func scholar_buff(u: Unit) -> void:
-	var targets: Array[Unit] = _adjacent_allies(u)
+	var targets: Array[Unit] = buff_targets(u)
 	var morale: Array[int] = []  # of each target, after the buff
 	for other in targets:
 		other.buff_turn = turn + 1
@@ -264,6 +292,32 @@ func scholar_buff(u: Unit) -> void:
 	if not targets.is_empty():  # nobody to encourage, nothing learned
 		_gain_exp(u, rules.growth.exp_buff)
 	finish(u)
+
+# What the item would add to target, as {troops, morale}; {} if nothing.
+func item_gain(target: Unit, item: String) -> Dictionary:
+	var data: Dictionary = rules.consumables[item]
+	var troops := mini(int(data.get("troops", 0)), target.max_troops - target.troops)
+	var morale := mini(int(data.get("morale", 0)), rules.morale.max - target.morale)
+	return {"troops": troops, "morale": morale} if troops > 0 or morale > 0 else {}
+
+# One of the things user carries, on itself or an ally right beside. {troops, morale}: what it really
+# gave; {} if it cannot be used so or would give nothing, and nothing changes. The user has then acted.
+func use_item(user: Unit, target: Unit, item: String) -> Dictionary:
+	var carried: Array = bag.get(user.officer, [])
+	if user.acted or hit_and_run_pending(user) or item not in carried \
+			or not (target == user or target in _adjacent_allies(user)):
+		return {}
+	var gain := item_gain(target, item)
+	if gain.is_empty():
+		return {}
+	target.troops += gain.troops
+	_shift_morale(target, gain.morale)
+	carried.erase(item)  # the first of its kind
+	log.append({"type": "item", "unit": user, "target": target, "item": item,
+			"stat": "troops" if rules.consumables[item].has("troops") else "morale",
+			"amount": gain.troops, "troops": target.troops, "morale": gain.morale})
+	finish(user)
+	return gain
 
 func finish(u: Unit) -> void:
 	u.acted = true
@@ -368,7 +422,7 @@ func _move_budget(u: Unit) -> int:
 	return _runner_budget if hit_and_run_pending(u) else _budget(u)
 
 func _budget(u: Unit) -> int:
-	var budget: int = rules.classes[u.cls].move
+	var budget: int = rules.classes[u.cls].move + int(rules.gear(u, "move"))
 	if u.morale <= rules.morale.waver_at:
 		budget -= rules.morale.waver_move
 	return budget
@@ -385,6 +439,16 @@ func _adjacent_allies(u: Unit) -> Array[Unit]:
 	for d in BattleMap.DIRS:
 		var other := unit_at(u.cell + d)
 		if other != null and other.side == u.side:
+			found.append(other)
+	return found
+
+# The allies beside u, and those farther off that its equipment reaches.
+func buff_targets(u: Unit) -> Array[Unit]:
+	var found := _adjacent_allies(u)
+	var reach := 1 + int(rules.gear(u, "buff_range"))
+	for other in units:
+		var distance := absi(other.cell.x - u.cell.x) + absi(other.cell.y - u.cell.y)
+		if distance > 1 and distance <= reach and other.side == u.side and other.alive() and not other.hidden:
 			found.append(other)
 	return found
 

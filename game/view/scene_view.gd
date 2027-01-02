@@ -585,11 +585,21 @@ func _run_command(c: Dictionary) -> void:
 		"goto":
 			_enter({"to": c.scene})
 		"battle":
-			_leave("battle " + c.map, Game.goto_battle.bind(c.map, c.win))
+			await _to_battle(c.map, c.win)
 		"title":
 			_leave("title", Game.goto_title)
 		_:
 			push_error("unknown script command: %s" % c.cmd)
+
+# Where the army has a way to march, the city map shows it and offers the save there.
+func _to_battle(map: String, win: String) -> void:
+	if not Game.march_of(map).is_empty():
+		await _leave("march " + map, Game.goto_march.bind(map, win))
+		return
+	_leaving = true  # locked while it asks
+	_stop_all()
+	await _func.offer_save({"map": map, "win": win, "sortie": true})
+	await _leave("battle " + map, Game.goto_battle.bind(map, win))
 
 # A speaker without a figure in the scene, such as a voice, speaks from the bottom, with the "face"
 # and "name" `voice` gives, if any. `to` is the listener's id or null; `box` is "top", "bottom" or ""

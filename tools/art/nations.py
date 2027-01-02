@@ -5,7 +5,8 @@ from kit import mx, outline
 from palette import MIX
 from units import HEAD, HEAD_S, TORSO, LEGS, RIDER
 
-CL = ["wyb", "srR", "cnN"]; HC = ["whHK", "sbBK", "hHBK"]
+# 0 백제, 1 고구려, 2 신라, 3 마한, 4 가야. 마한·가야 부대는 아군으로 합류한 것이라 등에 백제 노랑 깃발을 꽂는다
+CL = ["wyb", "srR", "cnN", "lgG", "nnN"]; HC = ["whHK", "sbBK", "hHBK", "whHK", "whHK"]
 TUNIC = {"h": "r", "w": "q", "H": "R"}
 GOLD = {"h": "b", "w": "y", "H": "B"}
 
@@ -31,6 +32,13 @@ def headx(rows, style, nat):
         out[bi-2][l+1] = "w"; out[bi-2][r-1] = "w"
     elif style == "band":
         out[bi] = list("." * l + "q" + "r" * (r-l-1) + "R" + "." * (len(br)-r-1))
+    elif style == "mahan":  # 초록 끈으로 묶은 상투
+        out[bi] = list("." * l + "q" + "r" * (r-l-1) + "R" + "." * (len(br)-r-1))
+        top = next(i for i in range(bi) if rows[i].strip("."))
+        xs = [x for x, c in enumerate(rows[top]) if c != "."]
+        for x in xs: out[top][x] = "r"
+        if top > 0:
+            for x in xs: out[top-1][x] = "K"
     else:  # 상투에 붉은 꽃
         out[bi] = list("." * l + "K" * (r-l+1) + "." * (len(br)-r-1))
         top = next(i for i in range(bi) if rows[i].strip("."))
@@ -98,7 +106,7 @@ def draw(line_, nat, tier, f, pal=MIX, mirror=False):
     if line_ == "horse" or (line_ == "bow" and nat == 1):
         style = "knot" if (nat, line_, top) == (2, "horse", True) else "helm" if nat != 1 or (line_ == "horse" and top) else "cap"
     else:
-        style = "band" if (nat, line_, top) == (0, "bow", True) else "cap" if nat == 1 else "helm"
+        style = "band" if (nat, line_, top) == (0, "bow", True) else "cap" if nat == 1 else "mahan" if nat == 3 else "helm"
     rm = TUNIC if tier == 0 or (nat, line_, top) == (2, "horse", True) else GOLD if nat == 0 and top else None
     weapon = {(1, "foot"): "axe", (2, "foot"): "pike", (2, "bow"): "xbow", (2, "horse"): "sword"}.get((nat, line_), None) if top else None
 
@@ -110,6 +118,9 @@ def draw(line_, nat, tier, f, pal=MIX, mirror=False):
         elif line_ == "foot" and style == "helm" and nat == 0:
             feather([(12, 1+b), (8, b), (4, b), (1, 2+b)]); feather([(11, 3+b), (7, 3+b), (3, 5+b), (1, 8+b)])
             if top: feather([(10, 5+b), (7, 6+b), (5, 9+b)])
+        if nat >= 3:  # 백제 노랑 깃발
+            part([("l", [(5, 26), (5, 1)], 1.4)], "bbB", "K")
+            part([("p", [(6, 1), (12, 1+f), (10, 4), (12, 7+f), (6, 7)])], "wyy", "K")
         if line_ == "bow":
             for i, c in enumerate("wyw"): line((2+i*2, 5+b), (4+i, 11+b), "B" if i % 2 else "b"); put(2+i*2, 4+b, c); put(2+i*2, 5+b, c); put(3+i*2, 5+b, c)
             part([("l", [(5, 12+b), (9, 21+b)], 3)], "sbB"); line((4, 12+b), (6, 11+b), "y")

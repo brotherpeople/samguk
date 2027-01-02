@@ -124,6 +124,11 @@ static func notice_lines(event: Dictionary) -> Array[String]:
 		"event":
 			if event.changed:
 				lines.append("승리 조건이 바뀌었습니다")
+		"item":
+			if event.stat == "troops":
+				lines.append("%s의 병력이 늘었습니다" % event.target.name)
+			else:
+				lines.append("%s의 사기가 올랐습니다" % event.target.name)
 		"buff":
 			for u: Unit in event.targets:
 				lines.append(u.name + "의 사기가 올라갑니다")
@@ -203,11 +208,18 @@ func _avoid(u: Unit) -> Rect2:
 func level_up(u: Unit, frames: int) -> Signal:
 	_follow(u.cell)
 	_troops[u] = u.troops
-	_hud.show_unit(u)
+	_feature(u)
 	return notice(notice_lines({"type": "level", "unit": u})[0], frames, u)
+
+# An officer who did not sortie says nothing.
+func _is_present(c: Dictionary) -> bool:
+	if c.cmd != "say" or not _battle.rules.officers.has(c.who):
+		return true
+	return _battle.units.any(func(u): return u.id == c.who)
 
 # The lines of one talk ("say", or "narrate" over the map), one at a time.
 func talk(commands: Array) -> void:
+	commands = commands.filter(_is_present)
 	if commands.is_empty():
 		return
 	talk_changed.emit(true)
@@ -371,7 +383,7 @@ func _play(events: Array) -> void:
 			"heal":
 				_follow(event.unit.cell)
 				_troops[event.unit] = event.troops
-				_hud.show_unit(event.unit)
+				_feature(event.unit)
 				if event.amount > 0:
 					var number := _number(event.unit, "+%d" % event.amount)
 					await _rise(number)
@@ -380,16 +392,33 @@ func _play(events: Array) -> void:
 				_morale[event.unit] += event.morale
 				_hud.queue_redraw()
 				await notice(lines[0], MESSAGE_FRAMES, event.unit)
+			"item":  # the line stays up while the bar rises and the number shows
+				var target: Unit = event.target
+				_follow(target.cell)
+				_feature(target)
+				_hud.show_message(lines[0], _avoid(target))
+				await wait(STEP_PAUSE)
+				var number: Number = null
+				if event.stat == "troops":
+					await _step(_troops, target, event.troops, target.max_troops)
+					number = _number(target, "+%d" % event.amount)
+					await _rise(number)
+				else:
+					await _step(_morale, target, _morale[target] + event.morale, _battle.rules.morale.max)
+				await _notice.wait(MESSAGE_FRAMES)
+				if number != null:
+					number.queue_free()
 			"buff":
 				# One at a time: a sprite still blinking when play() ends would be left hidden.
 				for k in event.targets.size():
 					var target: Unit = event.targets[k]
 					_follow(target.cell)
-					_hud.show_unit(target)
+					_feature(target)
 					await _sprites[target].blink(1)
 					await _step(_morale, target, event.morale[k], _battle.rules.morale.max)
 					await notice(lines[k], MESSAGE_FRAMES, target)
 	_sync_shown()
+	_hud.effect_unit = null
 	_hud.queue_redraw()
 	for u: Unit in _sprites:
 		_sprites[u].held = false
@@ -415,7 +444,7 @@ func _collapse(units: Array, lines: Array[String]) -> void:
 		var u: Unit = units[k]
 		_map_view.center(u.cell)
 		_hud.scroll_minimap(_map_view.scroll)
-		_hud.show_unit(u)
+		_feature(u)
 		await _sprites[u].blink(1)
 		await _step(_troops, u, u.troops, u.max_troops)
 		await _step(_morale, u, u.morale, _battle.rules.morale.max)
@@ -445,7 +474,7 @@ func _strike(att: Unit, def: Unit, damage: int, troops: int, counter: bool, phal
 		for i in LUNGE_FRAMES:
 			await get_tree().physics_frame
 			from.position += toward * LUNGE_STEP * way
-	_hud.show_unit(def)
+	_feature(def)
 	sound("hit")
 	await to.blink(3)
 	var numbers: Array[Number] = [_number(def, str(damage))]
@@ -491,6 +520,11 @@ func _fade(steps: int, to_dark: bool) -> void:
 func _apply_level() -> void:
 	_shade.material.set_shader_parameter("steps", level)
 	_shade.visible = level > 0
+
+# The panel shows u until these effects are over.
+func _feature(u: Unit) -> void:
+	_hud.effect_unit = u
+	_hud.show_unit(u)
 
 func _follow(c: Vector2i) -> void:
 	_map_view.follow(c)

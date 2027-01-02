@@ -1,20 +1,23 @@
 {
   "equipment": {
-    "hwandu": {"name": "환두대도", "effect": "공격 +5%"},
-    "gangcheol": {"name": "강철창", "effect": "공격 +5%"},
-    "cheolgap": {"name": "철갑", "effect": "방어 +5%"},
-    "jukgan": {"name": "죽간", "effect": "격려 범위 +1"}
+    "hwandu": {"name": "환두대도", "effect": "공격 +5%", "atk": 0.05},
+    "gangcheol": {"name": "강철창", "effect": "공격 +5%", "atk": 0.05},
+    "cheolgap": {"name": "철갑", "effect": "방어 +5%", "def": 0.05},
+    "jukgan": {"name": "죽간", "effect": "격려 범위 +1", "buff_range": 1},
+    "gajuksin": {"name": "가죽신", "effect": "이동 +1", "move": 1},
+    "soetugu": {"name": "쇠투구", "effect": "방어 +5%", "def": 0.05},
+    "yongbineul": {"name": "용의비늘", "effect": "방어 +8%", "def": 0.08}
   },
   "consumables": {
-    "yakcho": {"name": "약초", "effect": "병력+300", "price": 50},
-    "tangyak": {"name": "탕약", "effect": "병력+800", "price": 150},
-    "takju": {"name": "탁주", "effect": "사기+20", "price": 80}
+    "yakcho": {"name": "약초", "effect": "병력+300", "price": 50, "troops": 300},
+    "tangyak": {"name": "탕약", "effect": "병력+800", "price": 150, "troops": 800},
+    "takju": {"name": "탁주", "effect": "사기+20", "price": 80, "morale": 20}
   },
   "start": {
     "gold": 500,
-    "officers": ["geunchogo", "geungusu", "makgohae", "goheung"],
-    "equip": {"geunchogo": "hwandu", "geungusu": "gangcheol", "makgohae": "cheolgap", "goheung": "jukgan"},
-    "levels": {"geunchogo": 8, "geungusu": 6, "makgohae": 6, "goheung": 5}
+    "officers": ["geunchogo", "geungusu", "makgohae", "goheung", "aji", "mongnageunja", "geochil", "haeru", "sao", "gukji"],
+    "equip": {"geunchogo": "hwandu", "geungusu": "gangcheol", "makgohae": "cheolgap", "goheung": "jukgan", "aji": "gajuksin", "mongnageunja": "soetugu", "geochil": "yongbineul"},
+    "levels": {"geunchogo": 8, "geungusu": 6, "makgohae": 6, "goheung": 5, "aji": 5, "mongnageunja": 6, "geochil": 6, "haeru": 6, "sao": 5, "gukji": 5}
   },
   "shops": {"hanseong": ["yakcho", "tangyak", "takju"]}
 }

@@ -445,28 +445,24 @@
 |---|---|---|---|
 | 전-1 | 근구수 (geungusu) | 대왕, 고구려 진이 보입니다. 붉은 깃발은 저 뒤쪽, 고구려 왕 곁에 있습니다. | `start_talk` |
 | 전-2 | 막고해 (makgohae) | 보병은 어깨를 붙여 서라. 저들 기병은 치고 빠진다. | `start_talk` |
-| 전-3 | 고흥 (baekje_scholar) | 저는 곁의 군사들을 북돋겠습니다. 붓은 잠시 허리에 차지요. | `start_talk` |
+| 전-3 | 고흥 (goheung) | 저는 곁의 군사들을 북돋겠습니다. 붓은 잠시 허리에 차지요. | `start_talk` |
 | 전-4 | 고국원왕 (goguryeo_leader) | 저 애송이가 백제 태자로구나. 한 번에 짓밟아 주마. | `start_talk` |
 | 전-5 | 근초고왕 (geunchogo) | 치양의 백성은 내 백성이다. 모두 나아가라! | `start_talk` |
 | 전-6 | 근초고왕 (geunchogo) | 내가 여기서 물러나다니…. 백성들 볼 낯이 없구나. | `retreat_line` |
 | 전-7 | 근구수 (geungusu) | 아직 끝나지 않았는데…. 대왕, 먼저 물러나겠습니다. | `retreat_line` |
 | 전-8 | 막고해 (makgohae) | 더 버티면 군사만 상한다. 잠시 물러나겠습니다. | `retreat_line` |
-| 전-9 | 고흥 (baekje_scholar) | 붓을 놓을 때가 아닌데…. 물러나겠습니다. | `retreat_line` |
+| 전-9 | 고흥 (goheung) | 붓을 놓을 때가 아닌데…. 물러나겠습니다. | `retreat_line` |
 | 전-10 | 고국원왕 (goguryeo_leader) | 이런…. 퇴각해야겠다. | `retreat_line` |
 | 전-11 | 근초고왕 (geunchogo) | 날이 저문다…. 이대로는 치양을 되찾을 수 없구나. | `lose turn_over talk` |
 
-부대의 생각(`thought`)이다. 커서를 부대에 올리면 오른쪽 칸 아래에 보인다. 지도 JSON의 부대 순서다.
+부대의 생각(`thought`)이다. 커서를 부대에 올리면 오른쪽 칸 아래에 보인다. 지도 JSON의 순서다(`officer_lines`, 이어서 `units`). 새 장수 여섯의 줄은 `chapter3-battle-lines-new.md`에 있다.
 
 | # | 부대 | 생각 |
 |---|---|---|
 | 생-1 | 근초고왕 (geunchogo) | 내가 물러나면 이 싸움은 끝이다. |
 | 생-2 | 근구수 (geungusu) | 선봉은 내가 선다. |
 | 생-3 | 막고해 (makgohae) | 보병끼리 붙어 서야 덜 다친다. |
-| 생-4 | 백제 보병 (baekje_foot_1) | 옆에 보병이 있으면 든든하다. |
-| 생-5 | 백제 보병 (baekje_foot_2) | 옆에 보병이 있으면 든든하다. |
-| 생-6 | 백제 궁병 (baekje_archer) | 두 칸 떨어져야 쏠 수 있다. |
-| 생-7 | 고흥 (baekje_scholar) | 곁의 아군을 북돋을 수 있다. |
-| 생-8 | 백제 깃발 부대 (baekje_flag) | 이 깃발이 꺾이면 모두 흔들린다. |
+| 생-7 | 고흥 (goheung) | 곁의 아군을 북돋을 수 있다. |
 | 생-9 | 고국원왕 (goguryeo_leader) | 백제 태자쯤이야. |
 | 생-10 | 고구려 기병 (goguryeo_cavalry_1) | 치고 빠지면 저들은 못 따라온다. |
 | 생-11 | 고구려 기병 (goguryeo_cavalry_2) | 치고 빠지면 저들은 못 따라온다. |

@@ -62,6 +62,8 @@ BEARD = {
     "stubble": ["..bsHsBHs.", "...bHsH...", "....bbb..."],
     "mustache": ["..bsKKKss.", "...bssss..", "....bbb..."],
     "lips": ["..bsssrss.", "...bssss..", "....bbb..."],
+    "chinstrap": ["..KssKKKs.", "...KssKK..", "....KKK..."],
+    "goatee": ["..bssKKKs.", "...bsKKs..", "....bKK...", ".....K...."],
 }
 # 머리쓰개 위 네 줄(위로 더 솟는 것은 앞에 줄을 더 둔다). 마지막 줄 다음이 얼굴 첫 줄이다
 TOP = {
@@ -79,6 +81,22 @@ TOP = {
     "white_crown": ["...wwww...", "..wwwwwh..", ".wwwwwwwh.", ".yyyyyyyy."],  # 고구려 왕의 흰 비단 관과 금테
     "feather": [".w.....w..", ".w.....w..", "..wrrrrw..", "..rrrrrR..", ".rrrrrrRR.", ".yyyyyyyyR"],  # 새 깃 둘을 꽂은 절풍
     "tufts": ["..........", "..Q....Q..", ".QQQ..QQQ.", ".QQQQQQQQ."],  # 아이의 쌍상투
+    "topknot": ["....KK....", "....Kh....", "....ll....", "...QhQQ...", "..QQQQQQQ.", ".gggggggg."],  # 아지: 초록 끈으로 묶은 높은 상투
+    "iron": ["....hH....", "...HwhH...", "..HwhhhHH.", ".HwhhhhhHK", "KHHHHHHHHK"],  # 목라근자: 챙 두른 쇠투구
+    "gaya": ["....yy....", "....yb....", "...HwhH...", "..HwhhhH..", ".HhhhhhHHK", ".KHHHHHHKK"],  # 거칠: 작은 금 꼭지를 단 쇠투구
+    "guard": ["...KKKK...", "..KhKKKK..", ".KhKKKKKK.", ".yyyyyyyyK"],  # 해루: 노란 띠를 두른 호위의 검은 두건
+    "sedge": ["..........", "..........", "..........", ".QQQQQQQQ."],  # 사오: 머리만. 삿갓은 HATS가 덮는다
+    "chaek": [".KKK......", ".KhKKKK...", "..KhKKKKK.", ".yyyyyyyy."],  # 국지: 뒤가 솟은 책(幘)
+}
+# 머리보다 넓은 쓰개: 머리를 그린 뒤 왼쪽으로 2칸 넓게 덮는다(삿갓)
+HATS = {
+    "sedge": [".......ww.....", ".....wwssb....", "...wwssssbbb..", ".wwssssssbbbb.", "ssbsbsbsbbBBBB"],
+}
+# 머리 위에 더하는 작은 것: (x, y, 색). 머리 왼쪽 위(7, 2)에서 센다
+EXTRA = {
+    "gaya": [(2, 8, "y")],  # 귀고리
+    "topknot": [(-1, 7, "w"), (-1, 8, "h"), (0, 8, "w"), (0, 9, "h"), (0, 10, "b"), (1, 10, "B")],  # 어깨 너머 화살 깃
+    "guard": [(0, 4, "K"), (-1, 5, "K"), (-1, 6, "K"), (-1, 7, "K"), (-1, 8, "y"), (-1, 9, "b")],  # 뒤로 늘인 술
 }
 FLOWER = ["y.y", "yyy", ".b."]  # 관 앞에 꽂은 금꽃 하나(양옆에 두면 뿔처럼 읽힌다)
 SHOE = ["Hhh.", "KKKH"]  # 검은 가죽신: 윗면에 밝은 테를 둬 그림자와 갈린다
@@ -108,7 +126,7 @@ def head_back(look):
         if i == 0 and look["head"] in ("band", "crown", "cap", "tufts"): cells[3] = "h"  # 뒷머리 윤기
         rows.append("".join(cells))
     if look["head"] == "bun": rows[0] = ".QQyQQQQ.."; rows[1] = ".QQQQQQbs."  # 뒤통수의 쪽과 비녀
-    if look["head"] == "helm": rows[0:3] = [".HHHHHHH..", ".KHHHHHbs.", ".HHHHHHbs."]  # 투구의 목가리개
+    if look["head"] in ("helm", "iron", "gaya"): rows[0:3] = [".HHHHHHH..", ".KHHHHHbs.", ".HHHHHHbs."]  # 투구의 목가리개
     return [r.replace("w", "h") for r in top] + rows
 
 
@@ -136,6 +154,12 @@ LOOKS = {
     "refugee_f": dict(robe="hHB", trouser="HBK", hair="K", head="kerchief", beard="lips", long=True, skirt="bBK", stoop=True, belt="B", patch="b", bundle="sbB"),
     "gogugwon": dict(robe="rRR", trouser="RRK", hair="K", head="white_crown", beard="long", cape="rRR", cape_dk="RRK", wide=1, belt="y"),
     "goguryeo_soldier": dict(robe="rRR", trouser="HBK", hair="K", head="feather", armor="rRK", hold="spear", belt="B"),
+    "aji": dict(robe="lgG", trouser="bBK", hair="K", head="topknot", hold="bow", belt="y"),
+    "mongnageunja": dict(robe="ybB", trouser="HBK", hair="K", head="iron", beard="chinstrap", armor="hHK", hold="spear", wide=1, belt="y"),
+    "geochil": dict(robe="nNN", trouser="NNK", hair="K", head="gaya", armor="cnN", hold="sword", wide=1, belt="y"),
+    "haeru": dict(robe="ybB", trouser="BBK", hair="K", head="guard", armor="hHK", hold="sword", cape="bBK", cape_dk="KKK", belt="y"),
+    "sao": dict(robe="sbB", trouser="hHB", hair="K", head="sedge", beard="goatee", hold="bow", belt="y"),
+    "gukji": dict(robe="whH", trouser="hHB", hair="K", head="chaek", long=True, hold="slips", belt="b"),
 }
 
 
@@ -186,6 +210,7 @@ def draw(look, facing, f):
         if look.get("bundle"): bundle(d, look["bundle"], [(7, 12), (14, 12), (17, 15), (16, 19), (8, 20), (6, 16)], (11, 12))
         held(d, look, hand, back, f)
         d.text(head_back(look), 6 + hx, 2 + hy - (len(TOP[look["head"]]) - 4), rm)
+        topping(d, look, 6 + hx, 2 + hy)
     else:
         if look.get("bundle"): bundle(d, look["bundle"], [(3, 10), (8, 9), (10, 13), (8, 18), (3, 18), (1, 14)], (5, 9))
         d.part([("p", fs)], sleeve); d.part([("l", [fs[3], fs[4]], 1)], cuff, None)
@@ -197,8 +222,16 @@ def draw(look, facing, f):
         d.text(["ss", "bs"], 5 - wd - sw, 22)
         held(d, look, hand, back, f)
         d.text(head_front(look), 7 + hx, 2 + hy - (len(TOP[look["head"]]) - 4), rm)
+        topping(d, look, 7 + hx, 2 + hy)
     if look.get("flower"): d.text(FLOWER, (9 if back else 11) + hx, 0 + hy)
     return d.done()
+
+
+def topping(d, look, x, y):
+    """머리 위에 덮는 넓은 쓰개와 귀고리, 술"""
+    head = look["head"]
+    if head in HATS: d.text(HATS[head], x - 2, y - 1)
+    for dx, dy, c in EXTRA.get(head, []): d.text([c], x + dx, y + dy)
 
 
 def bundle(d, cols, pts, knot):
@@ -238,6 +271,13 @@ def held(d, look, hand, back, f):
     elif hold == "scroll":  # 두루마리와 붓
         d.text(["hww", "Hhh"] if not back else ["hh"], x - 1, y - 2)
         if not back: d.dot(x + 2, y - 4, "K"); d.dot(x + 2, y - 3, "b")
+    elif hold == "bow":  # 짧은 활: 손에서 바깥으로 휜 활대. 시위를 긋지 않아야 방패로 읽히지 않는다
+        for yy, dx in zip(range(14, 29), (0, -1, -2, -2, -3, -3, -3, -3, -3, -3, -3, -2, -2, -1, 0)):
+            d.dot(x + dx, yy, "y" if yy in (21, 22) else "b")
+    elif hold == "sword":  # 허리에 찬 고리자루 칼: 자루가 손 위, 칼집이 뒤로 내려간다
+        d.dot(x, y - 4, "y"); d.dot(x - 1, y - 3, "y"); d.dot(x + 1, y - 3, "y"); d.dot(x, y - 2, "y")
+        d.dot(x, y - 1, "B")
+        for k in range(1, 7): d.dot(x - (k + 1) // 3, y + k, "H" if k < 6 else "y")
     elif hold == "whip" and not back:  # 말채찍
         d.dot(x, y + 1, "B"); d.dot(x - 1, y + 2, "B"); d.dot(x - 1, y + 3, "H"); d.dot(x - 2, y + 4, "H")
 

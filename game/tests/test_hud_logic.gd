@@ -1,9 +1,9 @@
 extends "res://tests/t.gd"
 
 func test_menu_options_by_class():
-	eq(Hud.menu_options("scholar", false), ["격려", "대기", "취소"])
-	eq(Hud.menu_options("foot", true), ["공격", "대기", "취소"])
-	eq(Hud.menu_options("foot", false), ["대기", "취소"])
+	eq(Hud.menu_options("scholar", false), ["격려", "대기", "도구", "취소"])
+	eq(Hud.menu_options("foot", true), ["공격", "대기", "도구", "취소"])
+	eq(Hud.menu_options("foot", false), ["대기", "도구", "취소"])
 
 func test_terrain_box_values():
 	var rules := RulesData.load_default()
@@ -40,10 +40,10 @@ func test_band_fits_longest_chapter():
 func test_list_name():
 	var u := Unit.new()
 	for pair: Array in [["백제 보병", "보병"], ["고구려 기마 궁수", "기마 궁수"],
-			["붉은 깃발 부대", "붉은 깃발 부대"], ["근초고왕", "근초고왕"]]:
+			["붉은 깃발 부대", "깃발 부대"], ["근초고왕", "근초고왕"]]:
 		u.name = pair[0]
 		eq(Hud.list_name(u), pair[1])
 
 func test_row_rect():
-	eq(Hud.row_rect(0), Rect2(472, 34, 148, 18))
-	eq(Hud.row_rect(Hud.LIST_ROWS - 1).end.y, 250.0)
+	eq(Hud.row_rect(0, 0), Rect2(471, 24, 78, 20))
+	eq(Hud.row_rect(1, Hud.LIST_ROWS - 1), Rect2(551, 244, 78, 20))

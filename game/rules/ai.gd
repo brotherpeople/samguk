@@ -39,7 +39,7 @@ func act(s: BattleState, u: Unit) -> void:
 	var p := plan(s, u)
 	if p.move_to != u.cell:
 		s.move(u, p.move_to)
-	if u.cls == "scholar" and not _allies_beside(s, u, u.cell).is_empty():
+	if u.cls == "scholar" and not s.buff_targets(u).is_empty():
 		s.scholar_buff(u)
 	elif p.target == null:
 		s.finish(u)
@@ -127,24 +127,19 @@ func _retreat_cell(s: BattleState, u: Unit, foes: Array[Unit], from: Vector2i, b
 				best_distance = nearest
 	return best
 
-# Cell beside the most allies; ties go to the one closest to the start.
+# Cell from which the buff reaches the most allies; ties go to the one closest to the start.
 func _support_cell(s: BattleState, u: Unit, cells: Array) -> Vector2i:
 	var best := u.cell
-	var best_count := _allies_beside(s, u, u.cell).size()
+	var best_count := s.buff_targets(u).size()
+	var origin := u.cell
 	for c: Vector2i in cells:
-		var count := _allies_beside(s, u, c).size()
+		u.cell = c
+		var count := s.buff_targets(u).size()
+		u.cell = origin
 		if count > best_count or (count == best_count and _distance(c, u.cell) < _distance(best, u.cell)):
 			best = c
 			best_count = count
 	return best
-
-func _allies_beside(s: BattleState, u: Unit, c: Vector2i) -> Array[Unit]:
-	var found: Array[Unit] = []
-	for d in BattleMap.DIRS:
-		var other := s.unit_at(c + d)
-		if other != null and other != u and other.side == u.side:
-			found.append(other)
-	return found
 
 func _foes(s: BattleState, u: Unit) -> Array[Unit]:
 	return s.units.filter(func(f: Unit): return f.side != u.side and f.alive() and not f.hidden)

@@ -1,5 +1,10 @@
 extends "res://tests/t.gd"
 
+const START_LEVELS := {"geunchogo": 8, "geungusu": 6, "makgohae": 6, "goheung": 5, "aji": 5,
+		"mongnageunja": 6, "geochil": 6, "haeru": 6, "sao": 5, "gukji": 5}
+const START_EXP := {"geunchogo": 0, "geungusu": 0, "makgohae": 0, "goheung": 0, "aji": 0,
+		"mongnageunja": 0, "geochil": 0, "haeru": 0, "sao": 0, "gukji": 0}
+
 var items: Dictionary
 
 func before_each():
@@ -8,7 +13,8 @@ func before_each():
 func test_new_game_starts_with_equipment():
 	var s := GameState.new_game(items)
 	eq(s.gold, 500)
-	eq(s.equip, {"geunchogo": "hwandu", "geungusu": "gangcheol", "makgohae": "cheolgap", "goheung": "jukgan"})
+	eq(s.equip, {"geunchogo": "hwandu", "geungusu": "gangcheol", "makgohae": "cheolgap", "goheung": "jukgan",
+			"aji": "gajuksin", "mongnageunja": "soetugu", "geochil": "yongbineul"})
 	eq(s.scene, "prologue")
 	eq(s.city, "hanseong")
 	eq(s.player_cell, Vector2i(-1, -1), "the scene's default")
@@ -88,8 +94,8 @@ func test_bad_flags_rejected():
 
 func test_new_game_copies_start_levels():
 	var s := GameState.new_game(items)
-	eq(s.levels, {"geunchogo": 8, "geungusu": 6, "makgohae": 6, "goheung": 5})
-	eq(s.exp, {"geunchogo": 0, "geungusu": 0, "makgohae": 0, "goheung": 0})
+	eq(s.levels, START_LEVELS)
+	eq(s.exp, START_EXP)
 
 func test_levels_round_trip():
 	var s := GameState.new_game(items)
@@ -97,8 +103,8 @@ func test_levels_round_trip():
 	var back := GameState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
 	eq(back.levels, s.levels)
 	eq(back.exp, s.exp)
-	eq(back.officer_records().geunchogo, {"level": 10, "exp": 42})
-	eq(back.officer_records().goheung, {"level": 5, "exp": 0})
+	eq(back.officer_records().geunchogo, {"level": 10, "exp": 42, "equip": "hwandu"})
+	eq(back.officer_records().goheung, {"level": 5, "exp": 0, "equip": "jukgan"})
 
 func test_old_save_gets_start_levels():
 	var d := GameState.new_game(items).to_dict()
@@ -107,8 +113,8 @@ func test_old_save_gets_start_levels():
 	var back := GameState.from_dict(JSON.parse_string(JSON.stringify(d)))
 	ok(back != null)
 	if back != null:
-		eq(back.levels, {"geunchogo": 8, "geungusu": 6, "makgohae": 6, "goheung": 5})
-		eq(back.exp, {"geunchogo": 0, "geungusu": 0, "makgohae": 0, "goheung": 0})
+		eq(back.levels, START_LEVELS)
+		eq(back.exp, START_EXP)
 
 func test_bad_levels_rejected():
 	var good := GameState.new_game(items).to_dict()
