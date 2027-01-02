@@ -53,6 +53,14 @@ func _ready() -> void:
 	else:
 		_start()
 
+# The screen's nodes are parented only in _start(): freed before that, on the sortie screen, it
+# takes them with it.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for node in [map_view, cursor, hud, fx, notice, func_menu, dialog]:
+			if is_instance_valid(node) and node.get_parent() == null:
+				node.free()
+
 # The officers who go into the battle, from the sortie screen.
 func begin(roster: Array[String]) -> void:
 	_roster = roster.duplicate()
