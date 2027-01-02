@@ -12,6 +12,7 @@ const NOT_MOVABLE := "이동 가능한 유닛이 아닙니다"
 const NOTICE_FRAMES := 180
 const VICTORY_LINE := "승리하였습니다!"
 const NO_ITEMS := "도구가 없습니다!"
+const NOBODY_TO_USE_ON := "쓸 수 있는 장수가 없습니다"
 
 var battle: BattleState
 var state := State.IDLE:
@@ -149,6 +150,7 @@ func _load_battle(battle_json: String) -> bool:
 		return true
 	battle = BattleState.load_battle(map_txt, battle_json, rules, randi(), Game.state.officer_records(), _roster)
 	battle.bag = Game.state.bag
+	battle.start_bag = Game.state.bag.duplicate(true)
 	return false
 
 func _restorable() -> bool:
@@ -253,6 +255,8 @@ func after_result() -> void:
 			Game.goto_scene(win)
 	else:
 		last_action = "restart"
+		for officer: String in battle.start_bag:  # what the lost attempt used comes back
+			Game.state.bag[officer].assign(battle.start_bag[officer])
 		if not no_scene_change:
 			Game.goto_battle(MAP, win)
 
@@ -399,11 +403,14 @@ func _on_accept(cell: Vector2i) -> void:
 			cursor.targets = []
 			map_view.clear_range()
 			_begin_animation()
-			battle.use_item(selected, target, _item)
+			var used := battle.use_item(selected, target, _item)
 			await _play_new()
 			cursor.active = true
 			cursor.jump(selected.cell)
-			_after_action()
+			if used.is_empty():  # nothing was used: the unit still has its action
+				_open_menu()
+			else:
+				_after_action()
 		State.HIT_AND_RUN:
 			if battle.move_range(selected).has(cell):
 				fx.sound("accept")
@@ -568,13 +575,14 @@ func _choose_item() -> void:
 		return
 	var names: Array[String] = []
 	for id: String in carried:
-		names.append(Game.items.consumables[id].name)
+		names.append("%s %s" % [Game.items.consumables[id].name, Game.items.consumables[id].effect])
 	var title := "%s의 도구" % selected.name
 	items_menu.open(names, Vector2i.ZERO, [] as Array[int], title)  # to learn its size
 	var at := Hud.menu_position(map_view.cell_to_screen(selected.cell), Vector2i(items_menu.box().size))
 	items_menu.open(names, at, [] as Array[int], title)
 
-# Then who gets it: the unit itself or an ally right beside, picked as an attack's target is.
+# Then who gets it: the unit itself or an ally right beside that would gain by it, picked as an
+# attack's target is.
 func _on_item_chosen(index: int) -> void:
 	if index < 0:
 		_open_menu()
@@ -589,14 +597,19 @@ func _on_item_chosen(index: int) -> void:
 			continue
 		cells[c] = true
 		var u := battle.unit_at(c)
-		if u != null and u.side == selected.side:
+		if u != null and u.side == selected.side and not battle.item_gain(u, _item).is_empty():
 			targets.append(c)
+	if targets.is_empty():  # the cursor would be free with no targets
+		state = State.NOTICE
+		await fx.notice(NOBODY_TO_USE_ON, Fx.MESSAGE_FRAMES, selected)
+		_choose_item()
+		return
 	state = State.ITEM_TARGET
 	cursor.active = true
 	cursor.targets = targets
 	map_view.show_range(cells)
 	hud.tab = 0  # the bars that will rise are on the unit tab
-	cursor.jump(selected.cell)
+	cursor.jump(targets[0])
 
 func _after_action() -> void:
 	map_view.clear_range()

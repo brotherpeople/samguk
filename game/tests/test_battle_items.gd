@@ -4,6 +4,7 @@ extends "res://tests/t.gd"
 
 const CHIYANG := "res://data/maps/chiyang"
 const NONE := "도구가 없습니다!"
+const NOBODY := "쓸 수 있는 장수가 없습니다"
 
 func _game() -> Node:
 	return Engine.get_main_loop().root.get_node("Game")
@@ -103,6 +104,7 @@ func _view() -> Array:
 	var s: BattleState = b[0]
 	b[2].max_troops = 500
 	b[2].troops = 450
+	b[3].troops -= 100  # would gain, but is too far
 	_game().battle_dict = {"map": "chiyang", "win": "chiyang_after", "state": s.to_dict()}
 	await Engine.get_main_loop().physics_frame
 	var v = load("res://view/battle.tscn").instantiate()
@@ -146,11 +148,12 @@ func test_use_on_a_neighbour_through_the_menu():
 	var king: Unit = b[1]
 	var friend: Unit = b[2]
 	_choose(v, king, "도구")
-	eq(v.items_menu.lines, [_game().items.consumables.yakcho.name] as Array[String])
+	eq(v.items_menu.lines, ["약초 병력+300"] as Array[String], "with what it does")
 	eq(v.items_menu.title, "근초고왕의 도구")
 	v.items_menu.click_line(0)
 	eq(v.state, v.State.ITEM_TARGET)
-	eq(v.cursor.targets, [king.cell, friend.cell] as Array[Vector2i], "not the one two cells off")
+	eq(v.cursor.targets, [friend.cell] as Array[Vector2i], "who would gain, and is near enough")
+	eq(v.cursor.cell, friend.cell)
 	v._on_cancel()
 	eq(v.items_menu.lines.size(), 1, "one step back: the list")
 	v.items_menu.right_click()
@@ -175,16 +178,115 @@ func test_use_on_a_neighbour_through_the_menu():
 	eq(friend.troops, 500)
 	ok(king.acted)
 	eq(_game().state.bag.geunchogo, [] as Array[String])
-	# Saving now keeps both.
+	_game().state.bag.geungusu.assign(["takju"])
+	eq(v.battle.use_item(friend, friend, "takju"), {"troops": 0, "morale": 20})
+	# Saving now keeps all of it.
 	_game().save(0, {"map": "chiyang", "win": "chiyang_after", "state": v.battle.to_dict()})
 	v.free()
 	_game().new_game_state_only()
 	ok(_game().read_slot(0))
 	eq(_game().state.bag.geunchogo, [] as Array[String])
 	eq(int(_game().battle_dict.state.units[1].troops), 500)
+	eq(int(_game().battle_dict.state.units[1].morale), 90)
 
 func test_notice_names_what_rose():
 	var u := Unit.new()
 	u.name = "근구수"
 	eq(Fx.notice_lines({"type": "item", "target": u, "stat": "troops"}), ["근구수의 병력이 늘었습니다"] as Array[String])
 	eq(Fx.notice_lines({"type": "item", "target": u, "stat": "morale"}), ["근구수의 사기가 올랐습니다"] as Array[String])
+
+func test_a_use_that_gives_nothing_is_refused():
+	var b := _battle()
+	if b.is_empty():
+		return
+	var s: BattleState = b[0]
+	var king: Unit = b[1]
+	var bag: Array = _game().state.bag.geunchogo
+	bag.assign(["yakcho", "takju"])
+	king.morale = 100
+	eq(s.use_item(king, king, "yakcho"), {}, "full troops")
+	eq(s.use_item(king, king, "takju"), {}, "full morale")
+	eq([bag, king.acted, s.log], [["yakcho", "takju"] as Array[String], false, []])
+
+func test_nobody_to_use_it_on_goes_back_to_the_list():
+	_game().state.bag.geunchogo.assign(["takju"])
+	var b := await _view()
+	if b.is_empty():
+		return
+	var v: Node = b[0]
+	for u: Unit in [b[1], b[2]]:
+		u.morale = 100
+	_choose(v, b[1], "도구")
+	v.items_menu.click_line(0)
+	eq(v.hud._message, NOBODY)
+	eq(v.state, v.State.NOTICE, "no free cursor")
+	if not await until(func(): return not v.items_menu.lines.is_empty(), 200, "back to the list"):
+		return
+	eq(v.hud._message, "")
+	ok(not b[1].acted)
+	eq(_game().state.bag.geunchogo, ["takju"] as Array[String])
+	v.queue_free()
+
+func test_a_refused_use_does_not_end_the_turn():
+	_game().state.bag.geunchogo.assign(["yakcho"])
+	var b := await _view()
+	if b.is_empty():
+		return
+	var v: Node = b[0]
+	var friend: Unit = b[2]
+	_choose(v, b[1], "도구")
+	v.items_menu.click_line(0)
+	friend.troops = friend.max_troops  # nothing left to give once picked
+	v._on_accept(friend.cell)
+	if not await until(func(): return v.state == v.State.MOVED, 200, "the menu again"):
+		return
+	ok(not b[1].acted)
+	ok("도구" in v.hud._menu._options)
+	eq(_game().state.bag.geunchogo, ["yakcho"] as Array[String])
+	v.queue_free()
+
+# A new battle, in which the king then uses his herb on himself.
+func _fought() -> Node:
+	_game().state.bag.geunchogo.assign(["yakcho", "takju"])
+	await Engine.get_main_loop().physics_frame
+	var v = load("res://view/battle.tscn").instantiate()
+	v.no_scene_change = true
+	var going: Array[String] = ["geunchogo", "geungusu"]
+	v.begin(going)
+	Engine.get_main_loop().root.add_child(v)
+	var king: Unit = v.battle.units[0]
+	king.troops -= 100
+	v.battle.use_item(king, king, "yakcho")
+	eq(_game().state.bag.geunchogo, ["takju"] as Array[String])
+	return v
+
+func test_retry_gives_back_what_was_used():
+	var v := await _fought()
+	v.battle.result = -1
+	v.after_result()
+	eq(v.last_action, "restart")
+	eq(_game().state.bag.geunchogo, ["yakcho", "takju"] as Array[String])
+	v.queue_free()
+
+func test_victory_keeps_it_used():
+	var v := await _fought()
+	v.battle.result = 1
+	v.after_result()
+	eq(_game().state.bag.geunchogo, ["takju"] as Array[String])
+	v.queue_free()
+
+func test_retry_after_loading_gives_back_too():
+	var v := await _fought()
+	_game().save(0, {"map": "chiyang", "win": "chiyang_after", "state": v.battle.to_dict()})
+	v.free()
+	_game().new_game_state_only()
+	ok(_game().read_slot(0))
+	await Engine.get_main_loop().physics_frame
+	v = load("res://view/battle.tscn").instantiate()
+	v.no_scene_change = true
+	Engine.get_main_loop().root.add_child(v)
+	eq(_game().state.bag.geunchogo, ["takju"] as Array[String], "as saved")
+	v.battle.result = -1
+	v.after_result()
+	eq(_game().state.bag.geunchogo, ["yakcho", "takju"] as Array[String])
+	v.queue_free()

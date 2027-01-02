@@ -19,6 +19,7 @@ var fired: Array[String] = []  # ids of the events that have happened
 var events: Array = []
 var ended_turn := 0  # the last turn whose enemy phase is over
 var bag := {}  # GameState.bag itself, so that what is used is gone for good; not saved here
+var start_bag := {}  # a copy of it as the battle began, for a retry; {} if not known
 
 const LEADER := "geunchogo"  # the officer whose side it is
 
@@ -38,7 +39,7 @@ const _INT_FIELDS := ["side", "might", "lead", "level", "troops", "max_troops", 
 const _BOOL_FIELDS := ["acted", "is_leader", "is_flag", "hit_and_run", "hidden"]
 # Keys an older battle save lacks, by type: the battle's and each unit's. from_dict fills them in.
 const _OPTIONAL := {"win": TYPE_DICTIONARY, "lose": TYPE_DICTIONARY, "victory": TYPE_STRING,
-		"defeat": TYPE_STRING, "fired": TYPE_ARRAY, "officer": TYPE_STRING, "equip": TYPE_STRING, "exp": TYPE_INT}
+		"defeat": TYPE_STRING, "fired": TYPE_ARRAY, "start_bag": TYPE_DICTIONARY, "officer": TYPE_STRING, "equip": TYPE_STRING, "exp": TYPE_INT}
 
 # Our side is the officers of `roster`, on the data's sortie slots in order; an empty roster is the
 # recommended one. The data's units are the rest.
@@ -119,7 +120,7 @@ func to_dict() -> Dictionary:
 	return {"turn": turn, "phase": phase, "result": result, "flag_fallen": flag_fallen.duplicate(),
 			"rng_seed": str(rng.seed), "rng_state": str(rng.state), "units": saved_units,
 			"win": win, "lose": lose, "victory": victory_text, "defeat": defeat_text,
-			"fired": fired.duplicate()}
+			"fired": fired.duplicate(), "start_bag": start_bag.duplicate(true)}
 
 # Whether d has all that from_dict reads, in the right types.
 static func valid_dict(d) -> bool:
@@ -133,7 +134,8 @@ static func valid_dict(d) -> bool:
 		return false
 	if not (d.get("rng_seed") is String and d.get("rng_state") is String and d.get("units") is Array):
 		return false
-	if not _valid_optional(d) or not SaveStore.is_strings(d.get("fired", [])):
+	if not _valid_optional(d) or not SaveStore.is_strings(d.get("fired", [])) \
+			or not d.get("start_bag", {}).values().all(SaveStore.is_strings):
 		return false
 	if not (Conditions.valid(d.get("win", {})) and Conditions.valid(d.get("lose", {}))):
 		return false
@@ -187,6 +189,7 @@ static func from_dict(d: Dictionary, map_txt: String, rules_data: RulesData, bat
 	s.victory_text = d.get("victory", s.victory_text)
 	s.defeat_text = d.get("defeat", s.defeat_text)
 	s.fired.assign(d.get("fired", []))
+	s.start_bag = d.get("start_bag", {}).duplicate(true)
 	for entry: Dictionary in d.units:
 		var u := Unit.new()
 		for key in _TEXT_FIELDS + _BOOL_FIELDS:
@@ -290,24 +293,31 @@ func scholar_buff(u: Unit) -> void:
 		_gain_exp(u, rules.growth.exp_buff)
 	finish(u)
 
+# What the item would add to target, as {troops, morale}; {} if nothing.
+func item_gain(target: Unit, item: String) -> Dictionary:
+	var data: Dictionary = rules.consumables[item]
+	var troops := mini(int(data.get("troops", 0)), target.max_troops - target.troops)
+	var morale := mini(int(data.get("morale", 0)), rules.morale.max - target.morale)
+	return {"troops": troops, "morale": morale} if troops > 0 or morale > 0 else {}
+
 # One of the things user carries, on itself or an ally right beside. {troops, morale}: what it really
-# gave; {} if it cannot be used so, and nothing changes. The user has then acted.
+# gave; {} if it cannot be used so or would give nothing, and nothing changes. The user has then acted.
 func use_item(user: Unit, target: Unit, item: String) -> Dictionary:
 	var carried: Array = bag.get(user.officer, [])
 	if user.acted or hit_and_run_pending(user) or item not in carried \
 			or not (target == user or target in _adjacent_allies(user)):
 		return {}
-	var data: Dictionary = rules.consumables[item]
-	var troops := mini(int(data.get("troops", 0)), target.max_troops - target.troops)
-	var morale := mini(int(data.get("morale", 0)), rules.morale.max - target.morale)
-	target.troops += troops
-	_shift_morale(target, morale)
+	var gain := item_gain(target, item)
+	if gain.is_empty():
+		return {}
+	target.troops += gain.troops
+	_shift_morale(target, gain.morale)
 	carried.erase(item)  # the first of its kind
 	log.append({"type": "item", "unit": user, "target": target, "item": item,
-			"stat": "troops" if data.has("troops") else "morale",
-			"amount": troops, "troops": target.troops, "morale": morale})
+			"stat": "troops" if rules.consumables[item].has("troops") else "morale",
+			"amount": gain.troops, "troops": target.troops, "morale": gain.morale})
 	finish(user)
-	return {"troops": troops, "morale": morale}
+	return gain
 
 func finish(u: Unit) -> void:
 	u.acted = true
