@@ -267,10 +267,13 @@ def clothes(im, L):
         shade(im, [("p", [(22, 55), (28, 54), (31, 60), (39, 59), (43, 53), (49, 55), (46, 66), (35, 71), (25, 65)])], ["h", "hH", "H", "HK", "K"], "K", reach=9)
         d.line((25, 59, 34, 66), fill=MIX["K"] + (255,)); d.line((34, 66, 46, 59), fill=MIX["K"] + (255,))
         for x, y in ((25, 57), (29, 63), (35, 68), (41, 63), (45, 57)): paint(im, ["y"], x, y)
-    if L.get("hold") == "slips":  # 국지: 가슴에 안은 목간 묶음
-        shade(im, [("p", [(9, 65), (29, 63), (31, 79), (11, 79)])], "ysb", "K", reach=12)
-        for x in (13, 17, 21, 25): d.line((x, 65, x + 2, 79), fill=MIX["B"] + (255,))
-        for y in (68, 75): d.line((10, y, 30, y - 2), fill=MIX["r"] + (255,))
+    if L.get("hold") == "slips":  # 국지: 아래팔과 옆구리 사이에 끼고 손으로 받친 목간 두루마리
+        shade(im, [("p", [(6, 72), (28, 66), (31, 74), (9, 80)])], "ysb", "K", reach=8)
+        for x in (10, 14, 18, 22, 26): d.line((x, 71 - (x - 10) * 3 // 11, x + 2, 79 - (x - 10) * 3 // 11), fill=MIX["B"] + (255,))
+        d.line((8, 76, 29, 70), fill=MIX["r"] + (255,))
+        shade(im, [("p", [(22, 72), (29, 70), (33, 73), (32, 78), (24, 79)])], ["s", "s", "sb", "b", "b"], "K", reach=5)  # 손
+        for y in (73, 75, 77): d.line((23, y, 28, y - 1), fill=MIX["B"] + (255,))
+        shade(im, [("p", [(30, 72), (38, 75), (38, 79), (31, 79)])], "whH", "K")  # 소매
     if L.get("cape"): paint(im, ["yy.", "yyy", ".yb", "..b"], 29, 67)  # 망토 끈 매듭
     if L.get("patch"):  # 해진 옷: 덧댄 천과 바늘땀, 터진 자리
         for x, y in ((12, 69), (48, 72)):
@@ -286,7 +289,7 @@ def clothes(im, L):
 def headgear(im, L):
     kind = L["head"]; hair = L.get("hair", "K"); lit, mid, dk = {"w": "whH", "h": "hHK", "K": "HKK", "H": "hHK"}[hair]
     d = ImageDraw.Draw(im)
-    if kind in ("crown", "cap", "silver", "gauze", "band", "tufts", "white_crown", "feather", "wrap", "leather", "mahan", "gaya_crown", "chaek", "sedge", "flagband"):  # 옆머리
+    if kind in ("crown", "cap", "silver", "gauze", "band", "tufts", "white_crown", "feather", "wrap", "leather", "mahan", "gaya_helm", "chaek", "sedge", "flagband"):  # 옆머리
         shade(im, [("p", [(21, 27), (27, 27), (26, 31), (24, 35), (22, 32)])], lit + mid + dk if hair != "K" else "HKK", "K")
     if kind == "crown":
         shade(im, [("p", [(21, 28), (21, 15), (25, 8), (32, 5), (40, 6), (45, 11), (47, 18), (47, 28)])], ["H", "HK", "K", "K", "K"], "K", reach=6)
@@ -376,13 +379,12 @@ def headgear(im, L):
         shade(im, [("p", [(15, 25), (52, 24), (52, 28), (15, 29)])], "hHK", "K")
         shade(im, [("p", [(17, 29), (25, 29), (25, 43), (22, 48), (17, 43)])], "hHK", "K")
         paint(im, ["w"], 20, 33); paint(im, ["w"], 20, 40)
-    elif kind == "gaya_crown":  # 가야: 금테에 풀잎 모양 세움 장식 셋, 드러낸 머리, 금귀걸이
-        shade(im, [("p", [(21, 29), (20, 19), (25, 12), (33, 9), (42, 11), (47, 17), (48, 29), (43, 25), (27, 25)])], ["H", "HK", "K", "K", "K"], "K", reach=8)
-        for x, y0 in ((24, 7), (34, 1), (44, 6)):
-            fill(im, [(x - 1, 22), (x - 1, y0 + 6), (x - 4, y0 + 3), (x, y0), (x + 4, y0 + 3), (x + 1, y0 + 6), (x + 1, 22)], "y")
-            d.line((x + 1, y0 + 6, x + 1, 21), fill=MIX["b"] + (255,))
-        shade(im, [("p", [(20, 21), (48, 20), (48, 26), (20, 27)])], "wyb", "K")
-        for x in range(24, 47, 6): paint(im, ["n"], x, 23)
+    elif kind == "gaya_helm":  # 가야: 세로 철판을 이은 둥근 투구와 앞으로 뻗은 챙(차양주), 작은 금동 장식, 금귀걸이
+        shade(im, [("p", [(20, 27), (20, 19), (24, 12), (30, 8), (38, 8), (44, 12), (48, 19), (48, 27)])], ["h", "hH", "H", "HK", "K"], "K", reach=10)
+        for a, b in (((30, 9), (25, 22)), ((34, 8), (33, 22)), ((38, 9), (42, 22))): d.line((a, b), fill=MIX["K"] + (255,))
+        shade(im, [("p", [(32, 8), (32, 5), (36, 5), (36, 8)])], "yyb", "K"); paint(im, ["y", "y"], 34, 3)
+        shade(im, [("p", [(19, 22), (48, 21), (57, 25), (56, 28), (47, 27), (19, 28)])], ["w", "h", "hH", "H", "HK"], "K", reach=6)
+        for x in (23, 29, 35, 41): paint(im, ["y"], x, 24)
         paint(im, [".yy.", "y..y", "y..b", ".bb.", "..y.", ".yyb", "..b."], 20, 44)
     elif kind == "guard":  # 해루: 이마를 낮게 덮는 검은 옻칠 투구, 노란 띠와 턱끈, 뒤로 늘어진 말총
         shade(im, [("p", [(17, 16), (12, 24), (10, 40), (13, 52), (17, 40), (21, 28)])], ["H", "HK", "K", "K", "K"], "K", reach=5)  # 말총
@@ -398,9 +400,11 @@ def headgear(im, L):
         d.line((7, 28, 34, 29), fill=MIX["B"] + (255,)); d.line((34, 29, 61, 26), fill=MIX["B"] + (255,))
         paint(im, ["yyy", "bbb"], 34, 4)
         d.line((24, 30, 24, 45), fill=MIX["B"] + (255,)); d.line((24, 45, 31, 55), fill=MIX["B"] + (255,))
-    elif kind == "chaek":  # 국지: 젊은 관리의 책(幘). 뒤가 두 갈래로 솟은 부드러운 검은 모자와 노란 테, 귀에 꽂은 붓
-        shade(im, [("p", [(21, 28), (20, 17), (21, 7), (27, 13), (31, 6), (36, 14), (43, 15), (47, 21), (47, 28)])], ["H", "HK", "K", "K", "K"], "K", reach=7)
-        d.line((23, 11, 27, 17), fill=MIX["h"] + (255,)); d.line((31, 9, 35, 17), fill=MIX["h"] + (255,))
+    elif kind == "chaek":  # 국지: 젊은 관리의 검은 사(紗) 책(幘). 앞은 낮고 평평하며 뒤가 한 단 높다. 노란 테, 귀에 꽂은 붓
+        top = [(20, 22), (20, 11), (23, 8), (33, 8), (36, 11), (36, 15), (45, 15), (48, 18), (48, 22)]
+        shade(im, [("p", top + [(48, 28), (20, 28)])], ["HK", "HK", "HK", "K", "K"], "K", reach=7)
+        d.line([(x, y + 1) for x, y in top[1:-1]], fill=MIX["h"] + (255,))
+        d.line((36, 16, 36, 21), fill=MIX["K"] + (255,))
         shade(im, [("p", [(20, 22), (48, 21), (48, 27), (20, 28)])], "wyb", "K")
         d.line((16, 27, 22, 36), fill=MIX["y"] + (255,), width=2); paint(im, ["KK", "KK", ".K"], 22, 36)
     elif kind == "riding":  # 고구려 기병: 뾰족한 쇠투구, 뒤로 크게 휘는 긴 깃 다발, 높은 목가리개
@@ -410,8 +414,9 @@ def headgear(im, L):
         shade(im, [("p", [(20, 28), (22, 18), (29, 11), (34, 2), (39, 11), (45, 17), (48, 28)])], ["w", "h", "hH", "H", "HK"], "K", reach=9)
         d.line((34, 4, 34, 24), fill=MIX["H"] + (255,))
         shade(im, [("p", [(19, 23), (49, 22), (49, 28), (19, 29)])], "rRR", "K")
-        shade(im, [("p", [(15, 29), (24, 29), (25, 50), (30, 58), (17, 60), (13, 45)])], ["h", "hH", "H", "HK", "K"], "K", reach=8)
-        for y in range(34, 60, 5): d.line((14, y, 27, y), fill=MIX["K"] + (255,))
+        shade(im, [("p", [(19, 27), (27, 27), (26, 40), (28, 50), (32, 57), (24, 59), (18, 54), (17, 40)])], ["h", "hH", "H", "HK", "K"], "K", reach=8)
+        d.line((22, 30, 21, 44), fill=MIX["K"] + (255,)); d.line((21, 44, 25, 57), fill=MIX["K"] + (255,))
+        for x, y in ((24, 33), (23, 39), (23, 45), (25, 51)): paint(im, ["w"], x, y)
     elif kind == "hunt":  # 고구려 기마 궁수: 머리에 붙는 가죽 두건, 이마의 붉은 띠, 짧은 깃, 턱에서 묶은 끈
         shade(im, [("p", [(16, 56), (15, 34), (19, 20), (28, 12), (39, 12), (46, 18), (49, 28), (42, 27), (30, 27), (26, 31), (25, 44), (29, 54), (22, 60)])], "sbB", "K", reach=11)
         for a, b in (((30, 13), (22, 30)), ((22, 30), (21, 55))): d.line((a, b), fill=MIX["B"] + (255,))
@@ -460,31 +465,28 @@ FACE_LOOKS = {
     "jinjeong": dict(robe=PURPLE, jaw="round", eyes="smile", nose="round", mouth="smile", head="silver", beard="thin", collar=("whh", "RRN"), wide=True),
     "refugee_m": dict(robe="sbB", jaw="narrow", eyes="worried", nose="long", mouth="grim", head="band", band="H", messy=True, beard="stubble", wrinkle=True, cheek="gaunt", ey=1, patch="H", bundle="hHB", collar=("hHH", "bBB")),
     "refugee_f": dict(robe="hHB", jaw="lady", eyes="worried", nose="tiny", mouth="small", head="kerchief", cheek="gaunt", build="slim", ey=1, patch="b", bundle="sbB", collar=("hhH", "BBK")),
-    "aji": dict(robe="lgG", jaw="soft", eyes="sharp", nose="button", mouth="wry", head="mahan", collar=("whh", "GGK"), build="slim", ey=1, back="quiver"),
+    "aji": dict(plug=True, robe="lgG", jaw="soft", eyes="sharp", nose="button", mouth="wry", head="mahan", collar=("whh", "GGK"), build="slim", ey=1, back="quiver"),
     "mongnageunja": dict(robe="ybB", armor="hHK", jaw="broad", eyes="fierce", nose="round", mouth="grim", head="iron", beard="chinstrap", wide=True, tan=True, wrinkle=True),
-    "geochil": dict(robe="nNN", armor="cnN", jaw="narrow", eyes="sly", nose="long", mouth="smirk", head="gaya_crown", collar=("wyy", "nNN"), scales=True, wide=True),
-    "haeru": dict(robe="ybB", armor="hHK", jaw="square", eyes="level", nose="long", mouth="calm", head="guard", collar=("whh", "bBK"), ex=1),
-    "sao": dict(robe="sbB", jaw="round", eyes="squint", nose="big", head="sedge", beard="goatee", tan=True, wrinkle=True, collar=("whh", "yyb"), back="bow", ey=1),
+    "geochil": dict(robe="nNN", armor="cnN", jaw="narrow", eyes="sly", nose="long", mouth="smirk", head="gaya_helm", collar=("wyy", "nNN"), scales=True, wide=True),
+    "haeru": dict(plug=True, robe="ybB", armor="hHK", jaw="square", eyes="level", nose="long", mouth="calm", head="guard", collar=("whh", "bBK"), ex=1),
+    "sao": dict(robe="sbB", jaw="round", eyes="squint", nose="big", head="sedge", beard="goatee", tan=True, wrinkle=True, collar=("whh", "yyb"), ey=1),
     "gukji": dict(robe="whH", jaw="soft", eyes="bright", nose="button", mouth="smile", head="chaek", collar=("wyy", "bbB"), build="slim", hold="slips", ey=1),
-    "goguryeo_cavalry": dict(robe="rRR", armor="hHK", jaw="square", eyes="fierce", nose="big", head="riding", beard="mustache", wide=True),
-    "goguryeo_horse_archer": dict(robe="rRR", jaw="narrow", eyes="narrow", nose="long", mouth="wry", head="hunt", collar=("ssb", "RRK"), build="slim", back="quiver", tan=True),
-    "goguryeo_foot": dict(robe="rRR", armor="rRK", jaw="round", eyes="plain", nose="round", mouth="firm", head="bowl", beard="stubble", wide=True, cheek="ruddy", ey=1),
+    "goguryeo_cavalry": dict(plug=True, robe="rRR", armor="hHK", jaw="square", eyes="fierce", nose="big", head="riding", beard="mustache", wide=True),
+    "goguryeo_horse_archer": dict(plug=True, robe="rRR", jaw="narrow", eyes="narrow", nose="long", mouth="wry", head="hunt", collar=("ssb", "RRK"), build="slim", back="quiver", tan=True),
+    "goguryeo_foot": dict(robe="rRR", armor="rRK", jaw="round", eyes="plain", nose="round", mouth="firm", head="bowl", wide=True, ey=1),
     "goguryeo_tiger": dict(robe="rRR", jaw="broad", eyes="heavy", nose="big", mouth="shout", head="pelt", wide=True, tan=True, paint=True),
-    "goguryeo_flag": dict(robe="rRR", armor="sbB", jaw="lady", eyes="young", nose="tiny", mouth="shout", head="flagband", back="flag", collar=("whh", "yyb")),
+    "goguryeo_flag": dict(plug=True, robe="rRR", armor="sbB", jaw="lady", eyes="young", nose="tiny", mouth="shout", head="flagband", back="flag", collar=("whh", "yyb")),
 }
 
 
 def back(im, kind):
-    """어깨 뒤에 멘 것: 화살통, 활, 깃발"""
+    """어깨 뒤에 멘 것: 화살통, 깃발"""
     d = ImageDraw.Draw(im)
     if kind == "quiver":
         for x, y in ((52, 44), (56, 42), (60, 46)):
             d.line((x, y, x - 3, 64), fill=MIX["b"] + (255,), width=2)
             shade(im, [("p", [(x, y - 2), (x + 3, y + 1), (x + 2, y + 9), (x - 1, y + 10), (x - 2, y + 2)])], "whH", "K")
         shade(im, [("p", [(49, 55), (63, 56), (60, 72), (49, 72)])], "sbB", "K")
-    elif kind == "bow":
-        pts = [(54, 37), (57, 38), (61, 44), (62, 50), (59, 58), (62, 68), (61, 76)]
-        d.line(pts, fill=MIX["B"] + (255,), width=3); d.line(pts, fill=MIX["b"] + (255,))
     elif kind == "flag":
         shade(im, [("p", [(60, 2), (52, 5), (55, 13), (53, 21), (57, 27), (54, 35), (61, 34)])], "rrR", "K", reach=8)
         fill(im, [(56, 13), (59, 13), (59, 18), (56, 19)], "w")
@@ -542,7 +544,7 @@ def build(L):
     if "beard" in L: beard(im, L["beard"], {"H": "h"}.get(L.get("hair", "K"), L.get("hair", "K")) if L["beard"] == "long" else "K")
     if L.get("paint"):  # 범 부대: 뺨에 그은 붉은 줄
         for y in (39, 42): ImageDraw.Draw(im).line((26, y, 31, y + 2), fill=MIX["r"] + (255,)); ImageDraw.Draw(im).line((43, y + 1, 46, y), fill=MIX["r"] + (255,))
-    return plug(rim(im))
+    return plug(rim(im)) if L.get("plug") else rim(im)
 
 
 WHO = {"geunchogo": king} | {n: (lambda L=L: build(L)) for n, L in FACE_LOOKS.items()}

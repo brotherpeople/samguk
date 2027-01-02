@@ -285,6 +285,13 @@ def test_goguryeo_class_faces_differ_in_silhouette():
             assert sum(p != q for p, q in zip(a.get_flattened_data(), heads[j].get_flattened_data())) > 60, (names[i], names[j])
 
 
+def test_old_faces_are_unchanged():
+    """앞의 얼굴 18장은 8f1bd9d의 faces.png와 픽셀이 같다"""
+    import hashlib
+    old = load("story/faces.png").crop((0, 0, 64 * 18, 80)).convert("RGBA")
+    assert hashlib.sha256(old.tobytes()).hexdigest() == "73c295a6d0d7539690625c3be3e349fe67135ec75d1e26a2e9cb5e5751f2f37a"
+
+
 def test_props_layout():
     props = story_json("props")
     assert set(PROPS) <= set(props)
