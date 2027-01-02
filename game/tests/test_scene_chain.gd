@@ -232,10 +232,25 @@ func test_battle_lines_are_the_documented_ones():
 		if cells.size() >= 6 and cells[1].begins_with("전-"):
 			documented.append([cells[2].get_slice(" (", 1).trim_suffix(")"), cells[3]])
 	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/chiyang.json"))
+	# The officers added later have their lines in a document of their own.
+	var added := FileAccess.get_file_as_string(path.get_base_dir().path_join("chapter3-battle-lines-new.md"))
+	var added_said := []
+	var added_thoughts := []
+	for line in added.split("\n"):
+		var cells := Array(line.split("|")).map(func(c): return c.strip_edges())
+		if cells.size() >= 5 and cells[1].begins_with("새"):
+			var row := [cells[2].get_slice(" (", 1).trim_suffix(")"), cells[3]]
+			(added_said if cells[1].begins_with("새전-") else added_thoughts).append(row)
+	var officers: Dictionary = map.officer_lines
+	var old: Array = officers.keys().filter(func(id): return not added_said.any(func(r): return r[0] == id))
+	var enemies: Array = map.units.filter(func(u): return u.has("retreat_line"))
 	var said: Array = map.get("start_talk", []).map(func(c): return [c.who, c.text])
-	for u: Dictionary in map.units:
-		if u.has("retreat_line"):
-			said.append([u.id, u.retreat_line])
+	for id in old:
+		said.append([id, officers[id].retreat_line])
+	for u: Dictionary in enemies:
+		said.append([u.id, u.retreat_line])
+	eq(officers.keys().filter(func(id): return id not in old).map(func(id): return [id, officers[id].retreat_line]),
+			added_said, "the new retreats")
 	for leaf in Conditions.leaves(map.lose):
 		said.append_array(leaf.get("talk", []).map(func(c): return [c.who, c.text]))
 	ok(not said.is_empty(), "battle lines")
@@ -245,8 +260,11 @@ func test_battle_lines_are_the_documented_ones():
 		var cells := Array(line.split("|")).map(func(c): return c.strip_edges())
 		if cells.size() >= 5 and cells[1].begins_with("생-"):
 			thoughts.append([cells[2].get_slice(" (", 1).trim_suffix(")"), cells[3]])
-	eq(thoughts.size(), map.units.size(), "a thought a unit")
-	eq(map.units.map(func(u): return [u.id, u.get("thought", "")]), thoughts)
+	eq(thoughts.size() + added_thoughts.size(), officers.size() + map.units.size(), "a thought a unit")
+	eq(old.map(func(id): return [id, officers[id].thought])
+			+ map.units.map(func(u): return [u.id, u.get("thought", "")]), thoughts)
+	eq(officers.keys().filter(func(id): return id not in old).map(func(id): return [id, officers[id].thought]),
+			added_thoughts, "the new thoughts")
 
 # Runs a scene, passing every line, until it leaves or hands over to the player.
 func _auto(id: String) -> SceneView:

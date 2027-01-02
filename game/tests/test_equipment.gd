@@ -72,7 +72,7 @@ func test_equipment_comes_with_the_officer_and_is_saved():
 	var txt := FileAccess.get_file_as_string("res://data/maps/chiyang.txt")
 	var json := FileAccess.get_file_as_string("res://data/maps/chiyang.json")
 	var b := BattleState.load_battle(txt, json, R, 1, Game.state.officer_records())
-	eq(b.units[0].equip, "hwandu"); eq(b.units[3].equip, "", "the nameless have none")
+	eq(b.units[0].equip, "hwandu"); eq(b.units[-1].equip, "", "the nameless have none")
 	var d: Dictionary = JSON.parse_string(JSON.stringify(b.to_dict()))
 	var back := BattleState.from_dict(d, txt, R, json)
 	ok(back != null)

@@ -55,7 +55,7 @@ func test_old_battle_save_loads():
 	eq(back.defeat_text, "근초고왕이 물러나거나 20턴이 지난다")
 	eq(back.fired, [] as Array[String])
 	eq(back.units[0].officer, "geunchogo"); eq(back.units[0].exp, 0)
-	eq(back.units[6].officer, "goheung"); eq(back.units[3].officer, "")
+	eq(back.units[5].officer, "goheung"); eq(back.units[8].officer, "")
 
 func test_bad_saved_talk_loads_nothing():
 	var R := RulesData.load_default()

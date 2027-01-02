@@ -24,7 +24,7 @@ func test_font_is_hbios():
 
 func test_names_fit_16px():
 	var json: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/chiyang.json"))
-	for entry: Dictionary in json.units:
+	for entry: Dictionary in json.units + Game.officers.values():
 		var width := Hud.FONT.get_string_size(entry.name, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.FONT_SIZE).x
 		ok(width <= Hud.NAME_WIDTH, "%s %f" % [entry.name, width])
 	for cls_name: String in Hud.CLASS_NAMES.values():

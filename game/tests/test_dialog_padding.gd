@@ -59,7 +59,7 @@ func test_every_line_fits_the_padded_box():
 	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/chiyang.json"))
 	var town: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/scenes/hanseong_town.json"))
 	var passing: Array = town.actors.filter(func(a): return a.has("lines"))
-	for sample in [map.start_talk[0].text, map.units[0].retreat_line, map.lose.any[1].talk[0].text,
+	for sample in [map.start_talk[0].text, map.officer_lines.geunchogo.retreat_line, map.lose.any[1].talk[0].text,
 			passing[0].lines[0]]:
 		ok(sample in texts, sample)
 	ok(lines.any(func(l): return not l.has_face), "narration")

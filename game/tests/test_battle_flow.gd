@@ -90,10 +90,8 @@ func test_chiyang_names_faces_and_conditions():
 		names[u.id] = u.name
 		faces[u.id] = u.get("face", "")
 		if u.side == 1 and u.id != "goguryeo_leader":
-			eq(faces[u.id], "goguryeo_soldier", u.id)
-	eq(names.goguryeo_leader, "고국원왕"); eq(names.baekje_scholar, "고흥")
-	eq([faces.geunchogo, faces.geungusu, faces.makgohae, faces.baekje_scholar, faces.goguryeo_leader],
-		["geunchogo", "geungusu", "makgohae", "goheung", "gogugwon"])
+			eq(faces[u.id], "goguryeo_" + u.cls, u.id)
+	eq([names.goguryeo_leader, faces.goguryeo_leader], ["고국원왕", "gogugwon"])
 	eq(d.victory, "고구려 왕 고국원왕을 물리치거나 적을 모두 무찌른다")
 	eq(d.defeat, "근초고왕이 물러나거나 20턴이 지난다")
 
@@ -155,9 +153,8 @@ func test_conditions_wait_for_a_click():
 
 func test_portrait_faces():
 	var v := await _view()
-	eq(v.hud.faces.get("baekje_scholar"), "goheung")
-	eq(v.hud.faces.get("goguryeo_foot"), "goguryeo_soldier")
-	ok(not v.hud.faces.has("baekje_foot_1"), "no face, empty box")
+	eq(v.hud.faces.get("goheung"), "goheung")
+	eq(v.hud.faces.get("goguryeo_foot"), "goguryeo_foot")
 	v.queue_free()
 
 # The window being spoken in.
@@ -233,7 +230,7 @@ func test_voice_off_the_map_keeps_the_camera():
 	await until(func(): return v.state == v.State.IDLE, 600, "the player's turn")
 	var scroll: Vector2i = v.map_view.scroll
 	var cases := [
-		[{"cmd": "say", "who": "goguryeo_ambush_1", "text": "…"}, "goguryeo_soldier", "고구려 매복 기병"],
+		[{"cmd": "say", "who": "goguryeo_ambush_1", "text": "…"}, "goguryeo_cavalry", "고구려 매복 기병"],
 		[{"cmd": "say", "who": "herald", "face": "goheung", "name": "전령", "text": "…"}, "goheung", "전령"]]
 	for case: Array in cases:
 		v.fx.talk([case[0]])
@@ -293,8 +290,7 @@ func test_an_event_on_a_move_marks_the_goal_cells():
 
 func test_retreat_lines_come_from_the_map():
 	var v := await _view()
-	eq(v.fx.retreat_lines.keys(),
-			["geunchogo", "geungusu", "makgohae", "baekje_scholar", "goguryeo_leader"])
+	eq(v.fx.retreat_lines.keys(), Game.officers.keys() + ["goguryeo_leader"])
 	eq(v.fx.retreat_lines.get("goguryeo_leader"), "이런…. 퇴각해야겠다.")
 	v.queue_free()
 

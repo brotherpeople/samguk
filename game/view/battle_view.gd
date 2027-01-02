@@ -35,17 +35,29 @@ var win := ""  # the scene after a victory
 var no_scene_change := false  # tests set it to stay on this screen
 var last_action := ""  # what the result screen's click did
 var _info := {}  # the battle's data file
+var _battle_json := ""
+var _roster: Array[String] = []  # who sorties; empty is the data's recommended officers
 var sprites := {}  # Unit -> UnitSprite
 var _played := 0  # log events already shown
 var _playing := false  # the panel and minimap wait for the effects
 
 func _ready() -> void:
 	add_to_group("dev_view")
-	var battle_json := FileAccess.get_file_as_string("res://data/maps/%s.json" % MAP)
-	_info = JSON.parse_string(battle_json)
+	_battle_json = FileAccess.get_file_as_string("res://data/maps/%s.json" % MAP)
+	_info = JSON.parse_string(_battle_json)
 	battle_name = _info.name
 	win = Game.pending_win if Game.pending_win != "" else "goguryeo_retreat"
-	var restored := _load_battle(battle_json)
+	_start()
+
+# The officers who go into the battle, from the sortie screen.
+func begin(roster: Array[String]) -> void:
+	_roster = roster.duplicate()
+	if is_node_ready() and battle == null:
+		_start()
+
+# Builds the battle and its screen.
+func _start() -> void:
+	var restored := _load_battle(_battle_json)
 	add_child(map_view)
 	map_view.map_size = battle.map.size
 	for u in battle.units:
@@ -57,13 +69,18 @@ func _ready() -> void:
 	cursor.setup(map_view)
 	map_view.layer.add_child(cursor)
 	hud.setup(battle.rules)
+	for id: String in _info.officer_lines:
+		hud.faces[id] = Game.officers[id].face
+	var lines: Dictionary = _info.officer_lines.duplicate()
 	for entry: Dictionary in _info.units:
 		if entry.has("face"):
 			hud.faces[entry.id] = entry.face
-		if entry.has("thought"):
-			hud.thoughts[entry.id] = entry.thought
-		if entry.has("retreat_line"):
-			fx.retreat_lines[entry.id] = entry.retreat_line
+		lines[entry.id] = entry
+	for id: String in lines:
+		if lines[id].has("thought"):
+			hud.thoughts[id] = lines[id].thought
+		if lines[id].has("retreat_line"):
+			fx.retreat_lines[id] = lines[id].retreat_line
 	for u in battle.units:
 		if u.hidden:
 			hud.unshown[u] = true
@@ -105,7 +122,7 @@ func _load_battle(battle_json: String) -> bool:
 			and BattleState.known_units(saved.state, battle_json):
 		battle = BattleState.from_dict(saved.state, map_txt, rules, battle_json)
 		return true
-	battle = BattleState.load_battle(map_txt, battle_json, rules, randi(), Game.state.officer_records())
+	battle = BattleState.load_battle(map_txt, battle_json, rules, randi(), Game.state.officer_records(), _roster)
 	return false
 
 # From black to the map; input stays locked until it is light.

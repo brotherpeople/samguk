@@ -332,13 +332,11 @@ func test_load_chiyang():
 	var hidden := []
 	var runners := []
 	var cells := {}
-	var baekje_flag: Unit
+	var king: Unit
 	for u: Unit in s.units:
 		count[u.side] += 1
 		if u.is_flag:
 			flags[u.side] += 1
-			if u.side == 0:
-				baekje_flag = u
 		if u.hidden:
 			hidden.append(u)
 		if u.hit_and_run:
@@ -349,13 +347,15 @@ func test_load_chiyang():
 		cells[u.cell] = true
 		eq(u.facing, 1 if u.side == 0 else -1, u.id)
 		eq(u.morale, 70); eq(u.troops, u.max_troops); ok(u.troops > 0)
+		if u.is_leader and u.side == 0:
+			king = u
 		ok(u.id != "" and u.name != "" and u.might > 0 and u.lead > 0 and u.level > 0, u.id)
 		eq(u.is_leader, u.id in ["geunchogo", "goguryeo_leader"], u.id)
-	eq(count, [8, 11]); eq(flags, [1, 1])
+	eq(count, [8, 11]); eq(flags, [0, 1])
 	eq(hidden.size(), 2)
 	for u: Unit in hidden:
 		eq(u.side, 1); eq(u.cls, "cavalry"); eq(u.appear_turn, R.flag.ambush_turn)
-		ok(absi(u.cell.x - baekje_flag.cell.x) + absi(u.cell.y - baekje_flag.cell.y) <= 4, "near flag")
+		ok(absi(u.cell.x - king.cell.x) + absi(u.cell.y - king.cell.y) <= 4, "near the king")
 	# leader, 3 cavalry, 2 ambush cavalry, 2 horse archers
 	eq(runners.size(), 8)
 	for u: Unit in runners:
@@ -454,5 +454,5 @@ func test_officer_records():
 	var b := _chiyang({"geunchogo": {"level": 10, "exp": 40}})
 	b.units[1].troops = 0
 	var records := b.officer_records()
-	eq(records.keys(), ["geunchogo", "geungusu", "makgohae", "goheung"])
+	eq(records.keys(), ["geunchogo", "geungusu", "makgohae", "mongnageunja", "geochil", "goheung", "haeru", "aji"])
 	eq(records.geunchogo, {"level": 10, "exp": 40})

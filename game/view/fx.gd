@@ -206,8 +206,15 @@ func level_up(u: Unit, frames: int) -> Signal:
 	_hud.show_unit(u)
 	return notice(notice_lines({"type": "level", "unit": u})[0], frames, u)
 
+# An officer who did not sortie says nothing.
+func _is_present(c: Dictionary) -> bool:
+	if c.cmd != "say" or not _battle.rules.officers.has(c.who):
+		return true
+	return _battle.units.any(func(u): return u.id == c.who)
+
 # The lines of one talk ("say", or "narrate" over the map), one at a time.
 func talk(commands: Array) -> void:
+	commands = commands.filter(_is_present)
 	if commands.is_empty():
 		return
 	talk_changed.emit(true)
