@@ -54,9 +54,9 @@
  "doors": [],
  "exits": [],
  "actors": [
-  {"id": "gogugwon", "sprite": "gogugwon_seated", "face": "gogugwon", "name": "고국원왕", "cell": [5, 1], "facing": "dl", "still": true},
-  {"id": "myeongrimu", "sprite": "myeongrimu", "face": "myeongrimu", "name": "명림우", "cell": [3, 3], "facing": "dr", "still": true},
-  {"id": "goguryeo_soldier", "sprite": "goguryeo_soldier", "face": "goguryeo_soldier", "name": "고구려 병사", "cell": [4, 11], "facing": "ul", "still": true, "hidden": true}
+  {"id": "gogugwon", "sprite": "gogugwon_seated", "face": "gogugwon", "name": "고국원왕", "cell": [5, 1], "facing": "dl", "still": true, "role": "guard"},
+  {"id": "myeongrimu", "sprite": "myeongrimu", "face": "myeongrimu", "name": "명림우", "cell": [3, 3], "facing": "dr", "still": true, "role": "guard"},
+  {"id": "goguryeo_soldier", "sprite": "goguryeo_soldier", "face": "goguryeo_soldier", "name": "고구려 병사", "cell": [4, 11], "facing": "ul", "still": true, "role": "guard", "hidden": true}
  ],
  "script": [
   {"cmd": "show", "who": "goguryeo_soldier"},

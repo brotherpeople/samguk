@@ -24,9 +24,12 @@ func test_buy_flow_and_back_to_list():
 	s.run("hanseong", "merchant")
 	s.skip_talk()
 	s.pick_item(1)   # 탕약
+	s.confirm_count()
 	s.pick_officer(2)  # 막고해
+	s.ask.answer(true)
 	eq(g.state.gold, 350)
 	eq(g.state.bag["makgohae"], ["tangyak"] as Array[String])
+	s.skip_talk()
 	ok(s.item_list_open(), "back to the item list")
 	s.close(); ok(not s.item_list_open())
 	s.queue_free()
@@ -36,6 +39,7 @@ func test_lines_of_the_lists():
 	eq(s.list.lines, ["약초 병력+300 50G", "탕약 병력+800 150G", "탁주 사기+20 80G"] as Array[String])
 	ok(s.list.box().end.x <= FrameUi.WINDOW.end.x, "the gold in the panel stays in sight")
 	s.pick_item(0)
+	s.confirm_count()
 	eq(s.list.lines, ["근초고왕 소모품 0/4", "근구수 소모품 0/4", "막고해 소모품 0/4",
 			"고흥 소모품 0/4", "아지 소모품 0/4", "목라근자 소모품 0/4", "거칠 소모품 0/4", "해루 소모품 0/4",
 			"사오 소모품 0/4", "국지 소모품 0/4"] as Array[String])
@@ -46,13 +50,15 @@ func test_lines_of_the_lists():
 func test_closing_the_officers_returns_to_the_items():
 	var s := _shop()
 	s.pick_item(0)
+	s.confirm_count()
+	s.close()  # back to the count
 	s.close()
 	ok(s.item_list_open())
 	eq(Game.state.gold, 500)
 	s.queue_free()
 
 func test_refusals_change_nothing():
-	for case in [[10, 0, "값이 모자랍니다"], [500, 4, "그분은 더 지니실 수 없습니다"]]:
+	for case in [[10, 0, "돈이 모자랍니다"], [500, 4, "더 가질 수 없습니다"]]:
 		Game.new_game_state_only()
 		Game.state.gold = case[0]
 		for i in case[1]:
@@ -61,8 +67,9 @@ func test_refusals_change_nothing():
 		var done := []
 		s.bought.connect(func(): done.append("bought"))
 		s.pick_item(0)
-		s.skip_talk()
-		s.pick_officer(0)
+		if case[1] > 0:  # refused at the officer, not at the goods
+			s.confirm_count()
+			s.pick_officer(0)
 		ok(s.dialog.waiting(), "the merchant declines")
 		eq(s.dialog._pages[0], case[2])
 		eq(s._fx._players.filter(func(p): return p.stream == Fx.SOUNDS.blocked).size(), 1)
@@ -70,7 +77,10 @@ func test_refusals_change_nothing():
 		eq(Game.state.bag["geunchogo"].size(), case[1])
 		ok(done.is_empty())
 		s.skip_talk()
-		ok(s.item_list_open())
+		if case[1] > 0:  # still at the officers
+			eq(s.list.lines.size(), 10)
+		else:
+			ok(s.item_list_open())
 		s.queue_free()
 
 func test_closing_ends_the_run():
@@ -78,6 +88,8 @@ func test_closing_ends_the_run():
 	var done := []
 	s.closed.connect(func(): done.append(true))
 	s.close()
+	eq(s.dialog._pages[0], "감사합니다. 또 오십시오")
+	s.skip_talk()
 	eq(done.size(), 1)
 	s.queue_free()
 
@@ -123,9 +135,13 @@ func test_merchant_opens_the_shop_and_holds_the_scene():
 	ok(v.shop.item_list_open())
 	ok(v.busy(), "the shop holds the scene")
 	v.shop.pick_item(0)
+	v.shop.confirm_count()
 	v.shop.pick_officer(0)
+	v.shop.ask.answer(true)
 	eq(v._frame._info.gold, 450)
+	v.shop.skip_talk()  # the thanks
 	v.shop.close()
+	v.shop.skip_talk()  # the farewell
 	ok(not v.busy())
 	v.queue_free()
 
@@ -147,25 +163,33 @@ func _frames(n: int) -> void:
 func test_question_stays_while_the_officers_are_up():
 	var s := _shop()
 	s.pick_item(0)
+	s.confirm_count()
 	await _frames(20)
 	ok(s.dialog.visible, "the question is up")
 	eq(s.dialog.shown_text(), "어느 분께 드릴까요?")
 	ok(not s.list.lines.is_empty(), "and so are the officers")
 	s.pick_officer(0)
 	ok(not s.dialog.visible, "gone with the officers")
+	s.ask.answer(true)
+	s.skip_talk()
 	ok(s.item_list_open())
 	s.pick_item(0)
+	s.confirm_count()
 	s.close()
-	ok(not s.dialog.visible, "gone on going back")
+	s.close()
+	eq(s.dialog.box(TalkSlots.BOTTOM).words, "감사합니다. 또 필요한 것이 있습니까?", "the last words are back")
 	s.queue_free()
 
 # Through the viewport: the list gets the mouse before the box that is up.
 func test_real_clicks_reach_the_officers_under_the_question():
 	var s := _shop()
 	_press(_line(s, 0))
+	_press(CountBox.YES.get_center())
 	ok(s.dialog.visible)
 	_press(_line(s, 2))
+	_press(AskBox.YES.get_center())
 	eq(Game.state.bag["makgohae"], ["yakcho"] as Array[String])
+	s.skip_talk()
 	_press(_line(s, 0))
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_RIGHT
@@ -210,9 +234,13 @@ func test_real_clicks_in_a_scene():
 	await until(func(): return v.dialog.waiting(), 600, "the shopkeeper's words")  # it hops first
 	v.shop.skip_talk()
 	_press(_line(v.shop, 0))
+	_press(CountBox.YES.get_center())
 	ok(v.dialog.visible, "the question is up")
 	_press(_line(v.shop, 1))
+	_press(AskBox.YES.get_center())
 	eq(Game.state.bag["geungusu"], ["yakcho"] as Array[String])
+	v.shop.skip_talk()
 	v.shop.close()
+	v.shop.skip_talk()
 	ok(not v.busy())
 	v.queue_free()

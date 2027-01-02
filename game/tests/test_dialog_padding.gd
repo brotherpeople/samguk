@@ -90,6 +90,11 @@ func _collect(value: Variant, found: Array) -> void:
 			found.append({"text": value.text, "has_face": value.cmd == "say"})
 		for text in value.get("lines", []):  # what a figure says in passing
 			found.append({"text": text, "has_face": true})
+		if value.has("role"):  # what a role says
+			if value.has("line"):
+				found.append({"text": value.line, "has_face": true})
+			for said in value.get("talk", []):
+				found.append({"text": said.text, "has_face": true})
 		if value.get("retreat_line") != null:
 			found.append({"text": value.retreat_line, "has_face": true})
 		for item in value.values():

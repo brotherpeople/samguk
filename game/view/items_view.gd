@@ -64,7 +64,7 @@ func _serve_item(state: GameState, officer: String, index: int, item: String) ->
 				if await _give(state, officer, index, item):
 					return
 			1:
-				if await _window.ask("'%s'%s 버립니다. 괜찮습니까?" % [item, _object_particle(item)]):
+				if await _window.ask("'%s'%s 버립니다. 괜찮습니까?" % [item, object_particle(item)]):
 					BagOps.drop(state, officer, index)
 					return
 			_:
@@ -77,7 +77,7 @@ func _give(state: GameState, from: String, index: int, item: String) -> bool:
 		var lines: Array[String] = []
 		for id in others:
 			lines.append(_carrier(state, id))
-		var to: int = await _pick(lines, "%s%s 누구에게?" % [item, _object_particle(item)])
+		var to: int = await _pick(lines, "%s%s 누구에게?" % [item, object_particle(item)])
 		if to < 0:
 			return false
 		if BagOps.give(state, from, index, others[to]) == "":
@@ -89,7 +89,7 @@ func _carrier(state: GameState, id: String) -> String:
 	return "%s %d/%d" % [Game.officer_name(id, id), state.bag[id].size(), GameState.BAG_SIZE]
 
 # 을 after a final consonant, else 를.
-static func _object_particle(word: String) -> String:
+static func object_particle(word: String) -> String:
 	return "을" if (word.unicode_at(word.length() - 1) - 0xAC00) % 28 != 0 else "를"
 
 func _pick(lines: Array[String], title := "") -> int:

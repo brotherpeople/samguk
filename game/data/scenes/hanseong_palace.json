@@ -54,10 +54,10 @@
  "exits": [],
  "player": {"id": "geunchogo", "cell": [5, 4], "facing": "dl"},
  "actors": [
-  {"id": "makgohae", "sprite": "makgohae", "face": "makgohae", "name": "막고해", "cell": [3, 6], "facing": "ur", "still": true},
-  {"id": "goheung", "sprite": "goheung", "face": "goheung", "name": "고흥", "cell": [8, 5], "facing": "ul", "still": true},
-  {"id": "geungusu", "sprite": "geungusu", "face": "geungusu", "name": "근구수", "cell": [6, 9], "facing": "ur", "still": true},
-  {"id": "jinjeong", "sprite": "jinjeong", "face": "jinjeong", "name": "진정", "cell": [3, 4], "facing": "dr", "still": true}
+  {"id": "makgohae", "sprite": "makgohae", "face": "makgohae", "name": "막고해", "cell": [3, 6], "facing": "ur", "still": true, "role": "guard"},
+  {"id": "goheung", "sprite": "goheung", "face": "goheung", "name": "고흥", "cell": [8, 5], "facing": "ul", "still": true, "role": "guard"},
+  {"id": "geungusu", "sprite": "geungusu", "face": "geungusu", "name": "근구수", "cell": [6, 9], "facing": "ur", "still": true, "role": "guard"},
+  {"id": "jinjeong", "sprite": "jinjeong", "face": "jinjeong", "name": "진정", "cell": [3, 4], "facing": "dr", "still": true, "role": "guard"}
  ],
  "script": [
   {"cmd": "walk", "who": "geungusu", "to": [6, 6]},
