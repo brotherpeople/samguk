@@ -45,5 +45,5 @@ func test_list_name():
 		eq(Hud.list_name(u), pair[1])
 
 func test_row_rect():
-	eq(Hud.row_rect(0, 0), Rect2(471, 28, 78, 19))
-	eq(Hud.row_rect(1, Hud.LIST_ROWS - 1), Rect2(551, 237, 78, 19))
+	eq(Hud.row_rect(0, 0), Rect2(471, 24, 78, 20))
+	eq(Hud.row_rect(1, Hud.LIST_ROWS - 1), Rect2(551, 244, 78, 20))

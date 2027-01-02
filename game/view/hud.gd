@@ -34,6 +34,7 @@ const RED := Color("cc3311")  # r
 const DARK_RED := Color("661111")  # R
 const Y := Color("eebb33")
 const H_LIGHT := Color("bbaa99")  # h
+const DIM := Color(179 / 255.0, 167 / 255.0, 143 / 255.0)  # w at 0.7: a retreated name
 
 const CLASS_NAMES := {"foot": "보병", "cavalry": "기병", "archer": "궁병", "horse_archer": "기마 궁수",
 	"scholar": "박사", "tiger": "범 부대", "flag": "깃발 부대"}
@@ -46,8 +47,8 @@ const END_TURN := Rect2(384, 10, 68, 18)
 const PANEL := Rect2(464, 4, 172, 392)
 const LIST_TITLES: Array[String] = ["아군", "적군"]
 const LIST_ROWS := 12  # to a side
-const LIST_AT := Vector2(471, 28)  # the first row of our column; the enemy's is beside it
-const ROW_SIZE := Vector2(78, 19)  # the name, and its troop bar under it
+const LIST_AT := Vector2(471, 24)  # the first row of our column; the enemy's is beside it
+const ROW_SIZE := Vector2(78, 20)  # the name, its troop bar under it, and 1px clear
 const COLUMN_STEP := 80
 const PORTRAIT := Rect2(472, 32, 68, 84)
 const NAME_AT := Vector2(472, 118)  # under the portrait, across the panel
@@ -80,7 +81,7 @@ var conditions: Array[String] = []  # victory and defeat while their window is u
 var unshown := {}  # Unit -> true for an ambush not yet on screen; the rules reveal it earlier
 var thoughts := {}  # unit id -> what the unit thinks
 var _mouse := Vector2(-1, -1)  # for what it points at
-var _by_keys := false  # the keys moved last: they point with the map cursor
+var _by_keys := false  # the arrows moved last: they point with the map cursor
 
 var _rules: RulesData
 var _menu := ActionMenu.new()
@@ -242,8 +243,8 @@ func list_rows(side: int) -> Array[Unit]:
 			rows.append(u)
 	return rows
 
-# The unit of the list row under the mouse, if it is not down.
-func _row_unit() -> Unit:
+# The unit of the list row under the mouse, if it is not down: the row that is lit.
+func row_unit() -> Unit:
 	if _state == null:
 		return null
 	for side in LIST_TITLES.size():
@@ -253,12 +254,9 @@ func _row_unit() -> Unit:
 				return rows[i] if shown_troops.get(rows[i], rows[i].troops) > 0 else null
 	return null
 
-# Whose facts the panel shows: the unit of the row pointed at, or the one under the map cursor
-# while the mouse is on the map. null: the lists.
+# Whose facts the panel shows: the unit under the map cursor while the mouse is on the map or
+# the arrows moved last. null: the lists.
 func info_unit() -> Unit:
-	var row := _row_unit()
-	if row != null:
-		return row
 	var map := Rect2(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
 	return _unit if _by_keys or map.has_point(_mouse) else null
 
@@ -267,7 +265,7 @@ func box_lines() -> Array[String]:
 	var u := info_unit()
 	if u == null:
 		return []
-	if u == _unit and not _preview.is_empty():
+	if not _preview.is_empty():
 		return ["공격 예상", "예상 피해 %d" % _preview.damage, "예상 반격 %d" % _preview.counter]
 	if not thoughts.has(u.id):
 		return []
@@ -404,7 +402,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_by_keys = false
 		queue_redraw()
 		return
-	if event is InputEventKey and event.pressed:  # not marked handled: the cursor takes it
+	if Cursor.ARROWS.keys().any(event.is_action_pressed):  # not marked handled: the cursor takes it
 		_by_keys = true
 		queue_redraw()
 		return
@@ -586,14 +584,17 @@ func _draw_lists() -> void:
 	if _state == null:
 		return
 	for side in LIST_TITLES.size():
-		text(self, Vector2(LIST_AT.x + side * COLUMN_STEP + 2, LIST_AT.y - 18), LIST_TITLES[side], SIDE_COLORS[side])
+		text(self, Vector2(LIST_AT.x + side * COLUMN_STEP + 2, LIST_AT.y - 15), LIST_TITLES[side], SIDE_COLORS[side])
 		var rows := list_rows(side)
 		for i in mini(rows.size(), LIST_ROWS):
 			var u := rows[i]
 			var rect := row_rect(side, i)
 			var troops: int = shown_troops.get(u, u.troops)
+			var pointed := u == row_unit()
+			if pointed:
+				draw_rect(rect, B)
 			text(self, rect.position + Vector2(2, 0), list_name(u),
-				GREY if troops <= 0 else (Y if u == _unit else W))
+				DIM if troops <= 0 else (Y if pointed or u == _unit else W))
 			var bar := Rect2(rect.position + Vector2(2, 16), Vector2(rect.size.x - 4, 3))
 			draw_rect(bar, K)
 			if troops > 0:

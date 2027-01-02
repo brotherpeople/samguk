@@ -96,27 +96,35 @@ func test_lists_until_a_unit_is_pointed_at():
 	_mouse(v, Vector2(550, 330))  # the minimap
 	eq(v.hud.info_unit(), null, "the mouse has left the map")
 	var key := InputEventKey.new()
-	key.keycode = KEY_LEFT
+	key.physical_keycode = KEY_A
+	key.pressed = true
+	v.hud._unhandled_input(key)
+	eq(v.hud.info_unit(), null, "a key that moves nothing points at nothing")
+	key = InputEventKey.new()
+	key.physical_keycode = KEY_LEFT
 	key.pressed = true
 	v.hud._unhandled_input(key)
 	eq(v.hud.info_unit(), foe, "the keys point with the cursor")
 	v.queue_free()
 
-func test_pointing_at_a_row_shows_that_unit():
+func test_pointing_at_a_row_lights_it_and_keeps_the_lists():
 	var v = await _view()
 	if v == null:
+		return
+	if not v.hud.has_method("row_unit"):
+		failures.append("Hud has no row_unit")
+		v.queue_free()
 		return
 	var prince := _named(v, "geungusu")
 	var foe := _named(v, "goguryeo_tiger")
 	_mouse(v, _row(v, prince))
-	eq(v.hud.info_unit(), prince)
-	eq(v.hud.box_lines(), ["선봉은 내가 선다."] as Array[String])
+	eq([v.hud.row_unit(), v.hud.info_unit()], [prince, null])
 	_mouse(v, _row(v, foe))
-	eq(v.hud.info_unit(), foe)
+	eq([v.hud.row_unit(), v.hud.info_unit()], [foe, null])
 	foe.troops = 0
 	v.hud.shown_troops[foe] = 0  # as the effects leave it
 	_mouse(v, _row(v, foe))
-	eq(v.hud.info_unit(), null, "one that is down is not on the map either")
+	eq(v.hud.row_unit(), null, "one that is down cannot be clicked")
 	ok(not _named(v, "goguryeo_ambush_1") in v.hud.list_rows(1), "an ambush is not listed")
 	v.queue_free()
 
@@ -136,7 +144,7 @@ func test_preview_is_inside_the_facts():
 	_over(v, foe.cell)
 	v.cursor.jump(foe.cell)
 	eq([v.hud.info_unit(), v.hud.box_lines()[0]], [foe, "공격 예상"])
-	# A row pointed at meanwhile shows its own thought, not the target's preview.
+	# A row pointed at meanwhile brings the lists back.
 	_mouse(v, _row(v, king))
-	eq(v.hud.box_lines()[0], "내가 물러나면 이")
+	eq([v.hud.info_unit(), v.hud.box_lines()], [null, [] as Array[String]])
 	v.queue_free()
