@@ -18,6 +18,7 @@ var ask := AskBox.new()
 
 var _fx: Fx
 var _face := ""
+var _line := ""  # the merchant's words that stay beside the goods
 var _choosing_item := false
 
 # A scene passes its own box and sounds; on its own the shop makes them.
@@ -79,15 +80,19 @@ func item_list_open() -> bool:
 	return _choosing_item and not list.lines.is_empty()
 
 func _serve(stock: Array) -> void:
-	await _say("저는 상인입니다만…")
+	_line = "저는 상인입니다만…"
+	await _say_and_keep(_line)
 	while true:
 		var goods: Array[String] = []
 		for id: String in stock:
 			var item: Dictionary = Game.items.consumables[id]
 			goods.append("%s %s %dG" % [item.name, item.effect, item.price])
+		if not dialog.visible:  # back from the count, whose question went
+			_put_up(_line)
 		_choosing_item = true
 		var i: int = await _pick(goods)
 		_choosing_item = false
+		dialog.clear()
 		if i < 0:
 			break
 		await _sell(stock[i])
@@ -99,11 +104,11 @@ func _sell(id: String) -> void:
 	var item: Dictionary = Game.items.consumables[id]
 	var price := int(item.price)
 	if Game.state.gold < price:
-		await _decline("돈이 모자랍니다")
+		await _decline("돈이 모자랍니다", true)
 		return
 	var most := Shop.max_count(Game.state, Game.items, id, "")
 	if most == 0:
-		await _decline("더 가질 수 없습니다")
+		await _decline("더 가질 수 없습니다", true)
 		return
 	var count := 1
 	while true:
@@ -132,24 +137,46 @@ func _hand_over(id: String, count: int) -> bool:
 		if who < 0:
 			break
 		var officer: String = Game.state.officers[who]
-		if Shop.max_count(Game.state, Game.items, id, officer) < count:  # the gold covers count
-			await _decline("더 가질 수 없습니다")
+		var room := Shop.max_count(Game.state, Game.items, id, officer)
+		if room < count:  # the gold covers count, so it is the bag
+			await _decline("더 가질 수 없습니다" if room == 0 else "그분은 %d개까지 가지실 수 있습니다" % room)
 			continue
 		dialog.release_right()
 		if await ask.ask("'%s' 님께 드립니다. 맞습니까?" % Game.officer_name(officer, officer)):
 			Shop.buy(Game.state, Game.items, id, officer, count)
 			_fx.sound("coin")
 			bought.emit()
-			await _say("감사합니다. 또 필요한 것이 있습니까?")
+			_line = "감사합니다. 또 필요한 것이 있습니까?"
+			await _say_and_keep(_line)
 			return true
 	return false
 
 func _say(text: String) -> void:
 	await dialog.say(_face, MERCHANT, text, TalkSlots.BOTTOM)
 
-func _decline(text: String) -> void:
-	_fx.sound("blocked")
+# Once passed, the window stays, to stand beside the goods.
+func _say_and_keep(text: String) -> void:
+	var keeps := dialog.keeps
+	dialog.keeps = true
 	await _say(text)
+	dialog.keeps = keeps
+
+# Words already heard, up again with nothing to pass: a click beside the goods leaves the shop.
+func _put_up(text: String) -> void:
+	var keeps := dialog.keeps
+	dialog.keeps = true
+	_say(text)
+	while dialog.waiting():
+		dialog.next()
+	dialog.keeps = keeps
+
+# keep: the goods come next.
+func _decline(text: String, keep := false) -> void:
+	_fx.sound("blocked")
+	if keep:
+		await _say_and_keep(text)
+	else:
+		await _say(text)
 
 func _pick(lines: Array[String]) -> int:
 	# The list takes the button's release, which the box would otherwise wait for.

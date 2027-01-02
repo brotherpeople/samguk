@@ -2,7 +2,7 @@ extends "res://tests/t.gd"
 
 # 한성 사람들의 역할(설계서 5.2의 표).
 
-const GIFT := "보잘것없지만 받아 주십시오."
+const GIFT := "산을 넘어오며 캔 약초입니다. 보잘것없지만 받아 주십시오."
 const GOT := "근초고왕이 약초를 받았습니다"
 const OLD_ELDER := "관청에서 죽을 얻어먹었습니다. 치양을 되찾아 주시면 봄에는 돌아가 씨를 뿌리겠습니다."
 const LEAVE := "저는 치양으로 먼저 가 보겠습니다."
@@ -109,7 +109,7 @@ func test_woman_speaks_with_the_king_once():
 	var v := _view()
 	var said := _words(await _talk(v, "refugee_woman"))
 	ok(not talk.is_empty() and said == " ".join(talk.map(func(t): return t.text)), said)
-	ok("아이 아버지" in said, "her husband stayed in the village")
+	ok(not "아이 아버지" in said, "left for the line she stays with")
 	eq(_words(await _talk(v, "refugee_woman")), OLD_WOMAN)
 	v = _reload(v)
 	eq(_words(await _talk(v, "refugee_woman")), OLD_WOMAN)
@@ -119,8 +119,11 @@ func test_outside_merchant_points_in_and_the_inside_one_sells():
 	var v := _view()
 	var merchant := v.actor("merchant")
 	eq([merchant.data.get("role"), merchant.data.has("shop")], ["guard", false])
-	ok("안으로 드시지요" in _words(await _talk(v, "merchant")), "points to the shop")
-	ok(not v.shop.item_list_open())
+	var said: Array[String] = []
+	for i in merchant.data.lines.size() + 1:
+		said.append(_words(await _talk(v, "merchant")))
+		ok(not v.shop.item_list_open())
+	ok("안으로 드시지요" in said[-2] and said[-1] == said[-2], "the line that repeats points to the shop")
 	v.free()
 	v = _view("hanseong_shop")
 	eq(v.actor("merchant").data.get("shop"), "hanseong")

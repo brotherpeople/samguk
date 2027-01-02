@@ -63,7 +63,8 @@ func _input(event: InputEvent) -> void:
 		_mouse = event.position
 		queue_redraw()
 	elif event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_RIGHT:
+		if event.button_index == MOUSE_BUTTON_RIGHT \
+				or (event.button_index == MOUSE_BUTTON_LEFT and not BOX.has_point(event.position)):
 			cancel()
 		elif event.button_index != MOUSE_BUTTON_LEFT:
 			pass

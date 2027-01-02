@@ -177,7 +177,7 @@ func test_question_stays_while_the_officers_are_up():
 	s.confirm_count()
 	s.close()
 	s.close()
-	ok(not s.dialog.visible, "gone on going back")
+	eq(s.dialog.box(TalkSlots.BOTTOM).words, "감사합니다. 또 필요한 것이 있습니까?", "the last words are back")
 	s.queue_free()
 
 # Through the viewport: the list gets the mouse before the box that is up.

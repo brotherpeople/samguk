@@ -6,6 +6,7 @@ const ASK_COUNT := "'약초'를 선택하셨습니다. 몇 개 필요하십니�
 const WHO := "어느 분께 드릴까요?"
 const THANKS := "감사합니다. 또 필요한 것이 있습니까?"
 const BYE := "감사합니다. 또 오십시오"
+const GREETING := "저는 상인입니다만…"
 
 var s: ShopView
 
@@ -21,8 +22,37 @@ func _shop() -> void:
 func _said() -> String:
 	return s.dialog._pages[0].replace("\n", " ") if s.dialog.waiting() else ""
 
+# The words left in the merchant's window, passed or not; "" once it is gone.
+func _up() -> String:
+	var box := s.dialog.box(TalkSlots.BOTTOM)
+	return box.words.replace("\n", " ") if s.dialog.visible and box.visible else ""
+
 func _blocked() -> int:
 	return s._fx._players.filter(func(p): return p.stream == Fx.SOUNDS.blocked).size()
+
+func test_the_merchants_line_stays_with_the_goods():
+	_shop()
+	eq(_up(), GREETING)
+	ok(not s.dialog.waiting(), "no marker to click: a click outside the list leaves the shop")
+	s.pick_item(0)
+	s.confirm_count()
+	s.pick_officer(0)
+	s.ask.answer(true)
+	s.skip_talk()
+	ok(s.item_list_open())
+	eq(_up(), THANKS)
+	s.pick_item(0)
+	s.counter.cancel()
+	eq(_up(), THANKS, "back from the count")
+	Game.state.gold = 0
+	s.pick_item(0)
+	s.skip_talk()
+	ok(s.item_list_open())
+	eq(_up(), "돈이 모자랍니다")
+	s.close()
+	s.skip_talk()
+	ok(not s.dialog.visible, "the farewell goes when passed")
+	s.queue_free()
 
 func test_buying_several():
 	_shop()
@@ -106,7 +136,8 @@ func test_right_button_goes_one_step_back():
 	s.close()  # back to the goods
 	ok(not s.counter.is_open())
 	ok(s.item_list_open())
-	ok(not s.dialog.visible, "the question went")
+	eq(_up(), GREETING, "the question went, the merchant's line is back")
+	ok(not s.dialog.waiting(), "nothing to pass first")
 	s.close()
 	eq(_said(), BYE)
 	eq(done.size(), 0, "not before the words are passed")
@@ -145,7 +176,7 @@ func test_a_bag_too_small_stays_at_the_officers():
 	s.count_up()
 	s.confirm_count()
 	s.pick_officer(0)
-	eq(_said(), "더 가질 수 없습니다")
+	eq(_said(), "그분은 1개까지 가지실 수 있습니다")
 	eq(_blocked(), 1)
 	eq(s.ask.question, "")
 	s.dialog.next()  # the rest of the words,
@@ -179,7 +210,7 @@ func test_real_clicks_through_the_steps():
 	_press(CountBox.UP.get_center())
 	_press(CountBox.DOWN.get_center())
 	eq(s.counter.label(), "2개 합계 100G")
-	_press(Vector2(20, 20))  # outside: nothing
+	_press(CountBox.LABEL.get_center())  # inside, off the buttons: nothing
 	ok(s.counter.is_open())
 	_press(CountBox.YES.get_center())
 	_press(_line(2))
@@ -192,6 +223,11 @@ func test_real_clicks_through_the_steps():
 	_press(_line(0))
 	_press(Vector2(20, 20), MOUSE_BUTTON_RIGHT)
 	ok(s.item_list_open(), "right click leaves the count box")
+	_press(_line(0))
+	_press(Vector2(20, 20))
+	ok(not s.counter.is_open(), "so does a left click outside it")
+	ok(s.item_list_open())
+	eq(Game.state.gold, 400)
 	s.queue_free()
 
 func test_the_count_box_clears_the_talk_box():
