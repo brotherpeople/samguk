@@ -223,7 +223,7 @@ func test_scene_picker():
 	var lines: Array = _dev().list.lines.duplicate()
 	ok("한성 마을 (hanseong_town)" in lines and "도시 지도" in lines and "치양 전투" in lines, str(lines))
 	ok(not lines.any(func(l): return "test_" in l), "no test scenes")
-	eq(lines.size(), DirAccess.get_files_at("res://data/scenes").size() - 3 + 2)
+	eq(lines.size(), DirAccess.get_files_at("res://data/scenes").size() - 4 + 2)
 	ok(Rect2(0, 0, 640, 400).encloses(_dev().list.box()))
 	_pick("한성 마을 (hanseong_town)")
 	eq([_game().state.scene, _game().last_change], ["hanseong_town", "res://view/scene.tscn"])

@@ -9,18 +9,14 @@ const BYE := "감사합니다. 또 오십시오"
 
 var s: ShopView
 
-# Past the greeting, at the goods; false (failing) for a shop without the new steps.
-func _shop() -> bool:
+# Past the greeting, at the goods.
+func _shop() -> void:
 	s = ShopView.new()
 	Engine.get_main_loop().root.add_child(s)
 	s.run("hanseong", "merchant")
-	if not s.has_method("count_up"):
-		ok(false, "no count box")
-		return false
 	eq(_said(), "저는 상인입니다만…")
 	s.skip_talk()
 	ok(s.item_list_open(), "the goods")
-	return true
 
 func _said() -> String:
 	return s.dialog._pages[0].replace("\n", " ") if s.dialog.waiting() else ""
@@ -29,8 +25,7 @@ func _blocked() -> int:
 	return s._fx._players.filter(func(p): return p.stream == Fx.SOUNDS.blocked).size()
 
 func test_buying_several():
-	if not _shop():
-		return
+	_shop()
 	var done := []
 	s.bought.connect(func(): done.append(true))
 	s.pick_item(0)
@@ -57,8 +52,7 @@ func test_buying_several():
 	s.queue_free()
 
 func test_the_name_takes_its_particle():
-	if not _shop():
-		return
+	_shop()
 	s.pick_item(1)
 	eq(_said(), "'탕약'을 선택하셨습니다. 몇 개 필요하십니까?")
 	s.queue_free()
@@ -71,8 +65,7 @@ func test_count_stays_between_one_and_what_can_be_had():
 		for officer in Game.state.officers:
 			for i in GameState.BAG_SIZE - case[1]:
 				Game.state.bag[officer].append("yakcho")
-		if not _shop():
-			return
+		_shop()
 		s.pick_item(0)
 		s.count_down()
 		eq(s.counter.label(), "1개 합계 50G")
@@ -84,8 +77,7 @@ func test_count_stays_between_one_and_what_can_be_had():
 		s.queue_free()
 
 func test_no_keeps_everything_and_asks_who_again():
-	if not _shop():
-		return
+	_shop()
 	s.pick_item(0)
 	s.confirm_count()
 	s.pick_officer(0)
@@ -98,8 +90,7 @@ func test_no_keeps_everything_and_asks_who_again():
 	s.queue_free()
 
 func test_right_button_goes_one_step_back():
-	if not _shop():
-		return
+	_shop()
 	var done := []
 	s.closed.connect(func(): done.append(true))
 	s.pick_item(0)
@@ -126,8 +117,7 @@ func test_right_button_goes_one_step_back():
 
 func test_not_enough_gold_stays_at_the_goods():
 	Game.state.gold = 40
-	if not _shop():
-		return
+	_shop()
 	s.pick_item(0)
 	eq(_said(), "돈이 모자랍니다")
 	eq(_blocked(), 1)
@@ -140,8 +130,7 @@ func test_every_bag_full_stays_at_the_goods():
 	for officer in Game.state.officers:
 		for i in GameState.BAG_SIZE:
 			Game.state.bag[officer].append("yakcho")
-	if not _shop():
-		return
+	_shop()
 	s.pick_item(0)
 	eq(_said(), "더 가질 수 없습니다")
 	s.skip_talk()
@@ -151,8 +140,7 @@ func test_every_bag_full_stays_at_the_goods():
 func test_a_bag_too_small_stays_at_the_officers():
 	for i in 3:
 		Game.state.bag["geunchogo"].append("yakcho")
-	if not _shop():
-		return
+	_shop()
 	s.pick_item(0)
 	s.count_up()
 	s.confirm_count()
@@ -170,9 +158,6 @@ func test_a_bag_too_small_stays_at_the_officers():
 
 func test_rules_buy_all_or_nothing():
 	var st := Game.state
-	if not Shop.new().has_method("max_count"):
-		ok(false, "no max_count")
-		return
 	st.bag["geunchogo"].append("yakcho")
 	eq(Shop.max_count(st, Game.items, "yakcho", "geunchogo"), 3)
 	eq(Shop.max_count(st, Game.items, "yakcho", ""), 4, "the roomiest bag")
@@ -188,8 +173,7 @@ func test_rules_buy_all_or_nothing():
 
 # Through the viewport: the count box and the question get the mouse before the words behind.
 func test_real_clicks_through_the_steps():
-	if not _shop():
-		return
+	_shop()
 	_press(_line(0))
 	_press(CountBox.UP.get_center())
 	_press(CountBox.UP.get_center())
@@ -211,9 +195,6 @@ func test_real_clicks_through_the_steps():
 	s.queue_free()
 
 func test_the_count_box_clears_the_talk_box():
-	if not ResourceLoader.exists("res://view/count_box.gd"):
-		ok(false, "no count box")
-		return
 	ok(CountBox.BOX.end.y <= DialogBox.BOTTOM_Y, "%s" % CountBox.BOX)
 	for button: Rect2 in [CountBox.UP, CountBox.DOWN, CountBox.YES]:
 		ok(CountBox.BOX.encloses(button))

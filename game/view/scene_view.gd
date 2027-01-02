@@ -26,6 +26,11 @@ const HELD_MULT := 2  # of the edge scrolling, once the left button has been hel
 const TAP_FRAMES := 12  # a press on an edge let go within this many physics frames is a click
 const BACK := -2000  # z of the floor; keeps every prop and figure under the frame
 const NOWHERE := Vector2i(-1, -1)
+# What a figure that stands still is for, if it keeps no shop.
+const ROLES: Array[String] = ["give", "move", "talk", "join", "guard", "event"]
+const ONCE_ROLES: Array[String] = ["give", "move", "talk", "join", "event"]  # done once its "flag" is set
+const LEAVING_ROLES: Array[String] = ["move", "join"]  # gone from the scene for good once done
+const BAG_FULL := "도구가 모두 찼습니다. 정리한 뒤 다시 오십시오"
 const ARROW_LIFT := 8  # an exit's arrow stands this far above its cell
 const ARROW_FRAMES := 32  # bright and dimmed, in turn
 # Commands before which a narration's picture stays up, so the scene behind does not flash by.
@@ -42,6 +47,7 @@ var scroll := Vector2i.ZERO  # scene pixel at the window's top left
 var grid: SceneGrid
 var dialog := DialogBox.new()
 var shop: ShopView
+var notice := AskBox.new()  # the system's messages
 # Where the mouse is on screen; tests replace it.
 var mouse := func() -> Vector2: return get_viewport().get_mouse_position()
 # Whether the left button is down; tests replace it.
@@ -91,6 +97,8 @@ func _init() -> void:
 	add_child(_officers)
 	add_child(_items)
 	add_child(_func)
+	notice.z_index = 200  # above the scene and its frame
+	add_child(notice)
 	add_child(_fx)
 	_fx.setup_screen()
 	shop = ShopView.new(dialog, _fx)
@@ -324,10 +332,22 @@ func click_cell(c: Vector2i) -> void:
 	_following = true
 	player.walk(path)
 
-# The hero and a figure turn to each other, and it says its next line. A merchant then serves.
+# The ids of a scene's still figures that have neither a role nor a shop.
+static func roles_ok(scene: Dictionary) -> Array[String]:
+	var without: Array[String] = []
+	for entry: Dictionary in scene.get("actors", []):
+		if entry.get("still", true) and not entry.has("shop") and not entry.get("role", "") in ROLES:
+			without.append(entry.id)
+	return without
+
+# The hero and a figure turn to each other, and it plays its role if that is still to be done;
+# else it says its next line. A merchant then serves.
 func talk(who: ActorSprite) -> void:
 	player.face_to(who.cell)
 	who.face_to(player.cell)
+	if who.data.get("role", "") in ONCE_ROLES and not who.data.flag in Game.state.flags:
+		await _play_role(who)
+		return
 	var line := next_line(who)
 	var sells: bool = who.data.has("shop")
 	if line.is_empty() and not sells:
@@ -341,6 +361,45 @@ func talk(who: ActorSprite) -> void:
 	if sells:
 		await shop.run(who.data.shop, who.data.get("face", who.id))
 	_talking = false
+
+func _play_role(who: ActorSprite) -> void:
+	var d := who.data
+	_slots.reset()
+	match d.role:
+		"talk":
+			await run_script(d.talk.map(func(t): return {"cmd": "say", "who": t.who,
+					"to": who.id if t.who == player.id else player.id, "text": t.text}))
+			Game.state.set_flag(d.flag, true)
+		"event":
+			Game.state.set_flag(d.flag, true)  # first: its script may save on the way out
+			await run_script(d.script)
+		_:  # give, move, join: one line, then the deed
+			_talking = true
+			_stop_all()
+			await _say(who.id, player.id, d.line)
+			_mark(null)
+			match d.role:
+				"give":
+					var bag: Array = Game.state.bag[HERO]
+					if bag.size() >= GameState.BAG_SIZE:
+						dialog.release_right()  # the window takes the button's release
+						await notice.tell(BAG_FULL)
+					else:
+						bag.append(d.item)
+						Game.state.set_flag(d.flag, true)
+				"move":
+					await _walk(who, _cell(d.to))
+					Game.state.set_flag(d.flag, true)
+					_remove(who)
+				"join":
+					Game.state.join(d.officer, Game.items)
+					Game.state.set_flag(d.flag, true)
+					_remove(who)
+			_talking = false
+
+func _remove(a: ActorSprite) -> void:
+	_actors.erase(a)
+	a.queue_free()
 
 # A figure's lines come one a talk, the last one over again; "" if it has none.
 func next_line(who: ActorSprite) -> String:
@@ -423,6 +482,8 @@ func _build_actors() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = rng_seed
 	for entry: Dictionary in _data.get("actors", []):
+		if entry.get("role", "") in LEAVING_ROLES and entry.flag in Game.state.flags:
+			continue
 		# "after": {"flag", "cell", "facing"} is where the figure stands once the flag is set.
 		if entry.has("after") and entry.after.flag in Game.state.flags:
 			entry = entry.merged(entry.after, true)

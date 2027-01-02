@@ -74,10 +74,15 @@ func test_every_officer_is_in_the_officers_file():
 			for unit: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/" + file)).units:
 				if unit.get("officer", "") != "":
 					ids.append(unit.officer)
+	for file in DirAccess.get_files_at("res://data/scenes"):
+		var scene := SceneView.read_scene(file.get_basename())
+		for actor: Dictionary in scene.get("actors", []):
+			if actor.get("role", "") == "join":
+				ids.append(actor.officer)
 	for id: String in ids:
 		ok(Game.officers.has(id), id)
 		ok(Game.officers.get(id, {}).has_all(["name", "face", "cls", "might", "lead", "int", "troops", "nation"]), id)
-	# No scene command adds an officer yet; one that does has to be covered here.
+	# Only the "join" role adds an officer; a scene command that does has to be covered here.
 	for file in DirAccess.get_files_at("res://data/scenes"):
 		var text := FileAccess.get_file_as_string("res://data/scenes/" + file)
 		for command in ["join", "add_officer", "recruit"]:

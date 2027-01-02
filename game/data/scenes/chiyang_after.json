@@ -90,12 +90,12 @@
  "exits": [],
  "player": {"id": "geunchogo", "cell": [6, 5], "facing": "dr"},
  "actors": [
-  {"id": "geungusu", "sprite": "geungusu", "face": "geungusu", "name": "근구수", "cell": [9, 7], "facing": "ul", "still": true},
-  {"id": "makgohae", "sprite": "makgohae", "face": "makgohae", "name": "막고해", "cell": [4, 7], "facing": "ur", "still": true},
-  {"id": "goheung", "sprite": "goheung", "face": "goheung", "name": "고흥", "cell": [9, 5], "facing": "dl", "still": true},
-  {"id": "soldier_a", "sprite": "soldier", "face": "man", "name": "병사", "cell": [11, 8], "facing": "dl", "still": true},
-  {"id": "soldier_b", "sprite": "soldier", "face": "man", "name": "병사", "cell": [3, 5], "facing": "dr", "still": true},
-  {"id": "sagi", "sprite": "sagi", "face": "sagi", "name": "사기", "cell": [7, 14], "facing": "ur", "still": true}
+  {"id": "geungusu", "sprite": "geungusu", "face": "geungusu", "name": "근구수", "cell": [9, 7], "facing": "ul", "still": true, "role": "guard"},
+  {"id": "makgohae", "sprite": "makgohae", "face": "makgohae", "name": "막고해", "cell": [4, 7], "facing": "ur", "still": true, "role": "guard"},
+  {"id": "goheung", "sprite": "goheung", "face": "goheung", "name": "고흥", "cell": [9, 5], "facing": "dl", "still": true, "role": "guard"},
+  {"id": "soldier_a", "sprite": "soldier", "face": "man", "name": "병사", "cell": [11, 8], "facing": "dl", "still": true, "role": "guard"},
+  {"id": "soldier_b", "sprite": "soldier", "face": "man", "name": "병사", "cell": [3, 5], "facing": "dr", "still": true, "role": "guard"},
+  {"id": "sagi", "sprite": "sagi", "face": "sagi", "name": "사기", "cell": [7, 14], "facing": "ur", "still": true, "role": "guard"}
  ],
  "script": [
   {"cmd": "say", "who": "geungusu", "to": "geunchogo", "text": "대왕, 고구려 군사가 북쪽으로 달아났습니다. 벤 적의 머리만 오천이 넘습니다."},

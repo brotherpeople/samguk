@@ -55,16 +55,16 @@
  "exits": [],
  "player": {"id": "geunchogo", "sprite": "geunchogo_seated", "cell": [5, 1], "facing": "dl"},
  "actors": [
-  {"id": "geungusu", "sprite": "geungusu", "face": "geungusu", "name": "근구수", "cell": [3, 4], "facing": "dr", "still": true},
-  {"id": "goheung", "sprite": "goheung", "face": "goheung", "name": "고흥", "cell": [3, 6], "facing": "dr", "still": true},
-  {"id": "makgohae", "sprite": "makgohae", "face": "makgohae", "name": "막고해", "cell": [7, 4], "facing": "ul", "still": true},
-  {"id": "aji", "sprite": "aji", "face": "aji", "name": "아지", "cell": [3, 8], "facing": "dr", "still": true},
-  {"id": "mongnageunja", "sprite": "mongnageunja", "face": "mongnageunja", "name": "목라근자", "cell": [7, 6], "facing": "ul", "still": true},
-  {"id": "geochil", "sprite": "geochil", "face": "geochil", "name": "거칠", "cell": [7, 8], "facing": "ul", "still": true},
-  {"id": "soldier_a", "sprite": "soldier", "face": "man", "name": "병사", "cell": [3, 10], "facing": "ur", "still": true},
-  {"id": "soldier_b", "sprite": "soldier", "face": "man", "name": "병사", "cell": [7, 10], "facing": "ur", "still": true},
-  {"id": "sagi", "sprite": "sagi", "face": "sagi", "name": "사기", "cell": [5, 6], "facing": "ur", "still": true},
-  {"id": "sagwan", "sprite": "sagwan", "face": "sagwan", "name": "사관", "cell": [9, 9], "facing": "dr", "still": true}
+  {"id": "geungusu", "sprite": "geungusu", "face": "geungusu", "name": "근구수", "cell": [3, 4], "facing": "dr", "still": true, "role": "guard"},
+  {"id": "goheung", "sprite": "goheung", "face": "goheung", "name": "고흥", "cell": [3, 6], "facing": "dr", "still": true, "role": "guard"},
+  {"id": "makgohae", "sprite": "makgohae", "face": "makgohae", "name": "막고해", "cell": [7, 4], "facing": "ul", "still": true, "role": "guard"},
+  {"id": "aji", "sprite": "aji", "face": "aji", "name": "아지", "cell": [3, 8], "facing": "dr", "still": true, "role": "guard"},
+  {"id": "mongnageunja", "sprite": "mongnageunja", "face": "mongnageunja", "name": "목라근자", "cell": [7, 6], "facing": "ul", "still": true, "role": "guard"},
+  {"id": "geochil", "sprite": "geochil", "face": "geochil", "name": "거칠", "cell": [7, 8], "facing": "ul", "still": true, "role": "guard"},
+  {"id": "soldier_a", "sprite": "soldier", "face": "man", "name": "병사", "cell": [3, 10], "facing": "ur", "still": true, "role": "guard"},
+  {"id": "soldier_b", "sprite": "soldier", "face": "man", "name": "병사", "cell": [7, 10], "facing": "ur", "still": true, "role": "guard"},
+  {"id": "sagi", "sprite": "sagi", "face": "sagi", "name": "사기", "cell": [5, 6], "facing": "ur", "still": true, "role": "guard"},
+  {"id": "sagwan", "sprite": "sagwan", "face": "sagwan", "name": "사관", "cell": [9, 9], "facing": "dr", "still": true, "role": "guard"}
  ],
  "script": [
   {"cmd": "picture", "image": "cut_3"},

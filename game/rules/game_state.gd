@@ -72,19 +72,23 @@ static func from_dict(d: Dictionary) -> GameState:
 	state.fill_officers(items)
 	return state
 
-# Adds the start officers a save from before them has not, with their start bag, equipment and level.
+# Adds the start officers a save from before them has not.
 func fill_officers(items: Dictionary) -> void:
 	for officer: String in items.start.officers:
-		if officer in officers:
-			continue
-		officers.append(officer)
-		if not bag.has(officer):
-			var empty: Array[String] = []
-			bag[officer] = empty
-		if items.start.equip.has(officer):
-			equip[officer] = items.start.equip[officer]
-		levels[officer] = int(items.start.levels[officer])
-		exp[officer] = 0
+		join(officer, items)
+
+# Adds an officer with their start bag, equipment and level; nothing if already with the army.
+func join(officer: String, items: Dictionary) -> void:
+	if officer in officers:
+		return
+	officers.append(officer)
+	if not bag.has(officer):
+		var empty: Array[String] = []
+		bag[officer] = empty
+	if items.start.equip.has(officer):
+		equip[officer] = items.start.equip[officer]
+	levels[officer] = int(items.start.levels.get(officer, 1))
+	exp[officer] = 0
 
 func _start_levels(items: Dictionary) -> void:
 	for officer in items.start.levels:
