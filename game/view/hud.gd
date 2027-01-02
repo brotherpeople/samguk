@@ -50,6 +50,7 @@ const LIST_ROWS := 12  # to a side
 const LIST_AT := Vector2(471, 24)  # the first row of our column; the enemy's is beside it
 const ROW_SIZE := Vector2(78, 20)  # the name, its troop bar under it, and 1px clear
 const COLUMN_STEP := 80
+const LIST_TITLE_Y := 10  # over the columns, clear of the frame's inner line
 const PORTRAIT := Rect2(472, 32, 68, 84)
 const NAME_AT := Vector2(472, 118)  # under the portrait, across the panel
 const NAME_WIDTH := 158
@@ -205,6 +206,17 @@ static func message_rect(size: Vector2, avoid: Rect2) -> Rect2:
 			at.y = avoid.position.y - MESSAGE_GAP - size.y
 	return Rect2(at, size)
 
+# The window of the conditions, in the middle of the map: wide enough that the end mark stands
+# clear of the words beside it.
+static func conditions_box(lines: Array[String]) -> Rect2:
+	var width := 0.0
+	for line in lines:
+		width = maxf(width, FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
+	# Each condition is a title and a line, with a blank line between the two.
+	var size := Vector2(ceilf(width) + 42, FONT_SIZE * 5 + 24)
+	var map := Rect2(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
+	return Rect2((map.get_center() - size / 2).floor(), size)
+
 # Draws a line of text whose top is at `at`; with a width, right aligned inside it.
 static func text(item: CanvasItem, at: Vector2, line: String, color: Color, width := -1.0) -> void:
 	item.draw_string(FONT, at + Vector2(0, FONT.get_ascent(FONT_SIZE)), line,
@@ -228,6 +240,10 @@ static func list_name(u: Unit) -> String:
 
 static func row_rect(side: int, i: int) -> Rect2:
 	return Rect2(LIST_AT + Vector2(side * COLUMN_STEP, i * ROW_SIZE.y), ROW_SIZE)
+
+# The fill of a lit row: 1px under the row's top, where a title over row 0 still has its glyphs.
+static func row_fill(side: int, i: int) -> Rect2:
+	return row_rect(side, i).grow_side(SIDE_TOP, -1)
 
 # Of a troop bar: over 60% green, over 30% yellow, else red.
 static func bar_color(troops: int, most: int) -> Color:
@@ -474,13 +490,7 @@ func _draw_message() -> void:
 func _draw_conditions() -> void:
 	if conditions.is_empty():
 		return
-	var width := 0.0
-	for line in conditions:
-		width = maxf(width, FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
-	# Each condition is a title and a line, with a blank line between the two.
-	var size := Vector2(ceilf(width) + 32, FONT_SIZE * 5 + 24)
-	var map := Rect2(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
-	var box := Rect2((map.get_center() - size / 2).floor(), size)
+	var box := conditions_box(conditions)
 	draw_style_box(box_style(box.size), box)
 	for i in conditions.size():
 		var at := box.position + Vector2(16, 12 + i * FONT_SIZE * 3)
@@ -584,7 +594,7 @@ func _draw_lists() -> void:
 	if _state == null:
 		return
 	for side in LIST_TITLES.size():
-		text(self, Vector2(LIST_AT.x + side * COLUMN_STEP + 2, LIST_AT.y - 15), LIST_TITLES[side], SIDE_COLORS[side])
+		text(self, Vector2(LIST_AT.x + side * COLUMN_STEP + 2, LIST_TITLE_Y), LIST_TITLES[side], SIDE_COLORS[side])
 		var rows := list_rows(side)
 		for i in mini(rows.size(), LIST_ROWS):
 			var u := rows[i]
@@ -592,7 +602,7 @@ func _draw_lists() -> void:
 			var troops: int = shown_troops.get(u, u.troops)
 			var pointed := u == row_unit()
 			if pointed:
-				draw_rect(rect, B)
+				draw_rect(row_fill(side, i), B)
 			text(self, rect.position + Vector2(2, 0), list_name(u),
 				DIM if troops <= 0 else (Y if pointed or u == _unit else W))
 			var bar := Rect2(rect.position + Vector2(2, 16), Vector2(rect.size.x - 4, 3))
