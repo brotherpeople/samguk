@@ -27,22 +27,27 @@ def terrain(MAP, f, T=32, pal=MIX):
                 v = .5 + .5*math.sin(x/(37*k)+2*math.sin(y/(29*k)))
                 p[x, y] = pal["s"] if e else pal["l" if dith(x, y, .55 + .35*v) else "g"]
     d = ImageDraw.Draw(im)
-    for _ in range(420):  # 풀포기
-        x, y = rnd.randrange(W-4), rnd.randrange(3, H)
-        if cell(x, y) == "g" and not wat(x, y) and not wat(x+4, y):
-            if rnd.random() < .12: d.point((x, y), pal["w"]); d.point((x+1, y), pal["y"])
-            else:
-                d.line((x, y-2, x+1, y), fill=pal["G"]); d.line((x+3, y-2, x+2, y), fill=pal["G"])
     # 마을 둘레의 평지 칸은 논밭(그림만, 규칙은 평지)
     fields = {(c+a, r+b_) for r, row in enumerate(MAP) for c, t in enumerate(row) if t == "v"
               for a in (-1, 0, 1) for b_ in (-1, 0, 1)
               if 0 <= c+a < NC and 0 <= r+b_ < NR and MAP[r+b_][c+a] == "g"}
+    for _ in range(420):  # 풀포기
+        x, y = rnd.randrange(W-4), rnd.randrange(3, H)
+        if cell(x, y) == "g" and not wat(x, y) and not wat(x+4, y):
+            tuft = rnd.random() < .12
+            if any((int(a//T), int(b_//T)) in fields for a, b_ in ((x, y), (x+3, y), (x, y-2), (x+3, y-2))): continue  # 논밭에는 풀포기가 없다
+            if tuft: d.point((x, y), pal["w"]); d.point((x+1, y), pal["y"])
+            else:
+                d.line((x, y-2, x+1, y), fill=pal["G"]); d.line((x+3, y-2, x+2, y), fill=pal["G"])
     for c, r in sorted(fields):  # 고랑 줄: 칸마다 이삭빛과 풀빛이 번갈아
         ear = "y" if (c + r) % 2 else "l"
         for yy in range(int(r*T+5*k), int((r+1)*T-4*k), 5):
             for xx in range(int(c*T+2*k), int((c+1)*T-2*k)):
                 if (xx + yy*3) % 7:
                     d.point((xx, yy), pal[ear]); d.point((xx, yy+1), pal["G"])
+        for i in range(T):  # 칸 둘레의 1px 논두렁(물 위에는 두지 않는다)
+            for x, y in ((c*T+i, r*T), (c*T+i, (r+1)*T-1), (c*T, r*T+i), ((c+1)*T-1, r*T+i)):
+                if not wat(x, y): p[x, y] = pal["B"]
     objs = []
     for r, row in enumerate(MAP):
         for c, t in enumerate(row):
