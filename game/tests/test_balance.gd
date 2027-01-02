@@ -5,7 +5,8 @@ extends "res://tests/t.gd"
 
 const SEEDS := 40
 const KING_ADVANCES := 8  # 왕은 이 턴부터 적이 멀어도 나아간다
-const RECOMMENDED: Array[String] = ["geunchogo", "geungusu", "makgohae", "goheung", "aji", "mongnageunja", "geochil", "haeru"]
+# 전투 데이터의 추천 편성. 출진 화면처럼 officers.json 순서로 선다.
+static var RECOMMENDED := _recommended()
 const OTHERS: Array[String] = ["geunchogo", "geungusu", "makgohae", "goheung", "mongnageunja", "geochil", "sao", "gukji"]
 const MINIMAL: Array[String] = ["geunchogo", "geungusu"]
 
@@ -38,6 +39,12 @@ class Baekje extends EnemyAI:
 					out.target = foe
 					out.move_to = c
 		u.cell = origin
+
+static func _recommended() -> Array[String]:
+	var picked: Array = SaveStore.read_json("res://data/maps/chiyang.json").sortie.recommended
+	var out: Array[String] = []
+	out.assign(SaveStore.read_json("res://data/officers.json").keys().filter(func(id): return id in picked))
+	return out
 
 class Balance:
 	# {"wins", "hits_to_rout"(퇴각한 적이 맞은 횟수의 평균), "own_hits", "turns"(이긴 판의 [최소, 평균, 최대])}

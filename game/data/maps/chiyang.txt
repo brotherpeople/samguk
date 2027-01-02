@@ -7,8 +7,8 @@ ggggvrgggggwwggggfffgggg
 gggggrggggwwggggggfffggg
 rrrrrrgggwwggggggggggggg
 gggffrgggwwggggggggggggg
-ggfffrggggwwgggffggvgggg
-gggfgrgggggwwggfgggggggg
+ggfffrggggwwgggffgrvgggg
+gggfgrgggggwwggfggrggggg
 gggggrrrrrrbbrrrrrrggggg
 gggggggggggwwggggggggggg
 ggggggfffgggwwgggffggggg
