@@ -37,6 +37,7 @@ const ARROW_FRAMES := 32  # bright and dimmed, in turn
 # A "picture" command's stays up before any of them, until "unpicture" or the end of the script.
 const KEEPS_PICTURE: Array[String] = ["narrate", "say", "goto", "battle", "title"]
 const LEAVES: Array[String] = ["goto", "battle", "title"]  # no window stays up through their fade
+const ACTS: Array[String] = ["walk", "look", "show", "hide", "face"]  # their "who" must be a figure
 const MOVES: Array[String] = ["walk", "hide", "show"]  # figures come and go: no window stays over them
 
 var player: ActorSprite
@@ -387,10 +388,16 @@ func _play_role(who: ActorSprite) -> void:
 					else:
 						bag.append(d.item)
 						Game.state.set_flag(d.flag, true)
+						var got: String = Game.items.consumables[d.item].name
+						_fx.sound("coin")
+						dialog.release_right()
+						await notice.tell("%s이 %s%s 받았습니다" % [Game.officer_name(HERO), got,
+								ItemsView.object_particle(got)])
 				"move":
 					await _walk(who, _cell(d.to))
-					Game.state.set_flag(d.flag, true)
-					_remove(who)
+					if who.cell == _cell(d.to):  # else the way is shut: asked again, it tries again
+						Game.state.set_flag(d.flag, true)
+						_remove(who)
 				"join":
 					Game.state.join(d.officer, Game.items)
 					Game.state.set_flag(d.flag, true)
@@ -486,7 +493,9 @@ func _build_actors() -> void:
 			continue
 		# "after": {"flag", "cell", "facing"} is where the figure stands once the flag is set.
 		if entry.has("after") and entry.after.flag in Game.state.flags:
-			entry = entry.merged(entry.after, true)
+			entry = entry.duplicate()  # only the place: "flag" stays the role's own
+			entry.cell = entry.after.cell
+			entry.facing = entry.after.facing
 		var a := _add_actor(entry, entry.sprite)
 		a.visible = not entry.get("hidden", false)  # until a "show"
 		if not entry.get("still", true):
@@ -606,6 +615,10 @@ func _leave(to: String, change: Callable) -> void:
 		change.call()
 
 func _run_command(c: Dictionary) -> void:
+	# A figure that moved off or joined on an earlier visit is not there any more.
+	if c.cmd in ACTS and actor(c.who) == null:
+		push_warning("no figure %s to %s" % [c.who, c.cmd])
+		return
 	match c.cmd:
 		"narrate":
 			_mark(null)
@@ -636,8 +649,10 @@ func _run_command(c: Dictionary) -> void:
 			var other := actor(c.to)
 			if other != null:
 				actor(c.who).face_to(other.cell)
-			else:
+			elif ActorSprite.COLUMNS.has(c.to):
 				actor(c.who).facing = c.to
+			else:
+				push_warning("no figure %s to face" % c.to)
 		"wait":
 			for i in int(c.frames):
 				await get_tree().physics_frame

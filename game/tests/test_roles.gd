@@ -3,6 +3,7 @@ extends "res://tests/t.gd"
 # 가만히 선 인물의 여섯 역할: give, move, talk, join, guard, event.
 
 const FULL := "도구가 모두 찼습니다. 정리한 뒤 다시 오십시오"
+const GOT := "근초고왕이 약초를 받았습니다"
 
 func before_each():
 	Game.new_game_state_only()
@@ -52,7 +53,7 @@ func test_give_waits_for_room_and_gives_once():
 	eq(bag.count("yakcho"), 0, "full: not given")
 	ok("test_give" not in Game.state.flags)
 	bag.remove_at(0)
-	eq(await _talk(v, "giver"), ["이것을 받으십시오."] as Array[String])
+	eq(await _talk(v, "giver"), ["이것을 받으십시오.", GOT] as Array[String])
 	eq(bag.count("yakcho"), 1)
 	ok("test_give" in Game.state.flags)
 	bag.remove_at(0)
@@ -78,6 +79,30 @@ func test_mover_walks_off_and_stays_gone():
 	eq(v.actor("mover"), null, "the scene again")
 	v = _reload(v)
 	eq(v.actor("mover"), null, "a loaded save")
+	v.queue_free()
+
+func test_mover_who_cannot_get_out_stays_to_try_again():
+	var v := _view()
+	v.actor("guard").place(Vector2i(11, 2))  # stands on the way out
+	eq(await _talk(v, "mover"), ["먼저 가겠습니다."] as Array[String])
+	ok(v.actor("mover") != null, "still here")
+	ok("test_move" not in Game.state.flags, "not done yet")
+	v.actor("guard").place(Vector2i(5, 5))
+	eq(await _talk(v, "mover"), ["먼저 가겠습니다."] as Array[String])
+	eq(v.actor("mover"), null)
+	ok("test_move" in Game.state.flags)
+	v.queue_free()
+
+func test_scripts_skip_a_figure_that_has_left():
+	Game.state.flags = ["test_move"] as Array[String]
+	var v := _view()
+	await v.run_script([{"cmd": "walk", "who": "mover", "to": [1, 1]},
+			{"cmd": "walk", "who": "mover", "to": [1, 1], "wait": false},
+			{"cmd": "look", "who": "mover"}, {"cmd": "show", "who": "mover"}, {"cmd": "hide", "who": "mover"},
+			{"cmd": "face", "who": "mover", "to": "giver"}, {"cmd": "face", "who": "giver", "to": "mover"},
+			{"cmd": "open", "cities": ["hanseong"]}])
+	eq(Game.state.open_cities, ["hanseong"] as Array[String], "the script reached its end")
+	ok(ActorSprite.COLUMNS.has(v.actor("giver").facing), "a facing it can draw")
 	v.queue_free()
 
 func test_talk_goes_back_and_forth_once():
