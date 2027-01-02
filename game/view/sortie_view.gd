@@ -13,7 +13,7 @@ const COUNT_AT := Vector2(24, 360)
 const START := Rect2(512, 352, 104, 28)
 const FACE_AT := Vector2(264, 48)
 const FORCED := "꼭 출진해야 합니다"
-const FULL := "더 출진할 수 없습니다"
+const FULL := "더 출진할 수 없습니다. 한 명을 먼저 빼 주십시오"
 
 var picked: Array[String] = []  # who goes
 var shown := ""  # the officer on the right
@@ -39,8 +39,8 @@ func _init() -> void:
 func _ready() -> void:
 	_fx.setup_screen()
 
-# A coroutine: over at 출진 시작, with those picked in the order of the officers. `last` is the lineup
-# picked at first; empty is the recommended one.
+# A coroutine: over at 출진 시작, with those picked in the order they stand in (see in_order). `last`
+# is the lineup picked at first; empty is the recommended one.
 func open(info: Dictionary, state: GameState, last: Array[String] = []) -> Array[String]:
 	_state = state
 	_ids = state.officers.duplicate()
@@ -51,7 +51,15 @@ func open(info: Dictionary, state: GameState, last: Array[String] = []) -> Array
 	visible = true
 	queue_redraw()
 	await _started
-	return _ids.filter(func(id): return id in picked)
+	return in_order(picked, info.sortie.recommended, _ids)
+
+# The start cells were drawn up for the recommended order: those picked from it first, in that
+# order, then the others in the officers' order.
+static func in_order(going: Array, recommended: Array, ids: Array) -> Array[String]:
+	var out: Array[String] = []
+	out.assign(recommended.filter(func(id): return id in going)
+			+ ids.filter(func(id): return id in going and id not in recommended))
+	return out
 
 # Puts the officer in or takes them out. "" if that happened, else the notice now up.
 func toggle(id: String) -> String:
@@ -121,15 +129,17 @@ func _draw() -> void:
 	Hud.text(self, START.position + Vector2(20, 6), "출진 시작", Hud.Y if START.has_point(_mouse) else Hud.W)
 	_draw_officer()
 
-# A filled square for an officer who goes; one who must go is dim.
+# One who must go is at the 0.7 level: the 0.4 one is for what cannot be used.
+func row_color(i: int) -> Color:
+	if _ids[i] in _forced:
+		return Hud.DIM
+	return Hud.Y if row_rect(i).has_point(_mouse) else Hud.W
+
+# A filled square for an officer who goes.
 func _draw_row(i: int) -> void:
 	var id := _ids[i]
 	var rect := row_rect(i)
-	var color := Hud.W
-	if id in _forced:
-		color = Hud.W.darkened(0.6)  # the 0.4 level, as a disabled list line
-	elif rect.has_point(_mouse):
-		color = Hud.Y
+	var color := row_color(i)
 	var mark := Rect2(rect.position + Vector2(8, 6), Vector2(12, 12))
 	draw_rect(mark, color)
 	if id not in picked:

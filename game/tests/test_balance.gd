@@ -5,9 +5,10 @@ extends "res://tests/t.gd"
 
 const SEEDS := 40
 const KING_ADVANCES := 8  # 왕은 이 턴부터 적이 멀어도 나아간다
-# 전투 데이터의 추천 편성. 출진 화면처럼 officers.json 순서로 선다.
+# 전투 데이터의 추천 편성.
 static var RECOMMENDED := _recommended()
-const OTHERS: Array[String] = ["geunchogo", "geungusu", "makgohae", "goheung", "mongnageunja", "geochil", "sao", "gukji"]
+# 사오·국지를 넣고 해루·아지를 뺀 편성. 출진 화면처럼 추천 순서가 먼저다.
+const OTHERS: Array[String] = ["geunchogo", "geungusu", "makgohae", "mongnageunja", "geochil", "goheung", "sao", "gukji"]
 const MINIMAL: Array[String] = ["geunchogo", "geungusu"]
 
 # 단순한 자동 백제군: 꺾을 수 있는 적, 왕과 깃발, 거의 꺾인 적 순으로 노린다. 도구는 쓰지 않는다.
@@ -42,9 +43,7 @@ class Baekje extends EnemyAI:
 
 static func _recommended() -> Array[String]:
 	var picked: Array = SaveStore.read_json("res://data/maps/chiyang.json").sortie.recommended
-	var out: Array[String] = []
-	out.assign(SaveStore.read_json("res://data/officers.json").keys().filter(func(id): return id in picked))
-	return out
+	return SortieView.in_order(picked, picked, SaveStore.read_json("res://data/officers.json").keys())
 
 class Balance:
 	# {"wins", "hits_to_rout"(퇴각한 적이 맞은 횟수의 평균), "own_hits", "turns"(이긴 판의 [최소, 평균, 최대])}

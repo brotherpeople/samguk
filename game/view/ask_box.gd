@@ -39,6 +39,11 @@ func answer(yes: bool) -> void:
 	queue_redraw()
 	_answered.emit(yes)  # last: the listener may put up the next window
 
+# The window of a message, wider for a long one.
+static func message_box(line: String) -> Rect2:
+	var wider := maxf(0, ceilf((_width(line) + 2 * ASK_PAD - MESSAGE_BOX.size.x) / 2))
+	return MESSAGE_BOX.grow_individual(wider, 0, wider, 0)
+
 # The window of a question.
 static func box_for(line: String) -> Rect2:
 	var widest := 0.0
@@ -72,8 +77,9 @@ func _input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	if message != "":
-		draw_style_box(Hud.box_style(MESSAGE_BOX.size), MESSAGE_BOX)
-		_centred(message, MESSAGE_BOX, MESSAGE_BOX.position.y + 12, Hud.Y)
+		var box := message_box(message)
+		draw_style_box(Hud.box_style(box.size), box)
+		_centred(message, box, box.position.y + 12, Hud.Y)
 	elif question != "":
 		var box := box_for(question)
 		draw_style_box(Hud.box_style(box.size), box)

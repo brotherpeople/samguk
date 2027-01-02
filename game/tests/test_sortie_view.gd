@@ -4,7 +4,7 @@ extends "res://tests/t.gd"
 
 const CHIYANG := "res://data/maps/chiyang"
 const FORCED := "꼭 출진해야 합니다"
-const FULL := "더 출진할 수 없습니다"
+const FULL := "더 출진할 수 없습니다. 한 명을 먼저 빼 주십시오"
 
 func _game() -> Node:
 	return Engine.get_main_loop().root.get_node("Game")
@@ -65,6 +65,20 @@ func test_cannot_pick_past_the_max():
 	eq(v.toggle("sao"), "")
 	ok("sao" in v.picked)
 
+func test_the_full_notice_fits_its_box():
+	var width := Hud.FONT.get_string_size(FULL, HORIZONTAL_ALIGNMENT_LEFT, -1, Hud.FONT_SIZE).x
+	var box: Rect2 = AskBox.message_box(FULL)
+	ok(box.size.x >= width + 16, "%s holds %f" % [box, width])
+	eq(box.get_center(), AskBox.MESSAGE_BOX.get_center())
+	eq(AskBox.message_box("예"), AskBox.MESSAGE_BOX, "a short line keeps the box")
+
+# 고정 장수 줄은 「(고정)」을 달고 0.7 밝기다. 0.4는 못 쓰는 줄의 밝기다.
+func test_forced_rows_are_at_0_7():
+	var v := await _open()
+	if v == null:
+		return
+	eq([v.row_color(0), v.row_color(1), v.row_color(2)], [Hud.DIM, Hud.DIM, Hud.W])
+
 func test_all_ten_rows_fit_on_screen():
 	var v := await _open()
 	if v == null:
@@ -94,7 +108,8 @@ func test_hover_shows_the_officer():
 	_mouse(v, InputEventMouseMotion.new(), Vector2(2, 2))
 	eq(v.shown, "aji", "off the rows the last one stays")
 
-func test_clicks_pick_and_the_button_starts_in_officers_order():
+# 추천 목록의 장수가 그 순서로 먼저, 나머지는 장수 목록 순서로 뒤에 선다(시작 칸의 설계).
+func test_clicks_pick_and_the_button_starts_in_recommended_order():
 	var went := []
 	var v := await _open(went)
 	if v == null:
@@ -110,7 +125,8 @@ func test_clicks_pick_and_the_button_starts_in_officers_order():
 	_click(v, v.START.get_center())
 	ok(not v.visible)
 	eq(went.size(), 1)
-	eq(went.map(func(r): return Array(r)), [ids.filter(func(id): return id in v.picked)])
+	eq(went.map(func(r): return Array(r)),
+			[["geunchogo", "geungusu", "makgohae", "mongnageunja", "geochil", "goheung", "aji", "sao"]])
 
 func _battle_view() -> Node:
 	await Engine.get_main_loop().physics_frame
@@ -141,7 +157,7 @@ func test_a_new_battle_waits_for_the_lineup():
 	_click(v.sortie, v.sortie.START.get_center())
 	ok(v.battle != null and not v.sortie.visible)
 	eq(v.battle.units.filter(func(u): return u.side == 0).map(func(u): return u.id),
-			["geunchogo", "geungusu", "makgohae", "goheung", "aji", "mongnageunja", "geochil"])
+			["geunchogo", "geungusu", "makgohae", "mongnageunja", "geochil", "goheung", "aji"])
 	v.queue_free()
 
 func test_a_restored_battle_skips_the_lineup():

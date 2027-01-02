@@ -12,7 +12,7 @@ const NOT_MOVABLE := "이동 가능한 유닛이 아닙니다"
 const NOTICE_FRAMES := 180
 const VICTORY_LINE := "승리하였습니다!"
 const NO_ITEMS := "도구가 없습니다!"
-const NOBODY_TO_USE_ON := "쓸 수 있는 장수가 없습니다"
+const NOBODY_TO_USE_ON := "효과를 볼 장수가 없습니다"
 
 var battle: BattleState
 var state := State.IDLE:
@@ -607,6 +607,7 @@ func _on_item_chosen(index: int) -> void:
 			targets.append(c)
 	if targets.is_empty():  # the cursor would be free with no targets
 		state = State.NOTICE
+		fx.sound("blocked")
 		await fx.notice(NOBODY_TO_USE_ON, Fx.MESSAGE_FRAMES, selected)
 		_choose_item()
 		return

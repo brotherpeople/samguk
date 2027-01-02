@@ -4,7 +4,7 @@ extends "res://tests/t.gd"
 
 const CHIYANG := "res://data/maps/chiyang"
 const NONE := "도구가 없습니다!"
-const NOBODY := "쓸 수 있는 장수가 없습니다"
+const NOBODY := "효과를 볼 장수가 없습니다"
 
 func _game() -> Node:
 	return Engine.get_main_loop().root.get_node("Game")
@@ -217,8 +217,12 @@ func test_nobody_to_use_it_on_goes_back_to_the_list():
 	for u: Unit in [b[1], b[2]]:
 		u.morale = 100
 	_choose(v, b[1], "도구")
+	var on: bool = _game().settings.sfx
+	_game().settings.sfx = true
 	v.items_menu.click_line(0)
+	_game().settings.sfx = on
 	eq(v.hud._message, NOBODY)
+	ok(v.fx._players.any(func(p): return p.stream == Fx.SOUNDS.blocked), "the refusal is heard")
 	eq(v.state, v.State.NOTICE, "no free cursor")
 	if not await until(func(): return not v.items_menu.lines.is_empty(), 200, "back to the list"):
 		return

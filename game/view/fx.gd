@@ -208,7 +208,7 @@ func _avoid(u: Unit) -> Rect2:
 func level_up(u: Unit, frames: int) -> Signal:
 	_follow(u.cell)
 	_troops[u] = u.troops
-	_hud.show_unit(u)
+	_feature(u)
 	return notice(notice_lines({"type": "level", "unit": u})[0], frames, u)
 
 # An officer who did not sortie says nothing.
@@ -383,7 +383,7 @@ func _play(events: Array) -> void:
 			"heal":
 				_follow(event.unit.cell)
 				_troops[event.unit] = event.troops
-				_hud.show_unit(event.unit)
+				_feature(event.unit)
 				if event.amount > 0:
 					var number := _number(event.unit, "+%d" % event.amount)
 					await _rise(number)
@@ -395,7 +395,7 @@ func _play(events: Array) -> void:
 			"item":  # the line stays up while the bar rises and the number shows
 				var target: Unit = event.target
 				_follow(target.cell)
-				_hud.show_unit(target)
+				_feature(target)
 				_hud.show_message(lines[0], _avoid(target))
 				await wait(STEP_PAUSE)
 				var number: Number = null
@@ -413,11 +413,12 @@ func _play(events: Array) -> void:
 				for k in event.targets.size():
 					var target: Unit = event.targets[k]
 					_follow(target.cell)
-					_hud.show_unit(target)
+					_feature(target)
 					await _sprites[target].blink(1)
 					await _step(_morale, target, event.morale[k], _battle.rules.morale.max)
 					await notice(lines[k], MESSAGE_FRAMES, target)
 	_sync_shown()
+	_hud.effect_unit = null
 	_hud.queue_redraw()
 	for u: Unit in _sprites:
 		_sprites[u].held = false
@@ -443,7 +444,7 @@ func _collapse(units: Array, lines: Array[String]) -> void:
 		var u: Unit = units[k]
 		_map_view.center(u.cell)
 		_hud.scroll_minimap(_map_view.scroll)
-		_hud.show_unit(u)
+		_feature(u)
 		await _sprites[u].blink(1)
 		await _step(_troops, u, u.troops, u.max_troops)
 		await _step(_morale, u, u.morale, _battle.rules.morale.max)
@@ -473,7 +474,7 @@ func _strike(att: Unit, def: Unit, damage: int, troops: int, counter: bool, phal
 		for i in LUNGE_FRAMES:
 			await get_tree().physics_frame
 			from.position += toward * LUNGE_STEP * way
-	_hud.show_unit(def)
+	_feature(def)
 	sound("hit")
 	await to.blink(3)
 	var numbers: Array[Number] = [_number(def, str(damage))]
@@ -519,6 +520,11 @@ func _fade(steps: int, to_dark: bool) -> void:
 func _apply_level() -> void:
 	_shade.material.set_shader_parameter("steps", level)
 	_shade.visible = level > 0
+
+# The panel shows u until these effects are over.
+func _feature(u: Unit) -> void:
+	_hud.effect_unit = u
+	_hud.show_unit(u)
 
 func _follow(c: Vector2i) -> void:
 	_map_view.follow(c)

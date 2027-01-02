@@ -148,3 +148,20 @@ func test_preview_is_inside_the_facts():
 	_mouse(v, _row(v, king))
 	eq([v.hud.info_unit(), v.hud.box_lines()], [null, [] as Array[String]])
 	v.queue_free()
+
+# 효과가 도는 동안에는 마우스가 지도 밖에 있어도 효과가 가리키는 부대를 보여 준다.
+func test_effects_show_their_unit_with_the_mouse_off_the_map():
+	var v = await _view()
+	if v == null:
+		return
+	var king := _named(v, "geunchogo")
+	_mouse(v, Vector2(550, 330))  # the minimap
+	eq(v.hud.info_unit(), null)
+	var ended := []
+	v.fx.played.connect(func(): ended.append(true))
+	v.fx.play([{"type": "buff", "targets": [king], "morale": [king.morale]}])
+	if await until(func(): return v.hud._message != "", 600, "the buff"):
+		eq(v.hud.info_unit(), king)
+	if await until(func(): return not ended.is_empty(), 600, "the end"):
+		eq(v.hud.info_unit(), null, "the lists again afterwards")
+	v.queue_free()

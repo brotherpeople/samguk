@@ -77,6 +77,7 @@ static var _box_styles: Array[StyleBoxTexture] = []  # thin, rich
 
 var shown_troops := {}  # Unit -> troops to draw, while an effect lags behind the rules
 var shown_morale := {}  # the same for morale
+var effect_unit: Unit  # the one the playing effects show, wherever the mouse is; null: none
 var faces := {}  # unit id -> name in faces.json; units without one get an empty box
 var conditions: Array[String] = []  # victory and defeat while their window is up
 var unshown := {}  # Unit -> true for an ambush not yet on screen; the rules reveal it earlier
@@ -271,8 +272,10 @@ func row_unit() -> Unit:
 	return null
 
 # Whose facts the panel shows: the unit under the map cursor while the mouse is on the map or
-# the arrows moved last. null: the lists.
+# the arrows moved last. null: the lists. While effects play, the unit they show comes first.
 func info_unit() -> Unit:
+	if effect_unit != null:
+		return effect_unit
 	var map := Rect2(MapView.ORIGIN, MapView.VIEW * MapView.CELL)
 	return _unit if _by_keys or map.has_point(_mouse) else null
 
