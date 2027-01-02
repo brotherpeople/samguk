@@ -6,8 +6,9 @@
   "wood": 4,
   "mat": 5,
   "tent": 6,
-  "edge_ul": 7,
-  "edge_ur": 8,
-  "edge_dr": 9,
-  "edge_dl": 10
+  "tent_inside": 7,
+  "edge_ul": 8,
+  "edge_ur": 9,
+  "edge_dr": 10,
+  "edge_dl": 11
 }

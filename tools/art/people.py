@@ -242,6 +242,46 @@ def held(d, look, hand, back, f):
         d.dot(x, y + 1, "B"); d.dot(x - 1, y + 2, "B"); d.dot(x - 1, y + 3, "H"); d.dot(x - 2, y + 4, "H")
 
 
+# 막사 의자에 앉은 모습: 이름 → LOOKS의 사람. dl 한 방향뿐이라 어느 방향, 어느 프레임을 청해도 같은 그림이다
+SEATED = {"geunchogo_seated": "geunchogo", "gogugwon_seated": "gogugwon"}
+
+
+def seated(look):
+    """의자에 앉은 dl 모습. draw()의 dr 앞모습 좌표를 뒤집어 그린다. 윗몸은 3px 낮고, 허벅지가 앞(왼쪽 아래)으로
+    나온 뒤 정강이가 바닥으로 내려간다. 몸판은 옷 색, 띠, 머리는 선 모습 그대로다. 갑옷과 든 것은 없다"""
+    d = Doll(True)
+    robe = look["robe"]; sleeve = look.get("sleeve", robe); wd = look.get("wide", 0); tr = look["trouser"]
+    rm = {"Q": look["hair"], "P": look.get("plume", look.get("band", "b"))}
+    dark = robe[-1] * 3 if isinstance(robe, str) else "NNN"
+    if look.get("cape"):  # 의자 옆으로 흘러내린 망토
+        d.part([("p", [(8, 14), (12, 14), (9, 18), (8, 26), (4, 27), (6, 20)])], look["cape"])
+    d.part([("l", [(13, 22), (18, 23), (18, 27)], 3)], tr[1:] + "K")  # 먼 다리
+    d.text(SHOE, 17, 27)
+    torso = [(9, 15), (14 + wd, 15), (15 + wd, 18), (15 + wd, 22), (13 + wd, 24), (9 - wd, 24), (8 - wd, 22), (8 - wd, 18)]
+    fs = [(14 + wd, 15), (16 + wd, 17), (17 + wd, 20), (17 + wd, 22), (15 + wd, 22), (14 + wd, 19)]
+    d.part([("p", fs)], sleeve); d.text(["s"], 16 + wd, 23)
+    d.part([("p", torso)], robe)
+    d.part([("l", [(12, 15), (14, 18), (14, 22)], 1)], dark, None)  # 여민 깃 선
+    d.part([("l", [(11, 15), (13, 17)], 1)], "www" if robe[0] != "w" else "hhh", None)
+    belt = look.get("belt", "w")
+    d.part([("l", [(8, 20), (15, 20)], 1)], belt * 3, None)
+    d.dot(13, 20, "y" if belt != "y" else "w")
+    d.part([("l", [(11, 24), (15, 26), (15, 28)], 3)], tr)  # 가까운 다리
+    d.part([("p", [(8 - wd, 21), (15 + wd, 21), (19, 23), (18, 25), (14, 26), (8, 24)])], robe)  # 무릎을 덮은 옷자락
+    d.part([("l", [(13, 22), (17, 24)], 1)], dark, None)  # 두 무릎 사이 골
+    d.text(SHOE, 14, 28)
+    ns = [(9 - wd, 15), (7 - wd, 16), (5 - wd, 20), (7 - wd, 23), (10, 23), (10 - wd, 19)]
+    d.part([("p", ns)], sleeve)
+    cuff = look.get("cuff", "yyy" if look.get("flower") else "hhh")
+    d.part([("l", [(10, 21), (10, 23)], 1)], cuff, None)
+    d.text(["ss", "bs"], 11, 22)
+    if look.get("cape"): d.part([("p", [(8, 14), (11, 14), (9, 17), (7, 17)])], look["cape"])
+    d.text(head_front(look), 7, 5 - (len(TOP[look["head"]]) - 4), rm)
+    if look.get("flower"): d.text(FLOWER, 11, 3)
+    return d.done()
+
+
 def person(who, facing, frame):
     assert facing in ("dr", "dl", "ur", "ul") and frame in (0, 1)
+    if who in SEATED: return seated(LOOKS[SEATED[who]])
     return draw(LOOKS[who], facing, frame)

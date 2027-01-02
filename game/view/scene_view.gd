@@ -5,9 +5,10 @@ extends Node2D
 
 signal arrived(c: Vector2i)  # the hero's walk ended at c
 
+const HERO := "geunchogo"  # whose portrait the panel shows, in every scene
 const FALLBACK := "hanseong_town"  # for a scene id without a file
-const WALKABLE: Array[String] = ["dirt", "yard", "wood", "mat", "tent"]  # floors; grass and field are not
-const INDOOR: Array[String] = ["wood", "mat", "tent"]
+const WALKABLE: Array[String] = ["dirt", "yard", "wood", "mat", "tent", "tent_inside"]  # floors; grass and field are not
+const INDOOR: Array[String] = ["wood", "mat", "tent", "tent_inside"]
 # The edge overlay for each side of a cell, by the neighbour on that side.
 const EDGES := {"edge_ul": Vector2i.LEFT, "edge_ur": Vector2i.UP, "edge_dr": Vector2i.RIGHT,
 		"edge_dl": Vector2i.DOWN}
@@ -21,8 +22,9 @@ const HEADROOM := 64  # above the back cells, for walls and pillars
 const EDGE := 8  # the mouse this close to the window's edge pushes the view
 const PUSH := 16
 const PUSH_FRAMES := 8
+const HELD_MULT := 2  # of the edge scrolling, once the left button has been held
+const TAP_FRAMES := 12  # a press on an edge let go within this many physics frames is a click
 const BACK := -2000  # z of the floor; keeps every prop and figure under the frame
-const LIST_AT := Vector2i(12, 12)
 const NOWHERE := Vector2i(-1, -1)
 const ARROW_LIFT := 8  # an exit's arrow stands this far above its cell
 const ARROW_FRAMES := 32  # bright and dimmed, in turn
@@ -42,12 +44,15 @@ var dialog := DialogBox.new()
 var shop: ShopView
 # Where the mouse is on screen; tests replace it.
 var mouse := func() -> Vector2: return get_viewport().get_mouse_position()
+# Whether the left button is down; tests replace it.
+var held := func() -> bool: return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
 var _slots := TalkSlots.new()
 var _data := {}
 var _world := Node2D.new()
 var _frame := FrameUi.new()
-var _officers := ListMenu.new()
+var _officers := OfficerView.new()
+var _items := ItemsView.new()
 var _func := FuncMenu.new()
 var _fx := Fx.new()
 var _tag := Cursors.NameTag.new()
@@ -69,6 +74,9 @@ var _talking := false  # a script or a conversation holds the scene
 var _pinned := ""  # the image a "picture" command put up; "" if none
 var _lines_said := {}  # ActorSprite -> how many of its lines were heard
 var _push_wait := 0
+var _held_frames := 0  # physics frames the left button has been down
+var _tap := NOWHERE  # the cell of a press on an edge, until it is let go
+var _tap_frames := 0
 var _props_image: Image  # of PROPS, taken at the first click that needs it
 
 var _tiles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/tiles.json"))
@@ -81,6 +89,7 @@ func _init() -> void:
 	add_child(_tag)
 	add_child(dialog)
 	add_child(_officers)
+	add_child(_items)
 	add_child(_func)
 	add_child(_fx)
 	_fx.setup_screen()
@@ -90,9 +99,10 @@ func _init() -> void:
 	dialog.advanced.connect(_fx.sound.bind("accept"))
 	_func.sound.connect(_fx.sound)
 	_func.fx = _fx
-	_frame.icon_pressed.connect(_on_icon)
+	_frame.button_pressed.connect(_on_button)
 
 func _ready() -> void:
+	add_to_group("dev_view")
 	_start.call_deferred()
 
 func _exit_tree() -> void:
@@ -154,6 +164,9 @@ static func push_dir(mouse: Vector2) -> Vector2i:
 	return Vector2i(int(at.x >= window.size.x - EDGE) - int(at.x < EDGE),
 			int(at.y >= window.size.y - EDGE) - int(at.y < EDGE))
 
+static func push_frames(fast: bool) -> int:
+	return PUSH_FRAMES / (HELD_MULT if fast else 1)
+
 func load_scene(id: String) -> void:
 	var d := read_scene(id)
 	if d.is_empty():
@@ -205,9 +218,8 @@ func _play() -> void:
 	run_script(_data.get("script", []))
 
 func _show_info() -> void:
-	_frame.show_info(player.data.get("face", player.id) if player != null else "",
-			Game.items.officer_names.get(player.id, "") if player != null else "",
-			Game.state.gold, Game.state.place, Game.state.chapter, _data.get("building", ""))
+	_frame.show_info(HERO, Game.officer_name(HERO), Game.state.gold, Game.state.levels.get(HERO, 1),
+			Game.state.place, Game.state.chapter, _data.get("building", ""))
 
 # Carries out the commands in turn; "free" or the end of the list hands the scene to the player.
 func run_script(commands: Array) -> void:
@@ -248,6 +260,22 @@ func actors() -> Array[ActorSprite]:
 
 func busy() -> bool:
 	return _menu_open or _leaving or _fading or _talking
+
+# The developer menu's side of this screen.
+func dev_where() -> String:
+	return "scene"
+
+func dev_busy() -> bool:
+	return busy() or dialog.waiting()
+
+func dev_lock(on: bool) -> void:
+	_menu_open = on
+	if on:
+		_stop_all()
+		_frame.unlight()
+
+func dev_refresh() -> void:
+	_show_info()
 
 # The mouse marks figures and doors only while a click on them would be taken.
 func hoverable() -> bool:
@@ -322,17 +350,6 @@ func next_line(who: ActorSprite) -> String:
 	var i: int = _lines_said.get(who, 0)
 	_lines_said[who] = i + 1
 	return lines[mini(i, lines.size() - 1)]
-
-# The officers and what they carry, one line each.
-static func officer_lines() -> Array[String]:
-	var lines: Array[String] = []
-	for officer in Game.state.officers:
-		var equip: String = Game.state.equip.get(officer, "")
-		var carried: Array = Game.state.bag.get(officer, []).map(
-				func(item): return Game.items.consumables.get(item, {}).get("name", item))
-		lines.append("%s  %s  %s" % [Game.items.officer_names.get(officer, officer),
-				Game.items.equipment.get(equip, {}).get("name", equip), ", ".join(carried)])
-	return lines
 
 static func _cell(a: Array) -> Vector2i:
 	return Vector2i(int(a[0]), int(a[1]))
@@ -421,7 +438,8 @@ func _build_actors() -> void:
 	var hero: Dictionary = _data.player
 	player = _add_actor(hero, hero.get("sprite", hero.id))
 	var saved := Game.state.player_cell
-	if grid.walkable(saved) and _actors.all(
+	# A hero seated on a chair, a blocked cell, stays there whatever the save says.
+	if grid.walkable(player.cell) and grid.walkable(saved) and _actors.all(
 			func(a): return a == player or a in _residents or a.cell != saved):
 		player.place(saved)
 	Game.state.player_cell = player.cell
@@ -596,7 +614,7 @@ func _say(who: String, to: Variant, text: String, box := "", voice := {}) -> voi
 				await speaker.hop()
 			tail_x = _tail_x(speaker)
 		face = speaker.data.get("face", who)
-		speaker_name = speaker.data.get("name", Game.items.officer_names.get(who, ""))
+		speaker_name = speaker.data.get("name", Game.officer_name(who))
 		speaker_y = int(speaker.position.y) - scroll.y
 	var slot := _slots.slot_for(who, speaker_y, int(FrameUi.WINDOW.size.y), box, hidden)
 	var passed := dialog.say(face, speaker_name, text, slot, tail_x)
@@ -659,23 +677,34 @@ func _stop_all() -> void:
 	if player != null:
 		Game.state.player_cell = player.cell
 
-func _on_icon(which: String) -> void:
+func _on_button(which: String) -> void:
 	if busy():
 		return
 	_menu_open = true
 	_stop_all()
-	if which == "officers":
-		_officers.open(officer_lines(), LIST_AT)
-		await _officers.chosen  # to look at only
-	elif which == "func":
-		var result: String = await _func.open(false)
-		if result in ["loaded", "quit"]:
-			return  # the scene is changing: stay locked
+	var result := ""
+	match which:
+		"장수":
+			await _officers.open(Game.state.officers)  # to look at only
+		"도구":
+			await _items.open(Game.state)
+		"저장":
+			result = await _func.open_save()
+		"시스템":
+			result = await _func.open_system()
+	if result in ["loaded", "quit"]:
+		return  # the scene is changing: stay locked
 	_menu_open = false
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		return
+	if not event.pressed:
+		if _tap != NOWHERE and _tap_frames <= TAP_FRAMES:
+			click_cell(_tap)
+		_tap = NOWHERE
+		return
+	_tap = NOWHERE
 	for a in _actors:  # the words wait for the hop: a click brings them at once, from anywhere
 		if a.hopping():
 			get_viewport().set_input_as_handled()
@@ -684,6 +713,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not FrameUi.WINDOW.has_point(event.position):
 		return
 	get_viewport().set_input_as_handled()
+	var way := push_dir(event.position)
+	# On an edge the view can go past, a press may be held for speed: it clicks on release, if soon.
+	if way != Vector2i.ZERO and clamp_scroll(scroll + way, _bounds()) != scroll \
+			and not (player != null and player.walking()):
+		_tap = cell_at(event.position)
+		_tap_frames = 0
+		return
 	click_cell(cell_at(event.position))
 
 # The cell a click at a screen position means: a figure's own, else that of a door whose picture
@@ -722,8 +758,11 @@ func _on_prop(kind: String, at: Vector2) -> bool:
 	return false
 
 func _physics_process(_delta: float) -> void:
+	_held_frames = _held_frames + 1 if held.call() else 0
+	_tap_frames += 1
 	if grid == null:
 		return
+	_frame.set_enabled(not dev_busy())
 	if not busy():
 		_wander()
 		_push()
@@ -755,7 +794,7 @@ func _point() -> void:
 		_tag.visible = false
 	else:
 		_tag.show_over(on.name, _head(on, pos), FrameUi.WINDOW)
-	var listing := not (shop.list.lines.is_empty() and _func.list.lines.is_empty() and _officers.lines.is_empty())
+	var listing := not (shop.list.lines.is_empty() and _func.list.lines.is_empty() and not _officers.visible and not _items.visible)
 	if dialog.waiting() and not listing:
 		Cursors.set_kind("next" if dialog.finished_page() else "arrow")
 	else:
@@ -792,11 +831,11 @@ func _push() -> void:
 	_push_wait = maxi(_push_wait - 1, 0)
 	if _push_wait > 0 or (player != null and player.walking()):
 		return
-	var way := push_dir(get_viewport().get_mouse_position())
+	var way := push_dir(mouse.call())
 	if way != Vector2i.ZERO:
 		scroll = clamp_scroll(scroll + way * PUSH, _bounds())
 		_following = false
-		_push_wait = PUSH_FRAMES
+		_push_wait = push_frames(_held_frames > TAP_FRAMES)
 
 func _follow() -> void:
 	if not _following or player == null:

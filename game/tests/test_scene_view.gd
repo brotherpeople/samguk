@@ -44,7 +44,7 @@ func test_blocked_cell_and_busy_ignore_clicks():
 	v.click_cell(Vector2i(2, 2))  # the jar
 	await _frames(2)
 	eq(v.player.cell, start, "blocked")
-	v._on_icon("func")
+	v._on_button("시스템")
 	ok(v.busy())
 	v.click_cell(Vector2i(5, 0))
 	await _frames(2)
@@ -90,7 +90,7 @@ func test_door_leaves_once_and_locks():
 	await v.arrived
 	ok(v.busy(), "leaving")
 	v.click_cell(Vector2i(0, 0))
-	v._on_icon("func")
+	v._on_button("시스템")
 	ok(v._func.list.lines.is_empty(), "no menu while leaving")
 	await _frames(40)
 	eq(v.last_goto, "test_room")
@@ -102,7 +102,7 @@ func test_menu_on_the_last_step_to_a_door_does_not_enter():
 	var v := _view()
 	v.click_cell(Vector2i(5, 5))
 	await until(func(): return v.player.cell == Vector2i(5, 5), 600, "the last step")
-	v._on_icon("func")
+	v._on_button("시스템")
 	v._func.list.right_click()
 	await _frames(20)
 	ok(not v.busy())
@@ -113,12 +113,12 @@ func test_menu_locks_the_scene_until_closed():
 	var v := _view()
 	v.click_cell(Vector2i(5, 0))
 	await _frames(2)
-	v._on_icon("func")
+	v._on_button("시스템")
 	ok(v.busy())
 	var lines: Array[String] = v._func.list.lines.duplicate()
-	v._on_icon("officers")
+	v._on_button("장수")
 	eq(v._func.list.lines, lines, "not opened twice")
-	ok(v._officers.lines.is_empty())
+	ok(not v._officers.visible)
 	var at := v.player.cell
 	v.click_cell(Vector2i(0, 5))
 	await _frames(20)
@@ -126,17 +126,6 @@ func test_menu_locks_the_scene_until_closed():
 	eq(v.player.position, Vector2(Iso.to_px(at)))
 	eq(Game.state.player_cell, at)
 	v._func.list.right_click()
-	ok(not v.busy())
-	v.queue_free()
-
-func test_officer_list():
-	Game.state.bag["geunchogo"].append_array(["yakcho", "takju"])
-	var v := _view()
-	v._on_icon("officers")
-	ok(v.busy())
-	eq(v._officers.lines.size(), 4)
-	eq(v._officers.lines[0], "근초고왕  환두대도  약초, 탁주")
-	v._officers.right_click()
 	ok(not v.busy())
 	v.queue_free()
 
@@ -198,6 +187,12 @@ func test_tent_is_walkable_indoor():
 	eq([g.walkable(Vector2i(0, 0)), g.walkable(Vector2i(1, 0))], [true, false])
 	ok("tent" in SceneView.INDOOR)
 
+func test_camp_floor_is_walkable_indoor():
+	var g := SceneView.grid_for({"size": [2, 1], "floor": ["ig"],
+			"floor_keys": {"i": "tent_inside", "g": "grass"}})
+	eq([g.walkable(Vector2i(0, 0)), g.walkable(Vector2i(1, 0))], [true, false])
+	ok("tent_inside" in SceneView.INDOOR)
+
 func test_view_scrolls_inside_the_scene():
 	var bounds := Rect2i(-384, -72, 832, 480)
 	eq(SceneView.clamp_scroll(Vector2i(-999, 999), bounds), Vector2i(-384, 56))
@@ -209,6 +204,27 @@ func test_view_scrolls_inside_the_scene():
 	eq(SceneView.push_dir(Vector2(12, 180)), Vector2i(-1, 0))
 	eq(SceneView.push_dir(Vector2(455, 359)), Vector2i(1, 1))
 	eq(SceneView.push_dir(Vector2(470, 180)), Vector2i.ZERO, "the panel")
+
+func test_marker_bobs_two_pixels_once_a_second():
+	eq(ActorSprite.MARKER_BOB.size(), 60)
+	eq(ActorSprite.MARKER_BOB.min(), -2); eq(ActorSprite.MARKER_BOB.max(), 0)
+	eq(ActorSprite.marker_lift(0), ActorSprite.marker_lift(60))
+
+func test_marker_bob_runs_while_speaking():
+	var a := ActorSprite.new()
+	a.setup("man", Vector2i(1, 1), "dr")
+	a.speaking = true
+	var lifts := []
+	for i in 60:
+		lifts.append(ActorSprite.marker_lift(a._bob))
+		a._physics_process(0.0)
+	eq(lifts, Array(ActorSprite.MARKER_BOB))
+	a.speaking = true  # the next line is theirs too: the bob goes on
+	eq(a._bob, 60)
+	a.speaking = false
+	a.speaking = true
+	eq(a._bob, 0, "a new speaker starts low")
+	a.free()
 
 func test_one_cell_walk_shows_the_step_frame():
 	for speed in 3:

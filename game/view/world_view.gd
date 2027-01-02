@@ -21,6 +21,7 @@ const HERO_FRAMES := 8  # per walk frame
 var map_id: String  # which region, from the hero's city
 var map: WorldMap
 var mouse := func() -> Vector2: return get_viewport().get_mouse_position()  # tests replace it
+var held := func() -> bool: return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)  # likewise
 var no_scene_change := false  # tests: only record where the scene would go
 var last_goto := ""
 var scroll := Vector2i.ZERO  # map pixel at the window's top left
@@ -33,7 +34,8 @@ var _ring := Sprite2D.new()  # the outline that blinks over the hovered castle, 
 var _tag := Cursors.NameTag.new()
 var _art: Texture2D  # the region's picture
 var _frame := FrameUi.new()
-var _officers := ListMenu.new()
+var _officers := OfficerView.new()
+var _items := ItemsView.new()
 var _func := FuncMenu.new()
 var _fx := Fx.new()
 var _path: Array[Vector2i] = []  # one position per frame
@@ -46,6 +48,9 @@ var _menu_open := false
 var _fading := false  # in; fading out is _leaving
 var _leaving := false
 var _push_wait := 0
+var _held_frames := 0  # physics frames the left button has been down
+var _tap := ""  # the city of a press on an edge, until it is let go
+var _tap_frames := 0
 var _hero_row: int = JSON.parse_string(FileAccess.get_file_as_string("res://assets/story/people.json"))[HERO]
 
 func _init() -> void:
@@ -63,23 +68,40 @@ func _init() -> void:
 	add_child(_frame)
 	add_child(_tag)
 	add_child(_officers)
+	add_child(_items)
 	add_child(_func)
 	_func.sound.connect(_fx.sound)
 	_func.fx = _fx
 	add_child(_fx)
 	_fx.setup_screen()
-	_frame.icon_pressed.connect(_on_icon)
+	_frame.button_pressed.connect(_on_button)
 
 func _ready() -> void:
+	add_to_group("dev_view")
 	_load_map()
 	if not map.cities.has(Game.state.city):
 		Game.state.city = "hanseong"
 	_put_hero(Vector2i(_point(map.cities[Game.state.city].pos)))
 	scroll = _clamp(hero_at - SceneView.VIEW / 2)
 	_place_map()
-	_frame.show_info(HERO, Game.items.officer_names[HERO], Game.state.gold, Game.state.place,
-			Game.state.chapter, "")
+	dev_refresh()
 	_start.call_deferred()
+
+# The developer menu's side of this screen.
+func dev_where() -> String:
+	return "world"
+
+func dev_busy() -> bool:
+	return busy()
+
+func dev_lock(on: bool) -> void:
+	_menu_open = on
+	if on:
+		_frame.unlight()
+
+func dev_refresh() -> void:
+	_frame.show_info(HERO, Game.officer_name(HERO), Game.state.gold, Game.state.levels.get(HERO, 1),
+			Game.state.place, Game.state.chapter, "")
 
 func _exit_tree() -> void:
 	Cursors.set_kind("arrow")
@@ -151,21 +173,39 @@ func _enter(id: String) -> void:
 		Game.goto_scene(last_goto, SceneView._cell(city.at) if city.has("at") else null)
 	arrived.emit(id)
 
-func _on_icon(which: String) -> void:
+func _on_button(which: String) -> void:
 	if busy():
 		return
 	_menu_open = true
-	if which == "officers":
-		_officers.open(SceneView.officer_lines(), SceneView.LIST_AT)
-		await _officers.chosen  # to look at only
-	elif which == "func":
-		var result: String = await _func.open(false)
-		if result in ["loaded", "quit"]:
-			return  # the scene is changing: stay locked
+	var result := ""
+	match which:
+		"장수":
+			await _officers.open(Game.state.officers)  # to look at only
+		"도구":
+			await _items.open(Game.state)
+		"저장":
+			result = await _func.open_save()
+		"시스템":
+			result = await _func.open_system()
+	if result in ["loaded", "quit"]:
+		return  # the scene is changing: stay locked
 	_menu_open = false
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if not event.pressed:
+		if _tap != "" and _tap_frames <= SceneView.TAP_FRAMES:
+			click_city(_tap)
+		_tap = ""
+		return
+	_tap = ""
+	var way := SceneView.push_dir(event.position)
+	# On an edge the view can go past, a press may be held for speed: it clicks on release, if soon.
+	if way != Vector2i.ZERO and _clamp(scroll + way) != scroll and not busy():
+		get_viewport().set_input_as_handled()
+		_tap = city_at(event.position)
+		_tap_frames = 0
 		return
 	var id := city_at(event.position)
 	if id != "":
@@ -173,6 +213,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		click_city(id)
 
 func _physics_process(_delta: float) -> void:
+	_held_frames = _held_frames + 1 if held.call() else 0
+	_tap_frames += 1
+	_frame.set_enabled(not busy())
 	if not _path.is_empty():
 		_walk_frame()
 	elif not busy():
@@ -225,7 +268,7 @@ func _push() -> void:
 	var way := SceneView.push_dir(mouse.call())
 	if way != Vector2i.ZERO:
 		scroll = _clamp(scroll + way * SceneView.PUSH)
-		_push_wait = SceneView.PUSH_FRAMES
+		_push_wait = SceneView.push_frames(_held_frames > SceneView.TAP_FRAMES)
 
 func _clamp(at: Vector2i) -> Vector2i:
 	return SceneView.clamp_scroll(at, Rect2i(Vector2i.ZERO, map.size))

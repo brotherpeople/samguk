@@ -101,10 +101,11 @@ def test_ui_layout():
     ui = json.loads((ASSETS / "ui.json").read_text(encoding="utf-8"))
     sheet = load("ui.png")
     assert "cursor" not in ui and "blocked" not in ui and "range" not in ui
-    assert sheet.size == (232, 48)
+    assert sheet.size == (264, 48)
     assert sheet.crop((64, 0, 88, 24)).getbbox()
     assert ui["window"] == {"rect": [64, 0, 24, 24], "slice": 8}
     assert ui["frame_rich"] == {"rect": [184, 0, 48, 48], "slice": 16}
+    assert ui["frame_thin"] == {"rect": [232, 0, 32, 32], "slice": 8}
 
 
 def test_frame_rich():
@@ -124,6 +125,26 @@ def test_frame_rich():
     assert all(corner.getpixel((i, j)) == c["N"] for i in range(6, 16) for j in range(6, 16))
     # 위쪽 막대(높이 30)는 세로 조각을 15로 쓴다: 15번째 줄과 칸은 곧은 변과 같다
     assert [im.getpixel((i, 15)) for i in range(16)] == [im.getpixel((i, 24)) for i in range(16)]
+
+
+def test_frame_thin():
+    """frame_rich의 얇은 판: 밖에서부터 K 1px, 뇌문 띠 3px(R·y), 안은 N"""
+    ui = json.loads((ASSETS / "ui.json").read_text(encoding="utf-8"))
+    sheet = load("ui.png")
+    cuts = {}
+    for name in ("frame_thin", "frame_rich"):
+        x, y, w, h = ui[name]["rect"]
+        cuts[name] = sheet.crop((x, y, x + w, y + h))
+    thin = cuts["frame_thin"]
+    c = {k: MIX[k] + (255,) for k in MIX}
+    assert set(thin.get_flattened_data()) <= set(c.values())
+    assert thin.getpixel((0, 16)) == c["K"]
+    assert {thin.getpixel((i, j)) for i in range(1, 4) for j in range(8, 24)} == {c["R"], c["y"]}
+    depth = {name: next(i for i in range(16) if all(im.getpixel((j, im.height // 2)) == c["N"] for j in range(i, 16)))
+             for name, im in cuts.items()}
+    assert depth["frame_thin"] == 4 < depth["frame_rich"] == 6
+    lr, tb = Image.Transpose.FLIP_LEFT_RIGHT, Image.Transpose.FLIP_TOP_BOTTOM
+    assert thin.tobytes() == thin.transpose(lr).tobytes() == thin.transpose(tb).tobytes()
 
 
 def test_arrows_in_ui():
@@ -160,11 +181,13 @@ def test_face_size():
 
 STORY = ASSETS / "story"
 PEOPLE = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child soldier myeongrimu jinjeong refugee_m refugee_f gogugwon goguryeo_soldier".split()
+SEATED = ["geunchogo_seated", "gogugwon_seated"]
 FACES = "geunchogo geungusu makgohae goheung sagi sagwan merchant old_soldier man woman elder child gogugwon goguryeo_soldier myeongrimu jinjeong refugee_m refugee_f".split()
-TILES = "dirt yard grass field wood mat tent".split()
+TILES = "dirt yard grass field wood mat tent tent_inside".split()
 PROPS = ("pillar dais daebed curtain screen lamp banner choga pit_house office earth_wall mud_wall gate fence well jar jars_row tree "
          "shop_front shelf chest cloth iron_bars counter tent stockade "
-         "tent_wall_l tent_wall_r banner_stand_red brazier map_table").split()
+         "tent_wall_l tent_wall_r banner_stand_red brazier map_table chair "
+         "tent_inside_wall_l tent_inside_wall_r tent_inside_wall_red_l tent_inside_wall_red_r").split()
 
 
 def story_json(name):
@@ -172,7 +195,7 @@ def story_json(name):
 
 
 def test_story_sheets_list_every_name():
-    assert set(story_json("people")) == set(PEOPLE)
+    assert set(story_json("people")) == set(PEOPLE + SEATED)
     assert set(story_json("faces")) == set(FACES)
     props = story_json("props")
     for name in "choga pit_house office earth_wall gate jar well shop_front tent daebed lamp".split():
@@ -224,9 +247,11 @@ def test_tiles_sheet():
 def test_people_sheet():
     index = story_json("people")
     sheet = load("story/people.png")
-    assert sheet.size == (24 * 8, 32 * len(PEOPLE))
-    assert sorted(index.values()) == list(range(len(PEOPLE)))
+    assert sheet.size == (24 * 8, 32 * len(PEOPLE + SEATED))
+    assert sorted(index.values()) == list(range(len(PEOPLE + SEATED)))
     for name, row in index.items():
+        if name in SEATED:
+            continue
         cells = [sheet.crop((c * 24, row * 32, c * 24 + 24, row * 32 + 32)) for c in range(8)]
         assert all(c.getbbox() for c in cells), name
         assert len({c.tobytes() for c in cells}) == 8, name  # every direction and frame is its own drawing
@@ -267,26 +292,37 @@ def test_props_layout():
 
 def test_long_walls_are_one_cell_pieces():
     props = story_json("props")
-    for name in "earth_wall earth_wall_y earth_wall_corner mud_wall mud_wall_y fence fence_y stockade stockade_y curtain curtain_y tent_wall_l tent_wall_r".split():
+    for name in ("earth_wall earth_wall_y earth_wall_corner mud_wall mud_wall_y fence fence_y stockade stockade_y curtain curtain_y tent_wall_l tent_wall_r "
+                 "tent_inside_wall_l tent_inside_wall_r tent_inside_wall_red_l tent_inside_wall_red_r").split():
         assert props[name]["footprint"] == [[0, 0]], name
 
 
 def test_story_ui_layout():
     ui = story_json("story_ui")
     sheet = load("story/story_ui.png")
-    for name in "icon_officers icon_items icon_map icon_func".split():
-        assert ui[name][2:] == [32, 32], name
-    assert ui["dialog"][2:] == [448, 96]
-    for name in "dialog title exit_dl exit_dr exit_ul exit_ur icon_officers icon_items icon_map icon_func".split():
+    assert ui["dialog"][2:] == [448, 108]
+    for name in "dialog title exit_dl exit_dr exit_ul exit_ur".split():
         x, y, w, h = ui[name]
         assert sheet.crop((x, y, x + w, y + h)).getbbox(), name
     for name in "exit_dl exit_dr exit_ul exit_ur".split():
         x, y, w, h = ui[name]
         assert (w, h) == (16, 16) and x + w <= sheet.width and y + h <= sheet.height, name
-    assert ui["tail_down"][3] == ui["tail_up"][3] == 10  # 테두리와 2줄 겹치고 8픽셀 나온다
+    assert ui["tail_down"][3] == ui["tail_up"][3] == 16  # 테두리 두께 8줄의 곧은 목과 8픽셀 삼각형
     for name in "marker tail_down tail_up".split():
         x, y, w, h = ui[name]
         assert sheet.crop((x, y, x + w, y + h)).getbbox(), name
+
+
+def test_marker_has_black_outline():
+    """말하는 표시의 속(노랑)은 대각선까지 검정에 둘러싸인다"""
+    x, y, w, h = story_json("story_ui")["marker"]
+    im = load("story/story_ui.png").crop((x, y, x + w, y + h))
+    black = MIX["K"] + (255,)
+    clear = lambda i, j: not (0 <= i < w and 0 <= j < h) or im.getpixel((i, j))[3] == 0
+    for j in range(h):
+        for i in range(w):
+            if not clear(i, j) and any(clear(i + a, j + b) for a in (-1, 0, 1) for b in (-1, 0, 1)):
+                assert im.getpixel((i, j)) == black, (i, j)
 
 
 def test_cursors():
@@ -432,3 +468,36 @@ def test_cutscene_touch_layer(tmp_path):
     assert touched.size == (416, 224)
     assert touched.crop((0, 0, 208, 224)).getcolors() == [(208 * 224, MIX["r"] + (255,))]
     assert touched.crop((208, 0, 416, 224)).tobytes() == plain.crop((208, 0, 416, 224)).tobytes()
+
+
+def test_seated_kings():
+    """앉은 왕은 선 조형과 같은 24×32 틀이고 dl 한 방향뿐이다: 8칸이 모두 같은 그림"""
+    index, sheet = story_json("people"), load("story/people.png")
+    for name in SEATED:
+        stand = name.removesuffix("_seated")
+        cells = [sheet.crop((c * 24, index[name] * 32, c * 24 + 24, index[name] * 32 + 32)) for c in range(8)]
+        assert cells[0].getbbox() and len({c.tobytes() for c in cells}) == 1, name
+        standing = sheet.crop((48, index[stand] * 32, 72, index[stand] * 32 + 32))  # dl
+        assert cells[0].size == standing.size == (24, 32)
+        assert cells[0].tobytes() != standing.tobytes(), name
+        assert cells[0].getbbox()[1] > standing.getbbox()[1], name  # lower when seated
+
+
+def test_camp_furniture():
+    props = story_json("props")
+    assert props["chair"]["footprint"] == [[0, 0]]
+    xs, ys = zip(*props["map_table"]["footprint"])
+    assert max(xs) >= 1 and max(ys) >= 1 and len(xs) == (max(xs) + 1) * (max(ys) + 1)
+
+
+@pytest.mark.parametrize("side", "lr")
+def test_camp_walls_carry_nation_trim(side):
+    props, sheet = story_json("props"), load("story/props.png")
+
+    def colours(name):
+        x, y, w, h = props[name]["rect"]
+        return {p[:3] for p in sheet.crop((x, y, x + w, y + h)).get_flattened_data() if p[3]}
+
+    baekje, goguryeo = colours(f"tent_inside_wall_{side}"), colours(f"tent_inside_wall_red_{side}")
+    assert MIX["y"] in baekje and not {MIX["r"], MIX["R"]} & baekje
+    assert {MIX["r"], MIX["R"]} <= goguryeo and MIX["y"] not in goguryeo

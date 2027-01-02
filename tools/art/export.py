@@ -99,9 +99,35 @@ def frame_rich():
     return im
 
 
+# 얇은 판의 뇌문 8×3 한 마디와 8×4 모서리 조각(대각선 거울상)
+THIN_MEANDER = ["yyyyyyy.",
+                "y.....y.",
+                "y..yyyy."]
+THIN_CORNER = ["KKKKKKKK",
+               "Kyyyyyyy",
+               "KyssRRRy",
+               "KysyRyyy"]
+
+
+def frame_thin():
+    """32×32, 조각 8의 얇은 틀(낮은 상자용): 밖에서부터 K 1px, 뇌문 띠 3px, 안은 N"""
+    edge = ["K" * 8] + [row.replace(".", "R") for row in THIN_MEANDER]
+
+    def pixel(x, y):  # frame_rich()와 같은 좌표
+        x, y = min(x, 31 - x), min(y, 31 - y)
+        lo, hi = min(x, y), max(x, y)
+        if lo > 3:
+            return "N"
+        return THIN_CORNER[lo][hi] if hi < 8 else edge[lo][hi % 8]
+
+    im = Image.new("RGBA", (32, 32))
+    im.putdata([MIX[pixel(x, y)] + (255,) for y in range(32) for x in range(32)])
+    return im
+
+
 def ui_sheet():
-    """창 테두리 9조각, 화살표 마우스 커서 4개, 화려한 틀 9조각"""
-    sheet = Image.new("RGBA", (232, 48))
+    """창 테두리 9조각, 화살표 마우스 커서 4개, 화려한 틀 9조각과 그 얇은 판"""
+    sheet = Image.new("RGBA", (264, 48))
     d = ImageDraw.Draw(sheet)
     for i, c in enumerate("KybK"):
         d.rectangle((64 + i, i, 87 - i, 23 - i), outline=MIX[c] + (255,))
@@ -115,6 +141,8 @@ def ui_sheet():
         layout["arrow"][name] = [88 + 16 * i, 0, 16, 16]
     sheet.paste(frame_rich(), (184, 0))
     layout["frame_rich"] = {"rect": [184, 0, 48, 48], "slice": 16}
+    sheet.paste(frame_thin(), (232, 0))
+    layout["frame_thin"] = {"rect": [232, 0, 32, 32], "slice": 8}
     return sheet, layout
 
 
@@ -145,7 +173,7 @@ FACINGS = [(fc, f) for fc in ("dr", "dl", "ur", "ul") for f in (0, 1)]  # people
 
 
 def people_sheet():
-    names = list(people.LOOKS)
+    names = list(people.LOOKS) + list(people.SEATED)
     sheet = Image.new("RGBA", (24 * 8, 32 * len(names)))
     for row, who in enumerate(names):
         for col, (fc, f) in enumerate(FACINGS):
@@ -250,8 +278,8 @@ def story_preview():
     out = Image.new("RGBA", (1270, 1254), MIX["l"] + (255,))
     out.alpha_composite(psheet, (4, 4)); out.alpha_composite(fsheet.crop((0, 0, 448, 80)), (200, 4)); out.alpha_composite(fsheet.crop((448, 0, 896, 80)), (200, 88)); out.alpha_composite(fsheet.crop((896, 0, 1152, 80)), (200, 172))
     out.alpha_composite(town, (200, 256)); out.alpha_composite(palace, (4, 624)); out.alpha_composite(shop, (240, 654)); out.alpha_composite(camp, (430, 624))
-    out.alpha_composite(box, (4, 844)); out.alpha_composite(story_ui.sheet()[0].crop((0, 96, 448, 132)), (4, 944))
-    out.alpha_composite(story_ui.chiyang_art(), (4, 984))
+    out.alpha_composite(box, (4, 844)); out.alpha_composite(story_ui.sheet()[0].crop((0, story_ui.DIALOG[1], 448, story_ui.DIALOG[1] + 36)), (4, 956))
+    out.alpha_composite(story_ui.chiyang_art(), (4, 996))
     out.alpha_composite(maps[0], (690, 4)); out.alpha_composite(maps[1], (690, 520))
     return out.resize((out.width * 2, out.height * 2), Image.Resampling.NEAREST)
 

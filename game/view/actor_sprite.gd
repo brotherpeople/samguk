@@ -15,6 +15,13 @@ const COLUMNS := {"dr": 0, "dl": 2, "ur": 4, "ul": 6}
 const ANIM_FRAMES := 4  # one cell at the middle speed
 const HOP: Array[int] = [-1, -1, -2, -2, -1, -1, 0, 0]  # one hop, frame by frame
 const HOPS := 2
+# The speaking marker's lift, frame by frame: one slow bob a second.
+const MARKER_BOB: Array[int] = [
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+	-2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2,
+	-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+]
 const UI := preload("res://assets/story/story_ui.png")
 const BLINK_FRAMES := 8  # of the highlight, outlined and plain in turn
 
@@ -33,8 +40,10 @@ var slow := false  # walks at the slow step whatever the speed setting
 var can_enter := Callable()  # (cell) -> bool, asked before each step
 var speaking := false:  # a marker stands over the head
 	set(value):
-		speaking = value
-		queue_redraw()
+		if value != speaking:
+			speaking = value
+			_bob = 0
+			queue_redraw()
 var hop_y := 0  # the picture is lifted this far; the feet stay where they are
 var highlight := false:  # the mouse is on it: a bright outline comes and goes
 	set(value):
@@ -51,6 +60,7 @@ var _empty_walk := false  # walked is still owed for an empty path
 var _frames := 0  # walked so far, for the two walk frames
 var _hop := -1  # frames into the hops; -1 when not hopping
 var _blink := 0  # frames highlighted
+var _bob := 0  # frames speaking
 
 # The picture's 1px outline in bright, one pixel wider on every side.
 static func ring(image: Image) -> Image:
@@ -75,6 +85,9 @@ static func outline(sheet: Texture2D, region: Rect2) -> ImageTexture:
 # Whether a highlight this many frames old shows its outline.
 static func lit(frames: int) -> bool:
 	return frames / BLINK_FRAMES % 2 == 0
+
+static func marker_lift(frame: int) -> int:
+	return MARKER_BOB[frame % MARKER_BOB.size()]
 
 # Draw order: by depth, then by x. Both are small (a scene is at most 32 cells wide).
 static func order(c: Vector2i) -> int:
@@ -182,6 +195,10 @@ func _hop_frame() -> void:
 func _physics_process(_delta: float) -> void:
 	step_frame()
 	_hop_frame()
+	if speaking:
+		_bob += 1
+		if marker_lift(_bob) != marker_lift(_bob - 1):
+			queue_redraw()
 	if highlight:
 		_blink += 1
 		if _blink % BLINK_FRAMES == 0:
@@ -195,5 +212,5 @@ func _draw() -> void:
 	if highlight and lit(_blink):
 		draw_texture(outline(SHEET, region), lift - FEET - Vector2.ONE)
 	if speaking:  # just over the picture's top edge
-		var at := lift - Vector2(int(_marker.size.x) / 2, FEET.y + _marker.size.y)
+		var at := lift - Vector2(int(_marker.size.x) / 2, FEET.y + _marker.size.y - marker_lift(_bob))
 		draw_texture_rect_region(UI, Rect2(at, _marker.size), _marker)

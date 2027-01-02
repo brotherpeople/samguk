@@ -12,7 +12,6 @@ const FRAME := 8  # the window reaches this far outside the lines
 
 var _options: Array = []
 var _index := 0
-var _window := Hud.window_style()
 
 func open(options: Array) -> void:
 	_options = options
@@ -32,7 +31,8 @@ func index_at(local_pos: Vector2) -> int:
 func _draw() -> void:
 	if _options.is_empty():
 		return
-	draw_style_box(_window, Rect2(0, 0, WIDTH, _options.size() * LINE).grow(FRAME))
+	var box := Rect2(0, 0, WIDTH, _options.size() * LINE).grow(FRAME)
+	draw_style_box(Hud.box_style(box.size), box)
 	for i in _options.size():
 		var at := Vector2(8, i * LINE + 4)
 		if i == _index:

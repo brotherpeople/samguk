@@ -160,17 +160,14 @@ func test_func_menu_save_and_empty_load():
 	list.right_click()
 	list.click_line(2)  # save
 	list.click_line(0)
+	eq(menu.ask.question, "", "an empty slot: nothing to ask")
+	eq(menu.ask.message, "저장했습니다")
+	eq(got, [], "until the notice is passed")
+	menu.ask.answer(false)
 	eq(got, ["saved"])
 	eq(sounds, ["blocked", "accept"])
 	ok(g.store.summary(0) != "비어 있음")
 	menu.free()
-
-func test_frame_icons():
-	eq(FrameUi.icon_at(FrameUi.icon_rect(0).get_center()), "officers")
-	eq(FrameUi.icon_at(FrameUi.icon_rect(3).get_center()), "func")
-	eq(FrameUi.icon_at(FrameUi.icon_rect(1).get_center()), "", "items are off")
-	eq(FrameUi.icon_at(FrameUi.icon_rect(2).get_center()), "", "map is off")
-	ok(FrameUi.PANEL.encloses(FrameUi.icon_rect(3)))
 
 func test_title_empty_load_is_heard():
 	var title: Node2D = load("res://view/title.tscn").instantiate()
@@ -214,13 +211,13 @@ func test_a_save_that_cannot_be_written_is_refused_and_the_screen_stays_usable()
 	var v := _world()
 	var sounds := []
 	v._func.sound.connect(func(key): sounds.append(key))
-	v._on_icon("func")
-	v._func.list.click_line(2)  # save
+	v._on_button("저장")
+	v._func.list.click_line(0)  # save
 	v._func.list.click_line(0)
 	eq(sounds, ["blocked"])
 	eq(v._func.list.lines.size(), 3, "still on the slots")
 	v._func.list.right_click()
-	eq(v._func.list.lines.size(), 5, "back to the menu")
+	eq(v._func.list.lines.size(), 2, "back to the menu")
 	v._func.list.right_click()
 	ok(not v.busy())
 	v.queue_free()
@@ -233,7 +230,7 @@ func test_settings_that_cannot_be_written_only_sound():
 	var v := _world()
 	var sounds := []
 	v._func.sound.connect(func(key): sounds.append(key))
-	v._on_icon("func")
+	v._on_button("시스템")
 	v._func.list.click_line(1)  # sound on or off
 	eq(sounds, ["blocked"])
 	v._func.list.click_line(0)  # speed
@@ -258,8 +255,8 @@ func test_menu_load_goes_dark_and_then_to_the_saved_screen():
 		g.new_game_state_only()
 		g.last_change = ""
 		var v := _world()
-		v._on_icon("func")
-		v._func.list.click_line(3)  # load
+		v._on_button("저장")
+		v._func.list.click_line(1)  # load
 		v._func.list.click_line(0)
 		eq(g.last_change, "", "not before it is dark: " + case[0])
 		ok(v.busy())
@@ -277,8 +274,10 @@ func test_menu_load_goes_dark_and_then_to_the_saved_screen():
 func test_menu_quit_goes_dark_first():
 	var g := _game()
 	var v := _world()
-	v._on_icon("func")
-	v._func.list.click_line(4)  # quit
+	v._on_button("시스템")
+	v._func.list.click_line(2)  # quit
+	ok(v._func.ask.question != "", "asks first")
+	v._func.ask.answer(true)
 	eq(g.last_change, "")
 	ok(v.busy())
 	await _frames(40)
@@ -303,3 +302,56 @@ func test_title_goes_dark_before_a_new_game_or_a_load():
 		eq(g.last_change, case[1])
 		eq(title.fx.level, Fx.LEVELS.size() - 1)
 		title.free()
+
+func test_saving_over_a_save_asks_first():
+	var g := _game()
+	DirAccess.make_dir_recursive_absolute(DIR)
+	g.store = SaveStore.new(DIR)
+	g.new_game_state_only()
+	g.state.gold = 111
+	g.save(0, {})
+	g.state.gold = 222
+	var menu := FuncMenu.new()
+	var list: ListMenu = menu.list
+	var got := []
+	var run := func(): got.append(await menu.open_save())
+	run.call()
+	list.click_line(0)  # save
+	list.click_line(0)
+	eq(menu.ask.question, "덮어쓰시겠습니까?")
+	menu.ask.answer(false)
+	eq(int(g.store.read(0).state.gold), 111, "아니오 keeps it")
+	eq(list.lines.size(), 3, "back on the slots")
+	list.click_line(0)
+	menu.ask.answer(true)
+	eq(int(g.store.read(0).state.gold), 222)
+	eq(menu.ask.message, "저장했습니다")
+	menu.ask.answer(false)
+	eq(got, ["saved"])
+	menu.free()
+
+func test_going_to_the_title_asks_first():
+	var g := _game()
+	for system in [false, true]:
+		var menu := FuncMenu.new()
+		var list: ListMenu = menu.list
+		var got := []
+		var run := func():
+			if system:
+				got.append(await menu.open_system())
+			else:
+				got.append(await menu.open(false))
+		run.call()
+		var at := list.lines.find("제목으로")
+		ok(at >= 0, str(list.lines))
+		g.last_change = ""
+		list.click_line(at)
+		eq(menu.ask.question, "제목 화면으로 돌아갑니다.\n저장하지 않은 진행은 사라집니다.\n괜찮습니까?")
+		ok(AskBox.box_for(menu.ask.question).size.x >= 272 + 16, "the words fit")
+		menu.ask.answer(false)
+		eq([got, g.last_change], [[], ""], "아니오: back to the menu")
+		eq(list.lines.find("제목으로"), at)
+		list.click_line(at)
+		menu.ask.answer(true)
+		eq([got, g.last_change], [["quit"], "res://view/title.tscn"])
+		menu.free()

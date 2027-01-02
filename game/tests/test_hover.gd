@@ -149,7 +149,7 @@ func test_no_hover_while_busy():
 	await _point(_on(v, "old_soldier"))
 	ok(who.highlight, "free again")
 
-	v._on_icon("func")
+	v._on_button("시스템")
 	await _frames(2)
 	eq(_hover(v, _on(v, "old_soldier")), ["", ""], "function menu")
 	eq(Cursors.kind, "arrow")

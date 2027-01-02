@@ -69,6 +69,10 @@ func center(c: Vector2i) -> void:
 func scroll_by(cells: Vector2i) -> void:
 	_scroll_to(scroll + cells)
 
+# Whether scroll_by would move the view.
+func can_scroll(cells: Vector2i) -> bool:
+	return (scroll + cells).clamp(Vector2i.ZERO, map_size - VIEW) != scroll
+
 # Which way a screen position on the window's outermost cells points; ZERO elsewhere.
 func edge_direction(pos: Vector2) -> Vector2i:
 	var c := screen_to_cell(pos)

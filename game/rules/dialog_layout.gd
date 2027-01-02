@@ -1,7 +1,7 @@
 class_name DialogLayout
 extends RefCounted
 
-const MAX_WIDTH := 336  # the box is 448: 92 left of the words, 20 right, for the end marker
+const MAX_WIDTH := 336  # the box is 448: 88 left of the words, 24 right
 const NARRATION_WIDTH := 384  # no face: 32 on each side
 const LINES := 3
 

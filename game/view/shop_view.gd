@@ -72,7 +72,7 @@ func _serve(stock: Array) -> void:
 			break
 		var officers: Array[String] = []
 		for officer in Game.state.officers:
-			officers.append("%s 소모품 %d/%d" % [Game.items.officer_names.get(officer, officer),
+			officers.append("%s 소모품 %d/%d" % [Game.officer_name(officer, officer),
 					Game.state.bag[officer].size(), GameState.BAG_SIZE])
 		_say("어느 분께 드릴까요?")  # not awaited: it stays up beside the officers
 		var who: int = await _pick(officers)

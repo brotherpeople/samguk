@@ -18,6 +18,7 @@ config/features=PackedStringArray("4.8")
 
 Game="*res://autoload/game.gd"
 Cursors="*res://view/cursors.gd"
+Dev="*res://autoload/dev_menu.gd"
 
 [display]
 
@@ -204,6 +205,27 @@ end_turn={
 "pressed": false,
 "keycode": 0,
 "physical_keycode": 69,
+"key_label": 0,
+"unicode": 0,
+"location": 0,
+"echo": false,
+"script": null
+)]
+}
+dev_menu={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,
+"resource_local_to_scene": false,
+"resource_name": "",
+"device": 16,
+"window_id": 0,
+"alt_pressed": false,
+"shift_pressed": false,
+"ctrl_pressed": false,
+"meta_pressed": false,
+"pressed": false,
+"keycode": 0,
+"physical_keycode": 4194332,
 "key_label": 0,
 "unicode": 0,
 "location": 0,

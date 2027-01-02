@@ -317,6 +317,32 @@ func goal_bonus() -> Array[Unit]:
 			levelled.append(u)
 	return levelled
 
+# The developer commands. Ending the battle takes the losers off the field, so that the usual
+# conditions have something to say about it: every enemy, or our leader.
+func dev_finish(to: int) -> void:
+	for u in units:
+		if (to > 0 and u.side != 0) or (to < 0 and u.side == 0 and u.is_leader):
+			u.troops = 0
+	result = to
+
+# The start of our turn `to`.
+func dev_set_turn(to: int) -> void:
+	turn = to
+	phase = 0
+	ended_turn = to - 1
+	_moves.clear()
+	_runner = null
+	for u in units:
+		if u.side == 0:
+			u.acted = false
+	_check_result()
+
+# A unit that has retreated stays gone.
+func dev_full_troops() -> void:
+	for u in units:
+		if u.side == 0 and u.alive():
+			u.troops = u.max_troops
+
 # Officer id -> {level, exp} of the battle's officers, to carry on after it.
 func officer_records() -> Dictionary:
 	var records := {}

@@ -4,7 +4,7 @@ import math
 
 from PIL import Image, ImageDraw
 
-from kit import paint, rim, shade
+from kit import paint, rim
 from palette import MIX
 
 BAND = 7  # 띠 두께(바깥 선과 안쪽 금선 포함). 네 변이 같다
@@ -79,47 +79,7 @@ def dialog_frame(w, h):
     return im
 
 
-DIALOG = (448, 96)  # 대화창 크기(장면 창 폭, 높이 96)
-
-
-def plaque(glyph):
-    """아이콘 32×32: 짙은 갈색 테의 남색 단추 위에 그림. glyph(im)이 가운데 24×24 안에 그린다"""
-    im = Image.new("RGBA", (32, 32)); d = ImageDraw.Draw(im); c = lambda k: MIX[k] + (255,)
-    d.rectangle((0, 0, 31, 31), fill=c("K")); d.rectangle((1, 1, 30, 30), fill=c("b")); d.rectangle((2, 2, 29, 29), fill=c("B"))
-    d.line((1, 1, 30, 1), fill=c("s")); d.line((1, 1, 1, 30), fill=c("s"))
-    d.rectangle((3, 3, 28, 28), fill=c("N"))
-    glyph(im)
-    return im
-
-
-def g_officers(im):
-    """장수: 술 달린 투구"""
-    shade(im, [("p", [(8, 24), (8, 15), (11, 10), (16, 8), (21, 10), (24, 15), (24, 24), (20, 24), (20, 19), (12, 19), (12, 24)])], "whH", "K")
-    shade(im, [("p", [(15, 8), (16, 4), (19, 5), (17, 9)])], "yyb", "K")
-    paint(im, ["yyyyyyyyyyyyy"], 9, 17)
-
-
-def g_items(im):
-    """도구: 매듭 지은 보따리"""
-    shade(im, [("e", (7, 11, 25, 26))], "ybB", "K")
-    shade(im, [("p", [(13, 12), (16, 6), (19, 12)])], "ybB", "K")
-    paint(im, ["rrrrr", ".rrr."], 14, 11)
-
-
-def g_map(im):
-    """지도: 펼친 종이에 산과 강"""
-    shade(im, [("p", [(6, 8), (26, 8), (26, 25), (6, 25)])], "whh", "K")
-    paint(im, ["...b......", "..bBb.....", ".bB.Bb.b..", "......bBb."], 9, 11)
-    ImageDraw.Draw(im).line((9, 23, 13, 19, 18, 19, 23, 14), fill=MIX["n"] + (255,))
-    for y in (8, 25): ImageDraw.Draw(im).line((5, y, 27, y), fill=MIX["b"] + (255,))
-
-
-def g_func(im):
-    """기능: 끈으로 엮은 죽간(차림표)"""
-    for i in range(5):
-        x = 7 + i * 4
-        shade(im, [("p", [(x, 7), (x + 3, 7), (x + 3, 25), (x, 25)])], "ysb", "K")
-    for y in (11, 21): ImageDraw.Draw(im).line((6, y, 26, y), fill=MIX["B"] + (255,))
+DIALOG = (448, 108)  # 대화창 크기(장면 창 폭, 높이 108)
 
 
 def title():
@@ -154,15 +114,15 @@ def exit_arrows():
 
 
 # 말하는 조형 머리 위의 ▼
-MARKER = ["KKKKKKKKK", "KyyyyyyyK", ".KyyyyyK.", "..KyyyK..", "...KyK...", "....K...."]
+MARKER = ["KKKKKKKKK", "KyyyyyyyK", "KKyyyyyKK", ".KKyyyKK.", "..KKyKK..", "...KKK..."]  # 검정이 대각선까지 두른다
 
 
 def tail():
-    """창 테두리에서 아래로 뻗는 꼬리 16×10. 위 두 줄은 테두리의 바깥 선을 덮고, 아래 8줄이 삼각형.
-    검은 선, 금선, 창 바탕색으로 칠해 창이 조형 쪽으로 뻗은 것처럼 보인다"""
-    im = Image.new("RGBA", (16, 10))
-    for y in range(10):
-        inset = max(y - 2, 0)
+    """창 테두리에서 아래로 뻗는 꼬리 16×16. 위 8줄은 테두리 두께만큼의 곧은 목이라 창 바탕색이
+    그대로 이어지고, 아래 8줄이 삼각형. 검은 선, 금선, 창 바탕색"""
+    im = Image.new("RGBA", (16, 16))
+    for y in range(16):
+        inset = max(y - 8, 0)
         for x in range(inset, 16 - inset):
             edge = x - inset if x < 8 else 15 - inset - x
             im.putpixel((x, y), MIX["K" if edge == 0 else "y" if edge == 1 else "N"] + (255,))
@@ -191,15 +151,14 @@ def cursor(rows, mark=False):
 
 def sheet():
     """story_ui.png와 이름 → [x, y, w, h]"""
-    pieces = {"dialog": dialog_frame(*DIALOG), "icon_officers": plaque(g_officers), "icon_items": plaque(g_items),
-              "icon_map": plaque(g_map), "icon_func": plaque(g_func), "title": title()}
+    pieces = {"dialog": dialog_frame(*DIALOG), "title": title()}
     marker = Image.new("RGBA", (len(MARKER[0]), len(MARKER)))
     paint(marker, MARKER, 0, 0)
     pieces.update(marker=marker, tail_down=tail(), tail_up=tail().transpose(Image.Transpose.FLIP_TOP_BOTTOM))
     pieces.update(cursor_arrow=cursor(ARROW), cursor_hand=cursor(HAND), cursor_next=cursor(HAND, True))
     out = Image.new("RGBA", (DIALOG[0], DIALOG[1] + 36)); layout = {}; x = 0
     out.alpha_composite(pieces["dialog"], (0, 0)); layout["dialog"] = [0, 0, *DIALOG]
-    for name in ("icon_officers", "icon_items", "icon_map", "icon_func", "title", "marker", "tail_down", "tail_up",
+    for name in ("title", "marker", "tail_down", "tail_up",
                  "cursor_arrow", "cursor_hand", "cursor_next"):
         im = pieces[name]; out.alpha_composite(im, (x, DIALOG[1] + 2)); layout[name] = [x, DIALOG[1] + 2, im.width, im.height]; x += im.width + 2
     for i, (name, im) in enumerate(exit_arrows().items()):  # 시트 끝에 2×2로
